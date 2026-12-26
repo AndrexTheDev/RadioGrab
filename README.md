@@ -58,6 +58,8 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
 * **Absturzfest:** Bleibt nach einem Prozess-Kill eine `.part` liegen, rettet `PartRecovery` sie beim
   nächsten Start — Frames werden tolerant neu geparst, der Tag aus dem Dateizeitstempel erzeugt, die
   Datei landet unter `_recovered/`. Kurze Reste werden nur aufgeräumt, nie als Song ausgegeben.
+* **Cover:** `CoverStore` lädt einmal (Dateiname = SHA-1 der URL), prüft JPEG-Magic, begrenzt Bild
+  und Cache (LRU) und schreibt atomar — Bibliothek zeigt Cover auch offline.
 * **Lookups (Stufe 4):** MusicBrainz ergänzt Album/Jahr (Score ≥ 80, Artist-Ähnlichkeit, Dauer ±10 s,
   Release-Wahl), das Cover Art Archive das Bild (404 ist der Normalfall), 1 Anfrage/s. Dazu die
   Bibliotheksregeln: Confidence-Formel („Needs review“ < 0,55) und Dedup mit Qualitätswahl
@@ -78,7 +80,7 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
 * **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 169 Tests / 645 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `./tools/run-selftest.sh` — 174 Tests / 662 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
   Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
   zeigt Dateien, Tags und Flags.

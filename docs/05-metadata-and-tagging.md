@@ -239,6 +239,12 @@ Rest als Padding belassen. Kein zweiter Dateidurchlauf.
 5. Einbetten optional (`embed_cover`), sonst nur als separate Datei + MediaStore-`albumart`.
 6. Kein Cover für geflaggte Ads/Jingles (spart 15 % Dateigröße bei Jingles).
 
+**Umsetzungsstand (JVM-Kern):** `CoverStore` — Dateiname = SHA-1 der URL (`covers/<hash>.jpg`),
+Download über den vorhandenen HTTP-Client mit `User-Agent` (max. 3 MB), **nur JPEG** (`FF D8`, eine
+HTML-Fehlerseite wird verworfen), atomar über `.tmp` + Umbenennen, LRU-Ausbau bei 300 MB
+(`lastModified`), `get()` bedient die Bibliothek auch offline. Offen (Gerät): Skalieren auf 600×600
+mit `BitmapFactory` und das optionale Einbetten in `APIC` (Haken `coverProvider` existiert).
+
 ### 7.4 Wenn nichts gefunden wird
 
 * Album unbekannt → `album = station.name` (so macht es DK1MI/radio-recorder) **oder** leer +

@@ -33,6 +33,21 @@ class HttpTextClient(
     fun getJson(url: String, headers: Map<String, String> = emptyMap()): app.radiograb.json.JsonValue =
         app.radiograb.json.Json.parse(getText(url, headers))
 
+    /**
+     * Binär laden (Cover). Gleiche Leitung wie [getText], aber **ohne** Zeichensatz-Dekodierung —
+     * ein JPEG durch `String` zu schicken würde es beschädigen.
+     */
+    @Throws(IOException::class)
+    fun getBytes(url: String, headers: Map<String, String> = emptyMap()): ByteArray {
+        val merged = LinkedHashMap<String, String>()
+        merged["Accept"] = "*/*"
+        merged["Connection"] = "close"
+        merged.putAll(headers)
+        client.open(url, merged).use { connection ->
+            return readBody(connection.head, connection.stream)
+        }
+    }
+
     private fun readBody(head: app.radiograb.capture.IcyResponseHead, stream: InputStream): ByteArray {
         val chunked = head.header("transfer-encoding")?.contains("chunked", ignoreCase = true) == true
         return if (chunked) readChunked(stream) else readRaw(stream)

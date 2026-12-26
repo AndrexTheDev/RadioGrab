@@ -64,7 +64,8 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   **Offen:** Spinitron/NPR/BBC (Token/IDs), XML-Endpunkte, Cover-Download + Cache.
 * MusicBrainz + CAA (implementiert, JVM): `MusicBrainzClient.search()` (Score ≥ 80, Artist-Ähnlichkeit,
   Dauer ±10 s, Release-Wahl) und `coverUrl()` (CAA, 404 = kein Cover), 1 Anfrage/s über
-  `HostRateLimiter`. **Offen:** Cover-Download/-Cache (BitmapFactory) auf dem Gerät.
+  `HostRateLimiter`; Cover-Download/-Cache als `CoverStore` (SHA-1-Dateiname, JPEG-Prüfung,
+  3-MB-Grenze, LRU 300 MB). **Offen:** Skalieren auf 600×600 mit `BitmapFactory` (Gerät).
 * Confidence (`Confidence.score`, Formel Kap. 05 § 10) und Dedup/Qualitätswahl (`Dedup`) sind
   implementiert; das Verdrahten in Room („Needs review“, Quarantäne) folgt mit der Bibliothek.
 * ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template

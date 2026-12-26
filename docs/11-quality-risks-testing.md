@@ -93,6 +93,7 @@ Export-Teil prüft ohne Dateisystem-Romantik:
 | Tag | `TALB/TPE1/TIT2` aus der API, `TPE2` folgt dem Artist, ohne API Sender als Album + `TRCK` |
 | Polling | 15 s, je Fehler ×2 bis 60 s, `forget()` zurück auf 15 s |
 | Rate-Limit | pro Host, Subdomain erbt, injizierte Uhr (kein echtes Warten) |
+| Cover-Cache | SHA-1-Dateiname, zweiter Aufruf ohne Netzanfrage, HTML-Antwort und Überlänge verworfen, LRU räumt die älteste Datei, nach Neustart aus der Datei lesbar |
 | `.part`-Rettung | abgestürzte Senke (Reservierung + Frames, letzter Frame halb) ⇒ Track mit vollständigen Frames, `_recovered/`-Ordner, Tag mit „Recovered“, `.part` weg |
 | `.part`-Reste | < 1 s ⇒ nur aufgeräumt, kein Track; 0 Frames ⇒ gelöscht; zwei Reste mit gleichem Zeitstempel ⇒ Kollisionszähler, vorhandene Datei bleibt |
 | MusicBrainz-Auswahl | Score < 80 oder fremder Artist ⇒ kein Treffer; Dauer ±10 s vor Score; bei Gleichstand gewinnt `Album`+`Official` gegen `Single`; Jahr aus `first-release-date` |

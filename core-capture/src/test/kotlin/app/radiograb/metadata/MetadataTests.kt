@@ -529,5 +529,91 @@ object MetadataTests {
             )
             T.eq(Dedup.duplicatesOf(listOf(base)), emptyList<String>(), "eine Kopie ⇒ nichts zu tun")
         }
+
+        // ---------------------------------------------------------------- Cover-Cache
+
+        T.test("cover: Cache speichert unter dem SHA-1 der URL und trifft beim zweiten Mal ohne Netz") {
+            val dir = java.nio.file.Files.createTempDirectory("radiograb-cover").toFile()
+            val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3, 4)
+            server(
+                FakeHttpServer.CannedResponse(
+                    "HTTP/1.1 200 OK",
+                    listOf("Content-Type" to "image/jpeg"),
+                    jpeg,
+                ),
+            ).use { srv ->
+                val store = CoverStore(dir, HttpTextClient())
+                val url = srv.baseUrl + "/cover.jpg"
+                val first = store.fetch(url, userAgent = "RadioGrab/0.1")
+                T.check(first != null, "Cover geladen")
+                T.bytesEq(first!!, jpeg, "Bytes unverändert")
+                T.eq(store.fileFor(url).name, CoverStore.sha1(url) + ".jpg", "Dateiname ist der Hash")
+                T.eq(srv.requests().single().contains("User-Agent: RadioGrab/0.1"), true, "User-Agent")
+                // Zweiter Aufruf: aus dem Cache, keine weitere Anfrage.
+                val second = store.fetch(url)
+                T.bytesEq(second!!, jpeg, "aus dem Cache")
+                T.eq(srv.requests().size, 1, "keine zweite Anfrage")
+                T.eq(store.cached(url) != null, true, "cached() findet die Datei")
+            }
+            dir.deleteRecursively()
+        }
+
+        T.test("cover: HTML-Fehlerseite und zu große Bilder werden nicht gespeichert") {
+            val dir = java.nio.file.Files.createTempDirectory("radiograb-cover-bad").toFile()
+            server(
+                FakeHttpServer.CannedResponse(
+                    "HTTP/1.1 200 OK",
+                    listOf("Content-Type" to "text/html"),
+                    "<html>404</html>".toByteArray(),
+                ),
+                FakeHttpServer.CannedResponse(
+                    "HTTP/1.1 200 OK",
+                    listOf("Content-Type" to "image/jpeg"),
+                    ByteArray(64) { if (it < 2) 0xFF.toByte() else 0 },
+                ),
+            ).use { srv ->
+                val store = CoverStore(dir, HttpTextClient(), maxImageBytes = 32)
+                T.eq(store.fetch(srv.baseUrl + "/kein-bild"), null, "HTML wird verworfen")
+                T.eq(store.fetch(srv.baseUrl + "/zu-gross"), null, "über der Grenze")
+                T.eq(store.sizeBytes(), 0L, "nichts gespeichert")
+            }
+            dir.deleteRecursively()
+        }
+
+        T.test("cover: 404 ist kein Fehler, Bibliothek bleibt offline nutzbar") {
+            val dir = java.nio.file.Files.createTempDirectory("radiograb-cover-404").toFile()
+            server(notFound()).use { srv ->
+                val store = CoverStore(dir, HttpTextClient())
+                T.eq(store.fetch(srv.baseUrl + "/cover.jpg"), null, "kein Cover")
+                T.eq(store.get(srv.baseUrl + "/cover.jpg"), null, "auch kein Cache-Treffer")
+            }
+            dir.deleteRecursively()
+        }
+
+        T.test("cover: LRU räumt die ältesten Dateien, bis die Größe passt") {
+            val dir = java.nio.file.Files.createTempDirectory("radiograb-cover-lru").toFile()
+            val store = CoverStore(dir, HttpTextClient(), maxBytes = 10)
+            val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 1, 2, 3, 4, 5, 6)
+            val old = java.io.File(dir, "alt.jpg").apply { writeBytes(jpeg) }
+            val fresh = java.io.File(dir, "neu.jpg").apply { writeBytes(jpeg) }
+            old.setLastModified(1_000L)
+            fresh.setLastModified(9_000L)
+            T.eq(store.sizeBytes(), 16L, "beide da")
+            val removed = store.evict()
+            T.check(removed >= 1, "mindestens eine Datei weg")
+            T.check(old.exists().not(), "die ältere zuerst")
+            T.check(store.sizeBytes() <= 10L, "Grenze eingehalten (${store.sizeBytes()})")
+            dir.deleteRecursively()
+        }
+
+        T.test("cover: gespeicherte Bytes überstehen Neustart (Datei statt Speicher)") {
+            val dir = java.nio.file.Files.createTempDirectory("radiograb-cover-restart").toFile()
+            val url = "https://cdn.example/kind-of-blue.jpg"
+            val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 9, 9)
+            CoverStore(dir, HttpTextClient()).store(url, jpeg)
+            val reopened = CoverStore(dir, HttpTextClient())
+            T.bytesEq(reopened.get(url)!!, jpeg, "nach dem Neustart aus der Datei")
+            dir.deleteRecursively()
+        }
     }
 }
