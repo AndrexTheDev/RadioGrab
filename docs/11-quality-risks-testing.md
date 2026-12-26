@@ -93,6 +93,11 @@ Export-Teil prüft ohne Dateisystem-Romantik:
 | Tag | `TALB/TPE1/TIT2` aus der API, `TPE2` folgt dem Artist, ohne API Sender als Album + `TRCK` |
 | Polling | 15 s, je Fehler ×2 bis 60 s, `forget()` zurück auf 15 s |
 | Rate-Limit | pro Host, Subdomain erbt, injizierte Uhr (kein echtes Warten) |
+| MusicBrainz-Auswahl | Score < 80 oder fremder Artist ⇒ kein Treffer; Dauer ±10 s vor Score; bei Gleichstand gewinnt `Album`+`Official` gegen `Single`; Jahr aus `first-release-date` |
+| MusicBrainz-Artist | „miles davis“ = „Miles Davis“, „Bjork“ = „Björk“, „Beatles“ = „The Beatles“, Levenshtein ≤ 2 nur bei kurzen Namen |
+| Cover Art Archive | `thumbnails.large` → 500 px; 404 und leere ID ⇒ `null`, kein Fehler |
+| Confidence | Formel exakt nachgerechnet (1,0 / 0,57 / 0,45), Schwelle 0,55, Umlaut- und Klammer-Normalisierung |
+| Dedup | Versions-Zusätze zählen nicht zum Schlüssel; Reihenfolge vollständig → Bitrate → +3 s → ältere Kopie; Verlierer werden markiert, nichts gelöscht |
 
 ### 3c. Senderkatalog (M2-Vorleistung)
 

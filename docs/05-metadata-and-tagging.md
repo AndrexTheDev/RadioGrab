@@ -150,6 +150,19 @@ Auswahl-Logik:
 
 Datensparsamkeit: nur Artist/Titel senden, nie Aufnahme-Dateien, nie Senderdaten.
 
+**Umsetzungsstand (JVM-Kern):** `MusicBrainzClient` (`app.radiograb.metadata`).
+
+* Anfrage: `GET /ws/2/recording/?query=recording:"…" AND artist:"…"&fmt=json&limit=n`, Header
+  `User-Agent: RadioGrab/0.1 ( … )`, gedrosselt über [`HostRateLimiter`] (1/s).
+* Auswahl (`pick`, ohne Netz testbar): `score >= 80`, Artist ähnlich (normalisiert; bei kurzen
+  Namen Levenshtein ≤ 2, „The Beatles“ = „Beatles“), dann Dauer ± 10 s, dann Score, dann
+  Release-Qualität (`Album`+`Official` > `Album` > `Official` > sonst; frühestes
+  `first-release-date` liefert das Jahr).
+* Cover: `coverartarchive.org/release/{mbid}` → `images[0].thumbnails.large` (500 px);
+  **404 ist der Normalfall** und ergibt `null`, keinen Fehler.
+* Kein Treffer, 5xx, kaputtes JSON ⇒ `null` — die Aufnahme läuft weiter, `album` bleibt der Sender
+  (`docs/05` § 7.4).
+
 ## 5. Stufe 5b: Deezer / iTunes (Abwägung)
 
 | API | Vorteil | Nachteil | Empfehlung |
@@ -257,6 +270,10 @@ normalized_key = lowercase(trim(artist)) + "|" + lowercase(trim(title_without_ve
 * Abschaltbar (`keep_best_copy=false`), weil bei Nachrichten/Talk die gleiche „Titel“-Zeile
   unterschiedlichen Inhalt hat.
 
+**Umsetzungsstand (JVM-Kern):** `Dedup` — `keyOf()` (Version-Zusätze wie `(Remastered)`,
+`[Extended Mix]` zählen nicht), `Copy.isBetterThan()` (vollständig → Bitrate → +3 s Dauer → ältere
+Kopie) und `duplicatesOf()` (markiert die Verlierer; gelöscht wird nichts).
+
 ## 10. Confidence-Modell (Formel)
 
 ```
@@ -266,6 +283,11 @@ confidence = clamp(0.45*titleMatch + 0.25*artistMatch + 0.20*albumSource + 0.10*
 * `titleMatch/artistMatch`: 0/0,5/1 je nach exakt/normalisiert/fehlend.
 * `albumSource`: 1,0 (Stations-API/ID3) … 0,6 (MusicBrainz) … 0 (keine).
 * `< 0,55` → `NEEDS_REVIEW` (UI: „Verify“-Button, ein Tap bestätigt).
+
+**Umsetzungsstand (JVM-Kern):** `Confidence.score()` mit denselben Gewichten, `Match`
+(exakt/normalisiert/fehlend), `AlbumSource` (Stations-API/ID3 = 1,0 · MusicBrainz = 0,6 ·
+Sender-Annahme = 0), Ergebnis auf drei Stellen gerundet (sonst wäre „alles exakt“ 0,9999…), und
+`needsReview()` mit der Schwelle 0,55.
 
 ## 11. Rate-Limiting & Offline-Fähigkeit
 

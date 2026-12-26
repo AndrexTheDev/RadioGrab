@@ -60,11 +60,15 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   `NowPlayingService` (15 s → Backoff 60 s), `HostRateLimiter` und `MetadataMerge`; die Werte
   landen über `FileTrackWriter(nowPlaying = …)` in `TALB/TPE1/TIT2` (`MetadataTests`).
   **Offen:** Spinitron/NPR/BBC (Token/IDs), XML-Endpunkte, Cover-Download + Cache.
-* MusicBrainz + CAA (offen), Cover-Cache (offen).
+* MusicBrainz + CAA (implementiert, JVM): `MusicBrainzClient.search()` (Score ≥ 80, Artist-Ähnlichkeit,
+  Dauer ±10 s, Release-Wahl) und `coverUrl()` (CAA, 404 = kein Cover), 1 Anfrage/s über
+  `HostRateLimiter`. **Offen:** Cover-Download/-Cache (BitmapFactory) auf dem Gerät.
+* Confidence (`Confidence.score`, Formel Kap. 05 § 10) und Dedup/Qualitätswahl (`Dedup`) sind
+  implementiert; das Verdrahten in Room („Needs review“, Quarantäne) folgt mit der Bibliothek.
 * ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template
   (implementiert).
 * Room-Schema, Tagesansicht, Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“,
-  Dedup + „keep best copy“, M3U/JSON-Manifest pro Tag.
+  Dedup + „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag (offen).
 
 **Akzeptanz:** 30 zufällige Sender → ≥ 80 % der Tracks haben Artist **und** Title, ≥ 50 % ein
 Album; Cover-Rate ≥ 60 % bei Musiksendern; kein Track bricht wegen eines Lookup-Fehlers ab;

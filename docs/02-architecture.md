@@ -232,6 +232,7 @@ Android-Abhängigkeit, keine Fremdbibliothek). Die Gradle-Modulnamen aus § 2 bl
 | Datei-Senke | `FileTrackWriter`, `TrackNaming`, `FileNameAllocator` | `.part`-Atomik, kein Überschreiben, Tagesordner |
 | Tracklist-Export (M4b) | `CueSheetWriter`, `TracklistJson`, `TXXX:RADIOGRAB_TRACKLIST_COUNT` | Zeitmarken (75 fps), Cue-Kopf/Kapitel, JSON-Escaping, Selbsteintrag-Filter, Kapitelzähler im Tag, Ende-zu-Ende-Lauf (`ExportTests`) |
 | Stations-Metadaten (M4, Stufe 2) | `NowPlayingConnector` (AzuraCast/Icecast/SHOUTcast/SomaFM/Custom), `ConnectorRegistry`, `NowPlayingService`, `MetadataMerge`, `HostRateLimiter` | Antwortformen je System, Quellenwahl über `listenurl`, Connector-Merken, Backoff 15→60 s, Rate-Limit pro Host, Merge-Regeln, Tag-Inhalt (`MetadataTests`) |
+| Lookups (M4, Stufe 4) | `MusicBrainzClient`, `Confidence`, `Dedup` | Kandidaten-Auswahl (Score/Artist/Dauer/Release), CAA-Cover mit 404, Confidence-Formel, Dedup-Schlüssel und Qualitätswahl (`MetadataTests`) |
 | Senderkatalog (M2-Vorleistung) | `RadioBrowserClient`, `HttpTextClient`, `json/Json.kt` | Suche/Paging/Query-Bau, Mirror-Failover, Rate-Limit, tolerantes Mapping, Duplikate, chunked/BOM (`CatalogTests`) |
 | Nachlauf-Trennung (M4b) | `MixTailSplitter`, `TracklistEntry.silentBefore`, `TrackResult.extraFiles` | Plan-Regeln (Stille, Mindestlänge), Byte-Treue Set + Nachlauf, neue Dauer in Tag/Cue/JSON, aus/Engine-Lauf (`TailSplitTests`) |
 

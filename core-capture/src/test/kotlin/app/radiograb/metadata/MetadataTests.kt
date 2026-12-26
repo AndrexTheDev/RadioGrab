@@ -355,5 +355,179 @@ object MetadataTests {
             T.eq(tag.frames["TRCK"], "4", "Track-Nummer")
             dir.deleteRecursively()
         }
+
+        // ---------------------------------------------------------------- MusicBrainz
+
+        T.test("musicbrainz: Kandidat mit passender Dauer gewinnt, Release wird bevorzugt") {
+            val body = """
+                {"recordings":[
+                  {"id":"rec-1","score":"95","title":"So What","length":545000,
+                   "artist-credit":[{"name":"Miles Davis"}],
+                   "releases":[{"id":"rel-single","title":"So What","status":"Official",
+                                "release-group":{"primary-type":"Single","first-release-date":"1959-08-17"}}]},
+                  {"id":"rec-2","score":"95","title":"So What","length":545000,
+                   "artist-credit":[{"name":"Miles Davis"}],
+                   "releases":[{"id":"rel-album","title":"Kind of Blue","status":"Official",
+                                "release-group":{"primary-type":"Album","first-release-date":"1959-08-17"}}]},
+                  {"id":"rec-3","score":"90","title":"So What (Live)","length":900000,
+                   "artist-credit":[{"name":"Miles Davis"}],
+                   "releases":[{"id":"rel-live","title":"Live at Newport","status":"Bootleg",
+                                "release-group":{"primary-type":"Album","first-release-date":"1960-01-01"}}]}
+                ]}
+            """.trimIndent()
+            server(json(body)).use { srv ->
+                val client = MusicBrainzClient(
+                    http = HttpTextClient(),
+                    rateLimiter = null,
+                    baseUrl = srv.baseUrl,
+                    coverArtBaseUrl = srv.baseUrl,
+                )
+                val hit = client.search("So What", "Miles Davis", durationMs = 546_000)
+                T.check(hit != null, "Treffer erwartet")
+                T.eq(hit!!.album, "Kind of Blue", "Album-Release gewinnt gegen Single")
+                T.eq(hit.year, 1959, "Jahr aus first-release-date")
+                T.eq(hit.releaseId, "rel-album", "Release-ID für das Cover")
+                T.check(srv.requestPaths().first().startsWith("/ws/2/recording/?query="), "Pfad")
+                T.check(
+                    srv.requests().first().contains("User-Agent: RadioGrab/0.1"),
+                    "User-Agent laut ToS",
+                )
+            }
+        }
+
+        T.test("musicbrainz: Score unter 80 oder fremder Artist ist kein Treffer") {
+            val body = """
+                {"recordings":[
+                  {"id":"a","score":"60","title":"So What","artist-credit":[{"name":"Miles Davis"}]},
+                  {"id":"b","score":"99","title":"So What","artist-credit":[{"name":"Metallica"}]}
+                ]}
+            """.trimIndent()
+            server(json(body)).use { srv ->
+                val client = MusicBrainzClient(
+                    http = HttpTextClient(), rateLimiter = null,
+                    baseUrl = srv.baseUrl, coverArtBaseUrl = srv.baseUrl,
+                )
+                T.eq(client.search("So What", "Miles Davis"), null, "kein brauchbarer Kandidat")
+            }
+        }
+
+        T.test("musicbrainz: Artist-Vergleich normalisiert, kurze Namen mit Tippfehler-Toleranz") {
+            val client = MusicBrainzClient(rateLimiter = null)
+            T.eq(client.isSimilarArtist("Miles Davis", "miles davis"), true, "Groß/klein")
+            T.eq(client.isSimilarArtist("Björk", "Bjork"), true, "Umlaut normalisiert")
+            T.eq(client.isSimilarArtist("The Beatles", "Beatles"), true, "Artikel fehlt")
+            T.eq(client.isSimilarArtist("Autechre", "Autechr"), true, "Levenshtein 1 bei kurzem Namen")
+            T.eq(client.isSimilarArtist("Autechre", "Aphex Twin"), false, "anderer Artist")
+            T.eq(client.isSimilarArtist("Miles Davis", null), false, "Artist fehlt in der Antwort")
+        }
+
+        T.test("musicbrainz: Cover kommt aus dem Cover Art Archive, 404 ist normal") {
+            val coverBody = """
+                {"images":[{"image":"https://cover.example/full.jpg",
+                            "thumbnails":{"large":"https://cover.example/500.jpg","small":"https://cover.example/250.jpg"}}]}
+            """.trimIndent()
+            server(json(coverBody), notFound()).use { srv ->
+                val client = MusicBrainzClient(
+                    http = HttpTextClient(), rateLimiter = null,
+                    baseUrl = srv.baseUrl, coverArtBaseUrl = srv.baseUrl,
+                )
+                T.eq(client.coverUrl("rel-album"), "https://cover.example/500.jpg", "500-px-Thumbnail")
+                T.eq(client.coverUrl("rel-ohne-cover"), null, "404 ⇒ kein Cover, kein Fehler")
+                T.eq(client.coverUrl(""), null, "leere ID")
+            }
+        }
+
+        T.test("musicbrainz: Rate-Limit wird vor der Anfrage angewandt") {
+            var now = 1_000L
+            val waits = mutableListOf<Long>()
+            val limiter = HostRateLimiter(clock = { now }, sleeper = { waits += it; now += it })
+            val client = MusicBrainzClient(
+                http = HttpTextClient(),
+                rateLimiter = limiter,
+                baseUrl = "http://127.0.0.1:1",
+                coverArtBaseUrl = "http://127.0.0.1:1",
+            )
+            client.search("So What", "Miles Davis")
+            client.search("So What", "Miles Davis")
+            T.eq(waits.size, 1, "zweite Anfrage wartet (${waits})")
+            T.check(waits.first() > 900, "etwa eine Sekunde (${waits.first()} ms)")
+        }
+
+        // ---------------------------------------------------------------- Confidence
+
+        T.test("confidence: Formel aus docs/05 § 10 und Needs-Review-Schwelle") {
+            T.eq(
+                Confidence.score(
+                    Confidence.Match.EXACT, Confidence.Match.EXACT,
+                    Confidence.AlbumSource.STATION_API, durationPlausible = true,
+                ),
+                1.0,
+                "alles exakt ⇒ 1,0",
+            )
+            T.eq(
+                Confidence.score(
+                    Confidence.Match.NORMALIZED, Confidence.Match.NORMALIZED,
+                    Confidence.AlbumSource.MUSICBRAINZ, durationPlausible = true,
+                ),
+                0.57,
+                "normalisiert (0,225 + 0,125) + MusicBrainz (0,12) + Dauer (0,1)",
+            )
+            T.eq(
+                Confidence.score(
+                    Confidence.Match.EXACT, Confidence.Match.MISSING,
+                    Confidence.AlbumSource.ASSUMED, durationPlausible = false,
+                ),
+                0.45,
+                "nur Titel ⇒ 0,45",
+            )
+            T.eq(Confidence.needsReview(0.5), true, "0,5 ⇒ prüfen")
+            T.eq(Confidence.needsReview(0.7), false, "0,7 ⇒ gut")
+            T.eq(Confidence.match("Björk", "BJORK"), Confidence.Match.NORMALIZED, "Umlaut")
+            T.eq(Confidence.match("So What", "So What (Remastered)"), Confidence.Match.NORMALIZED, "Klammer")
+            T.eq(Confidence.match(null, "x"), Confidence.Match.MISSING, "fehlt")
+        }
+
+        // ---------------------------------------------------------------- Dedup
+
+        T.test("dedup: Schlüssel ignoriert Version, Schreibweise und Leerraum") {
+            T.eq(
+                Dedup.keyOf("  Miles Davis ", "So What (Remastered)"),
+                Dedup.keyOf("miles davis", "so what"),
+                "gleicher Schlüssel",
+            )
+            T.eq(Dedup.stripVersion("Baby [Extended Mix]"), "Baby", "eckige Klammer")
+            T.eq(Dedup.stripVersion("Waltz for Debby"), "Waltz for Debby", "ohne Version")
+            T.eq(Dedup.keyOf(null, "x"), "|x", "ohne Artist")
+        }
+
+        T.test("dedup: Qualitätswahl — vollständig, Bitrate, Dauer, dann ältere Kopie") {
+            val base = Dedup.Copy("a", incomplete = false, bitrateKbps = 128, durationMs = 200_000, recordedAtEpochMs = 1_000)
+            T.eq(
+                Dedup.better(base, base.copy(id = "b", incomplete = true)).id,
+                "a",
+                "vollständig schlägt unvollständig",
+            )
+            T.eq(
+                Dedup.better(base, base.copy(id = "b", bitrateKbps = 192)).id,
+                "b",
+                "höhere Bitrate",
+            )
+            T.eq(
+                Dedup.better(base, base.copy(id = "b", durationMs = 203_000)).id,
+                "b",
+                "3 s mehr Song",
+            )
+            T.eq(
+                Dedup.better(base, base.copy(id = "b", durationMs = 201_000, recordedAtEpochMs = 9_000)).id,
+                "a",
+                "sonst bleibt die ältere Kopie",
+            )
+            T.eq(
+                Dedup.duplicatesOf(listOf(base, base.copy(id = "b", bitrateKbps = 64), base.copy(id = "c"))),
+                listOf("b", "c"),
+                "Verlierer werden markiert",
+            )
+            T.eq(Dedup.duplicatesOf(listOf(base)), emptyList<String>(), "eine Kopie ⇒ nichts zu tun")
+        }
     }
 }

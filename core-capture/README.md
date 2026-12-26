@@ -7,8 +7,8 @@ Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testb
 Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speicherort und
 Benachrichtigungen drumherum.
 
-Stand: **2026-12-26** · 24 Produktionsdateien (5 067 Zeilen), 16 Testdateien (3 309 Zeilen),
-**155 Tests / 580 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+Stand: **2026-12-26** · 26 Produktionsdateien (5 402 Zeilen), 16 Testdateien (3 483 Zeilen),
+**163 Tests / 616 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
@@ -44,6 +44,8 @@ Stand: **2026-12-26** · 24 Produktionsdateien (5 067 Zeilen), 16 Testdateien (3
 | `catalog/HttpTextClient.kt` | GET → Text über den vorhandenen `IcyHttpClient`: Body bis zum Ende (Grenze 2 MiB), `Transfer-Encoding: chunked`, BOM und `charset=` aus dem Content-Type |
 | `metadata/NowPlaying.kt` | `NowPlaying` (Artist/Titel/Album/Cover/Dauer/Quelle) und `MetadataMerge`: die API gewinnt, ICY füllt Lücken, Album/Cover nur aus der API |
 | `metadata/NowPlayingConnectors.kt` | Stufe 2 der Kette: AzuraCast, Icecast (`status-json.xsl`), SHOUTcast DNAS 2, SomaFM, Custom-JSON (Pfade wie `a.0.b`); `ConnectorRegistry` (Host-Erkennung zuerst), `NowPlayingService` (15 s, Backoff bis 60 s, Connector-Merken) |
+| `metadata/MusicBrainzClient.kt` | Stufe 4: `search()` (Score ≥ 80, Artist-Ähnlichkeit inkl. Levenshtein ≤ 2 bei kurzen Namen, Dauer ±10 s, Release-Wahl Album/Official, Jahr) und `coverUrl()` (Cover Art Archive, 404 = kein Cover), 1 Anfrage/s |
+| `metadata/LibraryRules.kt` | `Confidence` (Formel aus `docs/05` § 10, Schwelle 0,55 = „Needs review“) und `Dedup` (Schlüssel ohne Versions-Zusatz, Qualitätswahl: vollständig → Bitrate → +3 s → ältere Kopie) |
 | `metadata/HostRateLimiter.kt` | Mindestabstand pro Host (MusicBrainz 1/s, Deezer 50/5 s …), Subdomains erben, injizierbare Uhr |
 | `catalog/RadioBrowserClient.kt` | Senderkatalog **radio-browser.info**: `StationQuery` (Name/Land/Sprache/Tag/Codec/Bitrate/Paging), Mirror-Failover, Fair-Use-Rate-Limit (1/s, injizierbare Uhr), tolerantes Mapping, Duplikat-Erkennung über die normalisierte Stream-URL |
 
@@ -182,11 +184,17 @@ Regeln (in `MetadataTests` festgenagelt):
 5. **Robustheit:** 404, kaputtes JSON, fehlende Felder ⇒ `null` (kein Abbruch der Aufnahme);
    Fehler verdoppeln den Poll-Abstand bis 60 s.
 6. **Fair Use:** `HostRateLimiter` hält den Mindestabstand pro Host ein.
+7. **Stufe 4 (MusicBrainz)** wird nur gefragt, wenn Stufe 1–2 kein Album haben: `search()` wählt
+   nach Score, Artist-Ähnlichkeit und Dauer, `coverUrl()` holt das 500-px-Cover (404 = normal).
+   Fehler ⇒ `null`, die Aufnahme merkt davon nichts.
+8. **Bibliotheksregeln** (`Confidence`, `Dedup`) sind reine Funktionen: Die Formel aus
+   `docs/05` § 10 entscheidet „Needs review“ (< 0,55), der Dedup-Schlüssel ignoriert
+   Versions-Zusätze und die Qualitätswahl lässt die bessere Kopie stehen.
 
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 155 Tests, Exit-Code 0 = grün
+./tools/run-selftest.sh     # 163 Tests, Exit-Code 0 = grün
 ./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
 
