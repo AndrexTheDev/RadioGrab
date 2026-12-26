@@ -169,7 +169,11 @@ App-Prozess tot / Dienst beendet / Gerät neu gestartet
 Regeln:
 * **Nie** automatisch ohne Nutzerinteraktion einen FGS im Hintergrund neu starten (verboten).
 * `.part`-Dateien reparieren: MP3-Frames scannen bis zum letzten vollständigen Frame, Header
-  schreiben, Rest verwerfen.
+  schreiben, Rest verwerfen. **Implementiert** (JVM): `PartRecovery` — Toleranz-Parser, neuer
+  ID3-Tag aus dem Dateizeitstempel, Ablage unter `_recovered/<Tag>/… Recovered - unknown -
+  unknown.mp3`, `.part` erst danach löschen. Reste unter ~1 s werden nur aufgeräumt (abgebrochene
+  Verbindung, kein Song). Schlägt die Rettung fehl, bleibt die `.part` liegen — Daten schlagen
+  Ordnung.
 * `onTimeout` (API 35+) und `onDestroy` schreiben den State synchron (kleine Room-Transaktion,
   < 20 ms).
 

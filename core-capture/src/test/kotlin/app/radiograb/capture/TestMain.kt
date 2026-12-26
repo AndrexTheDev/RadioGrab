@@ -26,6 +26,7 @@ fun main() {
     TailSplitTests.register()
     app.radiograb.catalog.CatalogTests.register()
     app.radiograb.metadata.MetadataTests.register()
+    app.radiograb.recovery.RecoveryTests.register()
     SilenceTests.register()
     SplitTests.register()
     WriterTests.register()

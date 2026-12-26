@@ -21,7 +21,9 @@ Byte-Gleichheit der Frame-Bereiche, korrekte `StreamTitle`-Sequenz) — **ohne**
 * `RecordJobService` (UIDT, API 34+) + `RecordingService` (`dataSync`, Fallback) + `onTimeout`.
 * Notification (Sammel-Notification, Aktionen Pause/Stop/Open), `POST_NOTIFICATIONS`-Flow.
 * Reconnect-Backoff, Netzwerkwechsel (unmetered-Regel), Speicherwächter, Prozess-Tod-Recovery.
-* `.part`-Reparatur, `_recovered`-Ordner.
+* `.part`-Reparatur (implementiert, JVM: `PartRecovery` + `RecoveryTests`), `_recovered`-Ordner
+  (implementiert). Offen bleibt die Android-Seite: Erkennung „Aufnahme war aktiv“ nach dem Start,
+  `Resume?`-Angebot, Room-Transaktion in `onTimeout`.
 
 **Akzeptanz:** 2-h-Aufnahme über WLAN bei Screen-off ohne Lücke > 2 s; Flugmodus 60 s →
 automatische Fortsetzung; Prozess-Kill (`adb shell am force-stop`) → nach Neustart ein

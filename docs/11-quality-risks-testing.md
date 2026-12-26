@@ -93,6 +93,8 @@ Export-Teil prüft ohne Dateisystem-Romantik:
 | Tag | `TALB/TPE1/TIT2` aus der API, `TPE2` folgt dem Artist, ohne API Sender als Album + `TRCK` |
 | Polling | 15 s, je Fehler ×2 bis 60 s, `forget()` zurück auf 15 s |
 | Rate-Limit | pro Host, Subdomain erbt, injizierte Uhr (kein echtes Warten) |
+| `.part`-Rettung | abgestürzte Senke (Reservierung + Frames, letzter Frame halb) ⇒ Track mit vollständigen Frames, `_recovered/`-Ordner, Tag mit „Recovered“, `.part` weg |
+| `.part`-Reste | < 1 s ⇒ nur aufgeräumt, kein Track; 0 Frames ⇒ gelöscht; zwei Reste mit gleichem Zeitstempel ⇒ Kollisionszähler, vorhandene Datei bleibt |
 | MusicBrainz-Auswahl | Score < 80 oder fremder Artist ⇒ kein Treffer; Dauer ±10 s vor Score; bei Gleichstand gewinnt `Album`+`Official` gegen `Single`; Jahr aus `first-release-date` |
 | MusicBrainz-Artist | „miles davis“ = „Miles Davis“, „Bjork“ = „Björk“, „Beatles“ = „The Beatles“, Levenshtein ≤ 2 nur bei kurzen Namen |
 | Cover Art Archive | `thumbnails.large` → 500 px; 404 und leere ID ⇒ `null`, kein Fehler |
