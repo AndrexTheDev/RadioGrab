@@ -136,9 +136,16 @@ object MixTests {
             T.check(verdict.signals.contains("no-title-changes"), "Signal: ${verdict.signals}")
         }
 
-        T.test("mix: Titellisten-Format (Zeitmarken) wird erkannt") {
-            val verdict = verdictOf(listOf("00:12:34 Artist - Track" to 0L), nowMs = 1_000)
-            T.check(verdict.signals.contains("tracklist-format"), "Signal: ${verdict.signals}")
+        T.test("mix: Titellisten-Format wird erkannt (Zeitmarke, [03], 03.)") {
+            for (raw in listOf("00:12:34 Artist - Track", "[03] Artist - Track", "03. Artist - Track", "3) Artist - Track")) {
+                val verdict = verdictOf(listOf(raw to 0L), nowMs = 1_000)
+                T.check(verdict.signals.contains("tracklist-format"), "'$raw': ${verdict.signals}")
+            }
+            // Gegenprobe: normale Titel tragen keine laufende Nummer.
+            for (raw in listOf("Artist - Track", "Artist - 2001 A Space Odyssey", "Artist - Track (Live)")) {
+                val verdict = verdictOf(listOf(raw to 0L), nowMs = 1_000)
+                T.check(!verdict.signals.contains("tracklist-format"), "'$raw': ${verdict.signals}")
+            }
         }
 
         T.test("mix: alte Beobachtungen fallen aus dem Fenster") {

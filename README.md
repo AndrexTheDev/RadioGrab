@@ -67,7 +67,7 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
 * **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 137 Tests / 497 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `./tools/run-selftest.sh` — 137 Tests / 503 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
   Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
   zeigt Dateien, Tags und Flags.

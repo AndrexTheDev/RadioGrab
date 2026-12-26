@@ -8,7 +8,7 @@ Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speiche
 Benachrichtigungen drumherum.
 
 Stand: **2026-12-26** · 21 Produktionsdateien (4 436 Zeilen), 15 Testdateien (2 926 Zeilen),
-**137 Tests / 497 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+**137 Tests / 503 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
