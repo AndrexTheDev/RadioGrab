@@ -7,7 +7,7 @@ Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testb
 Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speicherort und
 Benachrichtigungen drumherum.
 
-Stand: **2026-12-26** · 17 Produktionsdateien (3 512 Zeilen), 13 Testdateien (2 374 Zeilen),
+Stand: **2026-12-26** · 17 Produktionsdateien (3 527 Zeilen), 13 Testdateien (2 388 Zeilen),
 **114 Tests / 398 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
