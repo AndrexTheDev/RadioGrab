@@ -7,8 +7,8 @@ Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testb
 Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speicherort und
 Benachrichtigungen drumherum.
 
-Stand: **2026-12-26** · 16 Produktionsdateien (3 272 Zeilen), 12 Testdateien (2 160 Zeilen),
-**104 Tests / 341 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+Stand: **2026-12-26** · 17 Produktionsdateien (3 512 Zeilen), 13 Testdateien (2 374 Zeilen),
+**113 Tests / 394 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
@@ -38,6 +38,7 @@ Stand: **2026-12-26** · 16 Produktionsdateien (3 272 Zeilen), 12 Testdateien (2
 | `TrackWriter.kt` | `TrackWriter`-Interface, In-Memory-Senke für Tests, Datei-Senke (`.part` → `fsync` → atomares Umbenennen), `TagMapper` |
 | `CaptureEngine.kt` | die Aufnahme selbst: blockierend, frame-genaue Schnitte, Titelwechsel-Verfeinerung, Tagesgrenze, `stop()`, Abbruchbehandlung, **Sendungsmodus** |
 | `MixDetector.kt` | erkennt DJ-Sets/Mix-Shows/Podcasts statt Einzeltiteln (Signale: Sendungsschlüsselwörter, Crossfades, Abstände, statischer Titel, Tracklist-Format) und liefert `ShowVerdict` mit Konfidenz + Begründung |
+| `TracklistExport.kt` | schreibt zur Sendungsdatei ein **Cue-Sheet** (Kapitel mit `INDEX 01`, ISO-8859-1, CRLF) und eine **`…​.tracklist.json`** (eigener Escaper, keine JSON-Bibliothek); der Selbsteintrag der Sendung wird kein Kapitel |
 
 ## Benutzung
 
@@ -103,18 +104,30 @@ Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein
     Wechsel) und erst nach `showMinDurationMs`. Ein normaler Musiksender bleibt unberührt — im Test
     wird dasselbe Material mit und ohne Erkennung verglichen (1 Datei vs. n Dateien, gleiche
     Frame-Summe).
+14. **Eine Sendung ist eine Datei mit Beiwerk.** Ist die Datei eine Sendung (`TrackFlags.SHOW`), legt
+    die Datei-Senke nach dem Umbenennen `<name>.cue` und `<name>.tracklist.json` daneben — nur dann,
+    nur wenn Einträge übrig bleiben und nur mit `writeTracklistExport = true`. Einzeltitel bekommen
+    kein Cue-Sheet.
+15. **Das Cue-Sheet fängt bei Kapitel 1 an.** Der erste `StreamTitle` einer Sendung ist ihr eigener
+    Name (`Essential Mix - Pete Tong`); steht er auf `0 ms` und entspricht `rawTitle`, wird er
+    übersprungen. Einträge hinter dem Dateiende fallen weg — ein Cue-Punkt zeigt nie über die Datei
+    hinaus. (Cue: `MM:SS:FF` mit 75 fps, `PERFORMER` = geschnittener Interpret bzw. Sender.)
 
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 104 Tests, Exit-Code 0 = grün
+./tools/run-selftest.sh     # 113 Tests, Exit-Code 0 = grün
 ./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
 
 Die Sendungserkennung wird auf beiden Ebenen geprüft: als reine Logik (`MixDetector`: Gewichte,
 Schwellen, Gegenproben wie `Extended Mix` oder schnelle Titelwechsel) und als Engine-Lauf gegen ein
 DJ-Set-Fixture (Sendungsname + Ansagen ohne Stille ⇒ **eine** Datei mit Titelliste, danach wieder
-Einzeltitel) samt Gegenprobe mit abgeschalteter Erkennung.
+Einzeltitel) samt Gegenprobe mit abgeschalteter Erkennung. `ExportTests` nagelt das Beiwerk fest:
+Zeitmarken-Umrechnung (`10 501 ms → 00:10:37`, 75 fps), Cue-Kopf (Genre `DJ Mix`/`Spoken Word`,
+Datum, Kommentar, `FILE`-Zeile), Kapitelnummerierung, Quoting, JSON-Aufbau und -Escaping, den
+Dateinamen (`…​.cue`/`…​.tracklist.json` neben dem Audio), den Selbsteintrag-Filter und den
+Ende-zu-Ende-Lauf (Engine → Datei + Cue + JSON).
 
 Beides braucht nur `kotlinc` + ein JDK — kein Gradle, kein Netz. Die Netzwerktests laufen gegen
 einen **lokalen Server** (`FakeHttpServer` auf 127.0.0.1) mit vorgegebenen Antworten: `ICY 200 OK`,

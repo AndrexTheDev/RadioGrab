@@ -60,6 +60,21 @@ zur Laufzeit geladen.
 Messgrößen (nicht nur „läuft“): Anteil korrekt zusammengehaltener Sendungen, Fehlalarme pro 6 h
 Musiksender (< 1), Zeitmarken-Genauigkeit (±2 s), Frame-Verlust (0).
 
+Diese Fixtures laufen im JVM-Kern als `MixTests` (Erkennung) bzw. `ExportTests` (Beiwerk). Der
+Export-Teil prüft ohne Dateisystem-Romantik:
+
+| Fall | Erwartung |
+|---|---|
+| Zeitmarke `10 501 ms` | `INDEX 01 00:10:37` (75 fps), Rundung auf ganze Frames |
+| Cue-Kopf | `REM GENRE` (`DJ Mix`/`Spoken Word`), `REM DATE`, `REM COMMENT`, `PERFORMER`, `TITLE`, `FILE "…" MP3` |
+| Kapitel | fortlaufend `TRACK 01…n`, `INDEX 01` je Eintrag, Einrückung 2/4/6 Leerzeichen |
+| Quoting | `"` im Titel/Interpreten wird zu `'`, Zeilenumbrüche werden entfernt (kein Cue-Bruch) |
+| Selbsteintrag | Eintrag `0 ms` == Sendungsname ⇒ kein Kapitel, JSON ohne diesen Eintrag |
+| Dateiname | `…​.cue` / `…​.tracklist.json` liegen neben der MP3 (`parentFile`, gleicher Stem) |
+| JSON | gültig, `kind`/`show`/`startedAt` (ISO mit Offset)/`durationMs`/`tracks[]` vollständig, Sonderzeichen escapt |
+| Ende-zu-Ende | Engine-Lauf gegen DJ-Set-Fixture ⇒ MP3 + `.cue` + `.tracklist.json`; Einzeltitel ⇒ nur MP3 |
+| Dateiende | Zeitmarken `> durationMs` erscheinen nicht im Cue-Sheet |
+
 ## 4. Manuelle Release-Checkliste (Gerätematrix)
 
 | Gerät | Warum |

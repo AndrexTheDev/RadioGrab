@@ -51,10 +51,14 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
   Musiksender wird weiter Titel für Titel geschnitten (im Test mit/ohne Erkennung verglichen).
   Details: [`docs/05`](docs/05-metadata-and-tagging.md) § 12, Schnittfolgen [`docs/03`](docs/03-stream-capture.md) § 8,
   Meilenstein [`docs/10`](docs/10-roadmap.md) M4b.
+* **Titelliste als Beiwerk:** Zu jeder Sendungsdatei schreibt die Senke ein Cue-Sheet
+  (`TRACK 01 AUDIO` … `INDEX 01 MM:SS:FF`, 75 fps, ISO-8859-1) und eine maschinenlesbare
+  `… .tracklist.json` daneben — Sprungmarken im Player, Tracklist zum Weiterverwenden. Der
+  Selbsteintrag der Sendung wird dabei kein Kapitel. Einzeltitel bleiben ohne Cue-Sheet.
 * **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 104 Tests / 341 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `./tools/run-selftest.sh` — 113 Tests / 394 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
   Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
   zeigt Dateien, Tags und Flags.

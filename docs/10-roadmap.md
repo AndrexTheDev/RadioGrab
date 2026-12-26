@@ -70,8 +70,11 @@ behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Sc
   Abständen, Tracklist-Format; Gewichte + Schwellen + erklärende `signals`.
 * Engine-Integration (implementiert): `TrackFlags.SHOW`, `TracklistEntry`, `showMaxTrackMs`,
   Austritt nur mit positivem Gegenbeweis, `CaptureEvent.ShowDetected`.
-* **Cue-Sheet + Tracklist-Export**: `…​.cue` (INDEX 01) und `tracklist.json` je Sendung,
-  `TXXX:TRACKLIST_COUNT`; Player-Kapitel daraus.
+* **Cue-Sheet + Tracklist-Export** (implementiert, JVM): `…​.cue` (`INDEX 01`, 75 fps, ISO-8859-1)
+  und `…​.tracklist.json` je Sendung — geschrieben von der Datei-Senke nach dem Umbenennen, nur für
+  `SHOW`-Dateien; der Sendungs-Selbsteintrag wird kein Kapitel, Einträge hinter dem Dateiende fallen
+  weg (`TracklistExport.kt`, `ExportTests`). Offen: `TXXX:TRACKLIST_COUNT` und die Player-Kapitel
+  daraus (gehört zur UI).
 * **Post-Processing „Trennung des Nachlaufs“**: stammen die letzten Sekunden der Mix-Datei schon vom
   Folgetitel, wird der Schwanz anhand der Titelliste abgetrennt (neue Datei, gleiche Bytes).
 * **Sonderfälle**: Sendung endet am Tagesende; Sender liefert keine Metadaten (bleibt
@@ -117,7 +120,8 @@ M0 ──► M1 ──► M5(Schedules/Export)
 ```
 
 `M4b` setzt auf der Streaming-/Signallogik aus M0/M4 auf; der Kern (`MixDetector`) ist bereits
-implementiert und getestet, in M4b kommen Cue-Sheet, Nachlauf-Trennung und UI dazu.
+implementiert und getestet, ebenso die Engine-Integration und der Cue-/JSON-Export. In M4b offen
+sind Nachlauf-Trennung, `TXXX:TRACKLIST_COUNT`, Player-Kapitel und der UI-Umschalter.
 
 ## Was bewusst in v2 wandert
 

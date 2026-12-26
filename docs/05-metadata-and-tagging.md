@@ -288,9 +288,9 @@ und der Nutzer kann überstimmen.
 3. **Austritt** nur mit *positivem* Gegenbeweis (Stille zwischen Titeln, viele schnelle Wechsel,
    Track-Version) **und** `showMinDurationMs` (Default 5 min) erreicht. „Kein Schlüsselwort mehr“ ist
    ausdrücklich **kein** Grund — sonst würde ein Set beim ersten Titel ohne Sendungsnamen enden.
-4. **Rückwirkende Trennung**: Der erste Titel nach dem Set landet manchmal noch in der Mix-Datei
-   (die Verfeinerung schaut 2 s zurück). Post-Processing im M4b trennt ihn anhand der Titelliste ab
-   („split tail by tracklist“).
+4. **Rückwirkende Trennung** (noch offen): Der erste Titel nach dem Set landet manchmal noch in der
+   Mix-Datei (die Verfeinerung schaut 2 s zurück). Post-Processing im M4b trennt ihn anhand der
+   Titelliste ab („split tail by tracklist“).
 
 ### 12.3 Tagging einer Sendung
 
@@ -303,7 +303,7 @@ und der Nutzer kann überstimmen.
 | Genre | `TCON` | `DJ Mix` (Mix) bzw. `Spoken Word` (Podcast/Wortsendung) |
 | Art | `TXXX` `RADIOGRAB_KIND` | `mix` / `show` |
 | Kommentar | `COMM` | `Recorded show from Radio Example on 2026-12-26 20:00 (1:58:12)` |
-| Titelliste | Sidecar `…​.cue` + `TXXX:TRACKLIST_COUNT` | 27 Einträge, `INDEX 01 mm:ss:ff` |
+| Titelliste | Sidecar `…​.cue` + `…​.tracklist.json` (+ geplant `TXXX:TRACKLIST_COUNT`) | 27 Einträge, `INDEX 01 mm:ss:ff` |
 
 Dateiname (Template-Erweiterung): `2026-12-26/20-00 Radio Example - Essential Mix - Pete Tong.mp3`
 — die Vorlage `{station} - {artist} - {title}` bleibt, aber `{artist}` ist bei Sendungen leer und
@@ -320,3 +320,47 @@ Einstellungen).
   aufgenommen. Kein Fehler, nur eine andere Erwartung.
 * Ein einzelner langer Titel („20 min Ambient“) wird als Sendung behandelt — bewusst: das Ergebnis
   (eine Datei) ist dasselbe, das der Nutzer erwartet.
+
+### 12.5 Umsetzungsstand (M4b, `core-capture`)
+
+**Fertig und getestet** (JVM, ohne Android):
+
+* `MixDetector` — Signale, Gewichte, Schwelle 0,6, erklärende `signals`, `ShowVerdict`.
+* Engine — `TrackFlags.SHOW`, `TracklistEntry` je Ansage, 3-h-Grenze, Austritt nur mit positivem
+  Gegenbeweis nach `showMinDurationMs`; `MixTests` vergleicht dasselbe Material mit und ohne
+  Erkennung (1 Datei vs. n Dateien, gleiche Frame-Summe).
+* **Export** (`TracklistExport.kt`): neben der MP3 entsteht
+
+  ```
+  20-00 Radio Example - Essential Mix - Pete Tong.mp3
+  20-00 Radio Example - Essential Mix - Pete Tong.cue
+  20-00 Radio Example - Essential Mix - Pete Tong.tracklist.json
+  ```
+
+  Das Cue-Sheet ist ISO-8859-1 mit CRLF (Spec-konform, damit alte Player es lesen):
+
+  ```
+  REM GENRE "DJ Mix"
+  REM DATE 2026-12-26
+  REM COMMENT "Recorded from Radio Example with RadioGrab"
+  PERFORMER "Pete Tong"
+  TITLE "Essential Mix - Pete Tong"
+  FILE "20-00 Radio Example - Essential Mix - Pete Tong.mp3" MP3
+    TRACK 01 AUDIO
+      TITLE "Baby"
+      PERFORMER "Four Tet"
+      INDEX 01 00:10:37
+  ```
+
+  Regeln: `REM GENRE` ist `DJ Mix` bzw. `Spoken Word`; `PERFORMER` auf Sendungsebene ist der
+  geschnittene Interpret (DJ), sonst der Sender; `TITLE` ist der Sendungsname; Zeitmarken
+  `MM:SS:FF` mit **75 fps**; Anführungszeichen im Text werden zu `'`. Die JSON-Variante enthält
+  `station, streamUrl, kind (mix|show|songs), show, startedAt, durationMs, tracks[]` mit
+  `index/offsetMs/timecode/artist/title/raw` — bewusst von Hand geschrieben (keine
+  JSON-Abhängigkeit im Kern).
+  **Der erste Eintrag ist kein Kapitel**, wenn er auf `0 ms` steht und dem Sendungsnamen entspricht
+  (Sender melden die Sendung selbst als laufenden Titel); Einträge hinter dem Dateiende werden
+  verworfen. Einzeltitel bekommen kein Cue-Sheet.
+
+**Offen:** Nachlauf-Trennung anhand der Titelliste (12.2 Punkt 4), `TXXX:TRACKLIST_COUNT`,
+Player-Kapitel und der UI-Umschalter (Kap. 08 § 7b).

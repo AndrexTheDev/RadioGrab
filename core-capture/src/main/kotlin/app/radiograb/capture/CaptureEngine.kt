@@ -390,10 +390,17 @@ class CaptureEngine(
             return null
         }
         val durationUs = endUs - trackStartUs
-        val bytes = sink.finish(info, durationUs / 1000)
+        val durationMs = durationUs / 1000
         var flags = currentFlags or extraFlags
         if (durationUs < policy.minTrackMs * 1000) flags = flags or TrackFlags.JINGLE
-        val tracklist = if (TrackFlags.has(flags, TrackFlags.SHOW)) showTracklist.toList() else emptyList()
+        // Einträge hinter dem Dateiende gehören schon zum Folgetitel: Sie stehen zwar in der
+        // Titelliste der Sendung, aber ihre Sekunden liegen nicht in dieser Datei.
+        val tracklist = if (TrackFlags.has(flags, TrackFlags.SHOW)) {
+            showTracklist.filter { it.offsetMs < durationMs }
+        } else {
+            emptyList()
+        }
+        val bytes = sink.finish(info, durationMs, tracklist)
         val result = TrackResult(
             info = info,
             endElapsedMs = endUs / 1000,

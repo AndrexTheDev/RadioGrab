@@ -22,6 +22,7 @@ fun main() {
     HttpTests.register()
     SupervisorTests.register()
     MixTests.register()
+    ExportTests.register()
     SilenceTests.register()
     SplitTests.register()
     WriterTests.register()

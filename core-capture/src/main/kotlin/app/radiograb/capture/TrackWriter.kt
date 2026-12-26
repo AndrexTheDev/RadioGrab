@@ -22,8 +22,14 @@ interface TrackWriter {
     /** Schreibt einen kompletten MP3-Frame. @return Anzahl Bytes. */
     fun write(frame: ByteArray): Long
 
-    /** Schließt die Datei endgültig (Tag schreiben, umbenennen). @return geschriebene Audio-Bytes. */
-    fun finish(info: TrackInfo, durationMs: Long): Long
+    /**
+     * Schließt die Datei endgültig (Tag schreiben, umbenennen).
+     *
+     * @param tracklist Titelliste, wenn die Datei eine Sendung ist (sonst leer) — sie wird von der
+     *   Datei-Senke als Cue-Sheet und JSON neben die Aufnahme gelegt.
+     * @return geschriebene Audio-Bytes.
+     */
+    fun finish(info: TrackInfo, durationMs: Long, tracklist: List<TracklistEntry> = emptyList()): Long
 
     /** Verwirft die Datei (z. B. wenn kein einziger Frame angekommen ist). */
     fun abort()
@@ -54,6 +60,10 @@ class InMemoryTrackWriter : TrackWriter {
     var aborted: Boolean = false
         private set
 
+    /** Titelliste, wie sie die Engine übergeben hat (für Tests). */
+    var tracklist: List<TracklistEntry> = emptyList()
+        private set
+
     override var fileName: String? = null
         private set
 
@@ -62,9 +72,10 @@ class InMemoryTrackWriter : TrackWriter {
         return frame.size.toLong()
     }
 
-    override fun finish(info: TrackInfo, durationMs: Long): Long {
+    override fun finish(info: TrackInfo, durationMs: Long, tracklist: List<TracklistEntry>): Long {
         finalInfo = info
         this.durationMs = durationMs
+        this.tracklist = tracklist
         fileName = "memory-${info.index}.mp3"
         return frames.sumOf { it.size.toLong() }
     }
@@ -86,6 +97,7 @@ class FileTrackWriter(
     private val reservedTagBytes: Int = Id3v23Writer.DEFAULT_RESERVE_BYTES,
     private val coverProvider: ((TrackInfo) -> ByteArray?)? = null,
     private val tagMapper: TagMapper = TagMapper(),
+    private val writeTracklistExport: Boolean = true,
 ) : TrackWriter {
 
     private val part: File
@@ -111,7 +123,7 @@ class FileTrackWriter(
         return frame.size.toLong()
     }
 
-    override fun finish(info: TrackInfo, durationMs: Long): Long {
+    override fun finish(info: TrackInfo, durationMs: Long, tracklist: List<TracklistEntry>): Long {
         if (closed) return written
         closed = true
         runCatching { stream.flush() }
@@ -135,6 +147,12 @@ class FileTrackWriter(
         target.parentFile?.mkdirs()
         check(part.renameTo(target)) { "could not rename $part to $target" }
         fileName = name
+
+        // Sendung: Titelliste als Cue-Sheet + JSON daneben legen (Player-Kapitel, App-Ansicht).
+        if (writeTracklistExport && tracklist.isNotEmpty()) {
+            CueSheetWriter.write(target, info, tracklist, naming.zone)
+            TracklistJson.write(target, info, durationMs, tracklist, naming.zone)
+        }
         return written
     }
 
@@ -153,10 +171,20 @@ class FileTrackWriterFactory(
     private val extension: String = "mp3",
     private val coverProvider: ((TrackInfo) -> ByteArray?)? = null,
     private val tagMapper: TagMapper = TagMapper(naming.zone),
+    /** Cue-Sheet + `…​.tracklist.json` für Sendungen schreiben. */
+    private val writeTracklistExport: Boolean = true,
 ) : TrackWriterFactory {
 
-    override fun open(info: TrackInfo): TrackWriter =
-        FileTrackWriter(directory, naming, allocator, extension, Id3v23Writer.DEFAULT_RESERVE_BYTES, coverProvider, tagMapper)
+    override fun open(info: TrackInfo): TrackWriter = FileTrackWriter(
+        directory = directory,
+        naming = naming,
+        allocator = allocator,
+        extension = extension,
+        reservedTagBytes = Id3v23Writer.DEFAULT_RESERVE_BYTES,
+        coverProvider = coverProvider,
+        tagMapper = tagMapper,
+        writeTracklistExport = writeTracklistExport,
+    )
 }
 
 /** Baut [TagMetadata] aus [TrackInfo] — die einzige Stelle, an der Tag-Inhalte definiert sind. */
