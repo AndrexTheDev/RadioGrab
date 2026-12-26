@@ -1,1 +1,44 @@
 # RadioGrab
+
+Technisches Dossier: **Bau einer leistungsfähigen Android-App aus freien Komponenten, die beliebige
+Internet-Radiosender aufzeichnet, Titel automatisch erkennt, taggt, nach Tag/Interpret/Album
+organisiert, als MP3 ablegt, auf den PC bringt — und gleichzeitig ein vollwertiger Player ist.**
+
+Stand: 2026-12-26 · Ziel-Plattform: Android 8.0 (API 26) … Android 17 (API 37)
+Alle Dokumente sind auf Deutsch (Analyse), die App-Oberfläche selbst ist zu 100 % Englisch.
+
+## Dokumente (Lesereihenfolge)
+
+| # | Dokument | Inhalt |
+|---|----------|--------|
+| 00 | [`docs/00-executive-summary.md`](docs/00-executive-summary.md) | Ergebnis in 2 Seiten, empfohlener Stack, harte Grenzen, Aufwand |
+| 01 | [`docs/01-legal-and-distribution.md`](docs/01-legal-and-distribution.md) | § 53 UrhG, BGH „Internet-Radiorecorder“, Play-Policies, F-Droid-Strategie |
+| 02 | [`docs/02-architecture.md`](docs/02-architecture.md) | Modulschnitt, Datenfluss, Threading, Prozess-/Service-Landschaft, DB-Schema |
+| 03 | [`docs/03-stream-capture.md`](docs/03-stream-capture.md) | ICY/SHOUTcast-Protokoll, MP3-Frame-Splitting, Silence-Suche, ADTS/HLS/Ogg |
+| 04 | [`docs/04-encoding-mp3.md`](docs/04-encoding-mp3.md) | Copy-vs-Transcode, LAME im NDK, MediaCodec, Bitraten, Rechenbudget |
+| 05 | [`docs/05-metadata-and-tagging.md`](docs/05-metadata-and-tagging.md) | Titel-Parsing, Stations-APIs, MusicBrainz/CAA/Deezer, ID3v2.3, Cover, Fingerprinting |
+| 06 | [`docs/06-background-execution.md`](docs/06-background-execution.md) | FGS-Typen 14–17, dataSync-6-h-Limit, UIDT-Jobs, Doze, Alarme, Akku |
+| 07 | [`docs/07-storage-and-pc-sync.md`](docs/07-storage-and-pc-sync.md) | MediaStore/SAF, Ordnerstruktur, LAN-Server, WebDAV/Syncthing, Backup |
+| 08 | [`docs/08-player-and-ui.md`](docs/08-player-and-ui.md) | Media3-Player, MediaSession, Screens, English-Copy, A11y |
+| 09 | [`docs/09-components-and-licenses.md`](docs/09-components-and-licenses.md) | Komponenten-Matrix mit Lizenzen, Fallstricke (LAME, FFmpeg, iTunes) |
+| 10 | [`docs/10-roadmap.md`](docs/10-roadmap.md) | 6 Meilensteine, Akzeptanzkriterien, Schätzung |
+| 11 | [`docs/11-quality-risks-testing.md`](docs/11-quality-risks-testing.md) | Teststrategie, Messmethoden, Risiko-Register |
+| 12 | [`docs/12-code-skeletons.md`](docs/12-code-skeletons.md) | Kopierfähige Kotlin-Skelette (ICY-Reader, Splitter, ID3, MediaStore, Service) |
+| 13 | [`docs/13-sources.md`](docs/13-sources.md) | Quellenverzeichnis (Plattform, APIs, Recht, Vergleichsprojekte) |
+| — | [`docs/adr.md`](docs/adr.md) | 12 Architektur-Entscheidungen im ADR-Kurzformat |
+
+## Kurzfassung in fünf Sätzen
+
+1. **Aufnehmen heißt nicht encodieren.** Über 90 % der relevanten Sender liefern MP3 über
+   HTTP/ICY; dann werden die Audio-Bytes **unverändert** in die Zieldatei kopiert (verlustfrei,
+   < 1 % CPU). Nur AAC/HE-AAC-, Ogg- und HLS-Streams brauchen eine Umkodierung (LAME im NDK).
+2. **Geschnitten wird an MP3-Frames, nicht an Byte-Positionen**, und die Wahrheit über den
+   Titelwechsel kommt aus dem ICY-`StreamTitle` – verfeinert durch eine Stille-Suche im
+   ±2-s-Fenster (Algorithmus wie Streamripper).
+3. **Hintergrundarbeit ist der riskanteste Teil.** `dataSync`- und `mediaProcessing`-Vordergrund-
+   dienste sind ab Android 15 auf **6 h pro 24 h** begrenzt; nur `mediaPlayback` ist unbegrenzt.
+   Lösung: Aufnahme als *user-initiated data transfer job* (API 34+), Fallback-Kette dokumentiert.
+4. **Für Tags und Cover** reichen ICY + Stations-APIs + MusicBrainz/Cover Art Archive; iTunes
+   nur eingeschränkt (promotional use), Fingerprinting (Chromaprint/AcoustID) als optionale Stufe 2.
+5. **Aufwand:** ~10–14 Personenwochen für einen Entwickler bis zu einer polierten v1
+   (MVP in ~4 Wochen), ohne Store-Review-Iterationen.

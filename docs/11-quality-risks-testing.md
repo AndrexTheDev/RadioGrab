@@ -1,0 +1,105 @@
+# 11 — Qualität, Teststrategie, Risiko-Register
+
+## 1. Testpyramide
+
+| Ebene | Was | Werkzeug | Anteil |
+|---|---|---|---|
+| **Unit (JVM)** | `StreamTitleParser`, `Mp3Header`, JunkFilter, ID3-Writer, Dateinamen-Sanitizer, Dedup-Logik, `HttpHeaderParser`, Ringpuffer | JUnit 5, Kotest, Property-Tests | ~55 % |
+| **Fixture/Integration (JVM)** | kompletter Capture-Lauf gegen `testdata/*.bin`, Golden-Files | JUnit + temporäre Ordner | ~15 % |
+| **Instrumentiert (Gerät)** | MediaStore-Export, SAF, MediaCodec/MediaMuxer, Room-Migrationen, Service-Lifecycle | AndroidX Test, Robolectric für Teile | ~20 % |
+| **E2E / manuell** | echte Sender, Hintergrund, Doze, OEMs, Auto | Checkliste (Abschnitt 4) | ~10 % |
+
+## 2. Fixture-Korpus (das wichtigste Asset)
+
+```
+testdata/
+  mp3/icy_8192_3tracks.bin           3 Titel, inkl. Werbeblock (35 s)
+  mp3/icy_24576_title_changes.bin    metaint 24576, 12 Titelwechsel
+  mp3/icy_with_junk.bin              ID3-Block mitten im Strom, Nullen
+  mp3/icy_mono_talk.bin              Mono 64 kbit/s, kein Musikformat
+  aac/icy_16384_adts.bin             ADTS + ID3-Metadaten, HE-AAC
+  aac/adts_single_track.bin
+  hls/playlist.m3u8 + seg0..2.ts
+  ogg/stream.ogg
+  expected/*.json                    erwartete Titel, Schnittzeiten, Flags
+```
+
+Regeln: Fixtures sind **klein** (< 2 MB), lizenzfrei (selbst mit Icecast/Liquidsoap erzeugt) und
+mit Metadaten dokumentiert (Quelle, Bitrate, Aufnahmedatum). Sie werden im Repo versioniert, nicht
+zur Laufzeit geladen.
+
+## 3. Kritische Testfälle (Muss)
+
+1. **Schnittgenauigkeit:** Bei einem Fixture mit bekannter Stille zwischen Titeln muss der Schnitt
+   innerhalb ±150 ms um den Stillen-Mittelpunkt liegen.
+2. **Nie mitten im Frame:** Jede Ausgabedatei beginnt mit einem gültigen MP3-Sync-Wort und endet
+   mit einem vollständigen Frame (Property-Test über alle Fixtures).
+3. **Tagesgrenze:** Aufnahme über 23:59:59 erzeugt zwei Dateien, beide korrekt in `local_day`.
+4. **Zeilensalat:** `StreamTitle` mit Emojis, Umlauten, doppelt kodiertem UTF-8, 4 kB langen
+   Strings, `\0`-Müll → kein Crash, sinnvoller Fallback.
+5. **Netz-Chaos:** 30 s Stille im Socket, TCP-Reset, DNS-Fehler, 302-Kette, `ICY 200 OK` vs.
+   `HTTP/1.0 200`, Redirect auf HTTPS.
+6. **Service-Lifecycle:** `onTimeout`, `force-stop`, Prozess-Kill durch Low Memory, Reboot,
+   Nutzer-„Stop all“ während Schreibvorgang.
+7. **Storage:** voller Speicher, SAF-URI entzogen, MediaStore-`SecurityException`.
+8. **Zeit/DST:** Wechsel Sommer-/Winterzeit, manuelle Uhrzeit-Änderung, Zeitzonenwechsel im Flug.
+9. **Migrationen:** Room-Schema v1→v2 mit Daten (Room-Migration-Test mit `MigrationTestHelper`).
+10. **Barrierefreiheit:** TalkBack-Durchlauf aller Hauptflows, 200 % Schriftgröße, Kontrastcheck.
+
+## 4. Manuelle Release-Checkliste (Gerätematrix)
+
+| Gerät | Warum |
+|---|---|
+| Pixel (aktuelles Android 17) | Referenz für neue Restrictions |
+| Samsung One UI (Android 15/16) | restriktives Batteriemanagement |
+| Xiaomi/Redmi (HyperOS) | aggressives Prozess-Killing |
+| Ein Gerät Android 10/11 | Legacy-Pfade (MediaStore, `SCHEDULE_EXACT_ALARM`-Vorversion) |
+| Ein Low-End-Gerät (2–3 GB RAM, A53-Klasse) | Perf-Budget, Transcode-Dauer |
+| Bluetooth-Headset + Android Auto (Emulator) | MediaSession, AVRCP, Auto-Metadaten |
+
+Je Gerät: 2-h-Aufnahme Screen-off, 30-min-Radio-Streaming, Transcode 1 h, Export 200 Dateien,
+Reboot-Recovery.
+
+## 5. Messmethoden (nicht schätzen, messen)
+
+* **CPU:** `adb shell top -H -p <pid>`, Perfetto-Trace über 30 min (`cpu_freq`, `sched`).
+* **Akku:** `dumpsys batterystats` + Battery Historian; Vergleich „App tot“ vs. „1 Stream“.
+* **Netz:** `TrafficStats` (Bytes pro Stream), Abgleich mit `bitrate/8`.
+* **Speicher:** `dumpsys meminfo <pkg>` (PSS), LeakCanary im Debug.
+* **Kaltstart:** Macrobenchmark `StartupTimingMetric` mit Baseline Profile.
+* **Verpasste Frames:** Recorder zählt Frames; Sollwert = `dauer * bitrate / (frame_size*8)`;
+  Abweichung > 0,5 % = Warnung (Indikator für Aussetzer).
+
+## 6. Risiko-Register
+
+| # | Risiko | W | A | Gegenmaßnahme |
+|---|---|---|---|---|
+| R1 | Android-15/16/17-Limits (6 h, Background-Audio, Memory) brechen Aufnahmen | hoch | hoch | UIDT + FGS-Fallback, `onTimeout`, Session-Längen begrenzen, Selbsttest im Onboarding, intensive Gerätetests |
+| R2 | Sender ohne ICY-Metadaten (viele AAC-Streams) → keine Titel | hoch | mittel | Stations-APIs (Kap. 05.3), Fallback Zeitintervall, optional Fingerprint |
+| R3 | Schnitt ungenau (Crossfade, verspätete Titel) | hoch | mittel | Silence-Refinement, `xs_offset`-Setting pro Sender, manuelles Trim im Editor |
+| R4 | Reconnect-Schleifen → Datenverbrauch/Akku | mittel | mittel | Backoff + Max-Versuche + `unmetered`-Default |
+| R5 | Play-Store-Ablehnung (FGS/IP) | mittel | mittel | F-Droid-first, Erklärung + Demo-Video, keine sensiblen Permissions |
+| R6 | Rechtsrisiko (Aufnahme/Verbreitung) | mittel | hoch | Nur privat, Disclaimer, kein Sharing, Blockliste, keine DRM-Umgehung |
+| R7 | iTunes-/Deezer-Terms verletzt | mittel | mittel | MusicBrainz/CAA als Default, iTunes gar nicht |
+| R8 | AcoustID-Änderung 01/2027 (User-Key) | sicher | niedrig | Opt-in, klare UI, Alternative AudD (kostenpflichtig) |
+| R9 | LAME-LGPL-Verstoß | niedrig | hoch | dynamisches Linken, Quellen im Release, Lizenz-Screen, Review |
+| R10 | OEM-Kills | hoch | mittel | Onboarding, Selbsttest, Doku, `ignore battery optimization`-Flow |
+| R11 | Metadaten-APIs ändern sich (Sender) | mittel | niedrig | Connectoren als Daten (JSON-Regeln) statt Code, Remote-Update-fähig |
+| R12 | Speicher voll bei Nachtaufnahme | mittel | mittel | Speicherwächter, Vorab-Schätzung, Auto-Delete |
+| R13 | Zu große Dateien (24 h Daueraufnahme) | mittel | niedrig | Session-Limit + Tagesgrenze + Hinweis |
+| R14 | Nutzer erwartet Studioqualität | hoch | niedrig | Onboarding-Text „Records exactly what the station streams“ |
+| R15 | Zeitplan feuert nicht (Doze/exakte Alarme verweigert) | mittel | mittel | `setAlarmClock` + Fallback + Warnbanner in „Schedules“ |
+| R16 | Media3-API-Änderungen (UnstableApi) | mittel | niedrig | Version pinnen, Upgrade-Test je Quartal |
+
+W = Wahrscheinlichkeit, A = Auswirkung.
+
+## 7. Offene Fragen (vor M1 zu beantworten)
+
+1. Sollen Aufnahmen **standardmäßig** in den MediaStore (sichtbar für andere Apps) oder app-intern
+   bleiben? (Datenschutz vs. Nutzen; Vorschlag: MediaStore an, aber Ordner klar benannt.)
+2. Wird der „Auto-Recorder“ (Wunschliste) gebraucht? → rechtliche Frage, Kap. 01.6.
+3. Wie viele parallele Streams sind Produktanforderung? (Default 3, Setting max 6?)
+4. Soll ein Sender-Wechsel während einer laufenden Aufnahme erlaubt sein (Crossfade zwischen
+   Sendern)? → v2, technisch zwei Sessions.
+5. Ist die App kostenlos/open source (F-Droid) oder kommerziell? → entscheidet AcoustID/Deezer/
+   iTunes-Nutzung und Play-Strategie.

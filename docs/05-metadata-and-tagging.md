@@ -1,0 +1,245 @@
+# 05 — Metadaten, Tagging, Cover
+
+Ziel: aus einem Stream-Titel wie `"Miles Davis - So What (Remastered)"` einen Datensatz
+`Artist=Miles Davis, Title=So What, Album=Kind of Blue, Year=1959, Cover=<JPEG>` machen — mit
+nachvollziehbarer Confidence und ohne den Recorder je zu blockieren.
+
+## 1. Quellen-Hierarchie (mit Confidence)
+
+| Stufe | Quelle | Liefert | Confidence | Kosten |
+|---|---|---|---|---|
+| 1 | ICY `StreamTitle` | Artist, Title (Rohformat) | 0,55–0,90 (nach Parsing) | 0 |
+| 2 | Stations-API (JSON/XML) | Artist, Title, **Album**, Dauer, Cover-URL | 0,90–0,98 | 1 Request/15–20 s |
+| 3 | Embedded ID3 im Stream (AAC-Sender) | Artist, Title, Album, Cover (!) | 0,95 | 0 |
+| 4 | MusicBrainz (artist+title) | Album, Year, MBIDs | 0,80–0,95 (Score) | 1 req/s |
+| 5 | Cover Art Archive / Deezer | Cover 500–1000 px | – | frei |
+| 6 | AcoustID (Chromaprint-Fingerprint) | Recording-MBID → Album | 0,85 | Opt-in, 3 req/s |
+| 7 | Nutzer-Edit | alles | 1,0 | – |
+
+Regel: **die höchste verfügbare Stufe gewinnt**, niedrigere Stufen füllen nur Lücken. Alles wird
+mit `source` und `confidence` gespeichert, damit die Bibliothek „Low confidence“ filtern kann.
+
+## 2. Stufe 1: `StreamTitle` parsen
+
+Rohformen aus der Praxis:
+
+```
+"Miles Davis - So What"
+"ARTIST: Miles Davis  TITLE: So What"          (manche Automationen)
+"Now playing: Miles Davis – So What (Remastered)"
+"Bill Evans & Tony Bennett - Waltz for Debby"
+"Depeche Mode - Personal Jesus (2006 Remaster) [Live]"
+"https://example.com/song/1234"                (böse Überraschung)
+"Werder Bremen gegen Bayern"                   (Talk, kein Musikformat)
+```
+
+Parser-Regeln (in dieser Reihenfolge):
+
+1. Trimmen, Nullbytes entfernen, Unicode NFC, Mehrfach-Leerzeichen kollabieren, mojibake-Reparatur
+   (UTF-8-doppelt-kodiert erkennen).
+2. Key-Value-Form erkennen: `ARTIST:`/`TITLE:`/`SONG:` → direkt zuordnen.
+3. Trenner-Suche mit Priorität `" - "` `" – "` `" — "` `" | "`; der **letzte** Trenner ist der
+   wahrscheinliche Artist/Titel-Trenner (Interpreten enthalten oft „-“, Titel selten).
+4. Präfixe entfernen (`Now playing:`, `On air:`, Sendername + `:`).
+5. Suffixe nicht abschneiden, aber separat speichern: `(...)`/`[...]` als `version`-Feld
+   (nützlich fürs Matching: MusicBrainz findet „So What“ besser als „So What (Remastered)“).
+6. Kein Trenner gefunden → `title = raw`, `artist = null`, Confidence 0,4.
+7. URL oder komplett leer → als `unknown` markieren (dann Stufe 2/6).
+
+```kotlin
+data class ParsedTitle(val artist: String?, val title: String, val version: String?, val confidence: Double)
+
+object StreamTitleParser {
+    private val kv = Regex("""(?i)\b(artist|title|song)\s*:\s*""")
+    private val seps = listOf(" - ", " – ", " — ", " | ")
+    fun parse(raw: String, stationName: String?): ParsedTitle { /* siehe Regeln 1–7 */ }
+}
+```
+
+## 3. Stufe 2: Stations-APIs (der größte Qualitätsgewinn)
+
+Viele Sender liefern strukturierte Daten inklusive Album — viel besser als jedes Rate-Spiel.
+Die App braucht dafür eine kleine **Connector-Bibliothek** mit Auto-Detect über URL/Hostname:
+
+| System | Endpunkt | Felder |
+|---|---|---|
+| **AzuraCast** | `GET /api/nowplaying/{shortcode}` oder `…_static/{id}.json` | `now_playing.song.{artist,title,album,art}`, `elapsed`, `duration` |
+| **Icecast 2.4+** | `GET /status-json.xsl` | `icestats.source.title`, `server_name`, `bitrate` |
+| **SHOUTcast DNAS 2** | `GET /stats?sid=1&json=1` | `songtitle`, `servertitle` |
+| **Spinitron** | `GET /api/spin?song=` (38 College-Sender) | `artist`, `song`, `release`, `label`, `image` |
+| **NPR Cadence/Composer** | `GET /v1/station/{id}/playlist?…` | `track.artistName`, `track.title`, `track.albumName` |
+| **Live365 / Radio.co / RadioKing / TuneGenie** | je eigene JSON-Endpunkte | Titel, teils Cover |
+| **SomaFM** | `GET /songs/{channel}.json` | `title`, `artist`, `album` |
+| **BBC** | `/programmes/…/playlist` | Titel/Artist |
+| **Custom** | Nutzer trägt URL + Pfad-Ausdrücke ein (JSON/XML/TEXT) | frei |
+
+Implementierung:
+
+```kotlin
+interface NowPlayingConnector {
+    fun matches(host: String, streamUrl: String): Boolean
+    suspend fun fetch(station: Station): NowPlaying?
+}
+data class NowPlaying(
+    val artist: String?, val title: String?, val album: String?,
+    val coverUrl: String?, val startedAtEpochMs: Long?, val durationMs: Long?)
+```
+
+* **Polling-Intervall:** 15 s (Radio-Songs sind ≥ 2 min; schneller ist Traffic-Verschwendung).
+  Bei 3 parallelen Aufnahmen: 12 Requests/min — freundlich.
+* **Fehler:** 5xx/Timeout → Intervall exponentiell auf 60 s erhöhen, dann zurück.
+* **Abbruch:** nur während einer aktiven Aufnahme des Senders.
+* **Robustheit:** JSON mit `kotlinx.serialization` + `ignoreUnknownKeys`, XML mit einem
+  toleranten Pull-Parser; niemals crashen, wenn ein Feld fehlt.
+* **Rechtliches:** nur öffentliche Now-Playing-Endpunkte, kein Login, keine Katalog-Scrapes,
+  Rate-Limits respektieren.
+
+## 4. Stufe 4: MusicBrainz + Cover Art Archive
+
+Empfohlen als Standard-Lookup (kein Key, offene Daten, klare Regeln):
+
+```
+GET https://musicbrainz.org/ws/2/recording/?query=recording:"So What" AND artist:"Miles Davis"&fmt=json&limit=3
+User-Agent: RadioGrab/1.0 ( https://example.org/radiograb )
+```
+
+Regeln (ToS): **max. 1 Request/Sekunde**, aussagekräftiger User-Agent, Caching
+([Rate limiting](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting)).
+
+Auswahl-Logik:
+1. `score >= 80` **und** Artist-String ähnlich (normalisiert, Levenshtein ≤ 2 für kurze Namen).
+2. Wenn Dauer des Mitschnitts bekannt: Kandidat mit `length` ±10 s bevorzugen.
+3. Release wählen: bevorzugt `release-group` mit `primary-type=Album`, `status=Official`,
+   früheste `first-release-date` → liefert `album`, `year`, `mb_release_id`.
+4. Cover: `GET https://coverartarchive.org/release/{mbid}` → `images[0].thumbnails.large`
+   (404 = kein Cover, **normaler** Fall). Cover Art Archive hat kein dokumentiertes Rate-Limit,
+   die Bildrechte liegen aber beim Rechteinhaber — nur für private Nutzung einbetten.
+
+Datensparsamkeit: nur Artist/Titel senden, nie Aufnahme-Dateien, nie Senderdaten.
+
+## 5. Stufe 5b: Deezer / iTunes (Abwägung)
+
+| API | Vorteil | Nachteil | Empfehlung |
+|---|---|---|---|
+| **Deezer** `api.deezer.com/search?q=` | kein Key, `album.title`, `cover_xl` (1000 px), 50 req/5 s | keine offiziellen Nutzungszusagen für Massen-Lookups → zurückhaltend cachen | optional, Default aus |
+| **iTunes Search** | sehr gute Treffer, `artworkUrl100` | **~20 Calls/min** und vertraglich „promotional use“: Artwork nur neben iTunes-Badge, nicht dauerhaft speichern | **nicht** zum Einbetten von Covern nutzen |
+| **Discogs** | vollständig | Token pro Nutzer nötig, 25/min unauthentifiziert | nein |
+| **Spotify** | bester Katalog | OAuth, keine dauerhafte Cover-Speicherung erlaubt | nein |
+
+Konsequenz: **MusicBrainz/CAA als Default**, Deezer als Opt-in, iTunes gar nicht (oder nur zur
+Anzeige mit Badge — zusätzlicher UI-Aufwand, kein Mehrwert).
+
+## 6. Stufe 6: Fingerprinting (optional, für Sender ohne Metadaten)
+
+* **Chromaprint** (LGPL-2.1) + **AcoustID** (Web-Service). Chromaprint erzeugt aus 120 s Audio
+  ~2,5 kB Fingerprint; AcoustID antwortet mit Recording-MBID(s) inkl. Score.
+  Der Android-Port existiert als Referenz ([fpcalc-android](https://github.com/QuickLyric/fpcalc-android)).
+* **Kosten/Regeln:** kostenlos für nicht-kommerzielle Nutzung, **3 Requests/s**, und ab
+  **1. Januar 2027** verlangt der Lookup zusätzlich einen *User-Key*, den der Nutzer im Browser
+  freischaltet ([AcoustID Web Service](https://acoustid.org/webservice)). Das ist ein zusätzlicher
+  Onboarding-Schritt — deshalb **Opt-in** und nicht Default.
+* **Alternative:** AudD (300 freie Requests, danach 5 USD/1000) oder ACRCloud (Angebot). Nur
+  wenn ein kommerzielles Produkt geplant ist.
+* **Ablauf:** alle N Minuten (Default 5) 15-s-Fenster → PCM 8 kHz mono → Fingerprint → Lookup →
+  Treffer mit Score ≥ 0,8 und Dauer-Plausibilität → Titel setzen, Datei-Split an dieser Zeitachse.
+* **Datenschutz:** Es geht ein Fingerprint (kein Audio) an einen Dritten → explizite Einwilligung,
+  in den Settings abschaltbar, nie im Hintergrund ohne Zustimmung.
+
+## 7. Tagging: ID3v2.3 schreiben
+
+Warum ID3v2.3 und nicht 2.4? Maximale Kompatibilität (Windows Explorer, ältere Autoradios,
+Android-MediaScanner). ID3v2.4 nur, wenn man `TDRC`/UTF-8 braucht.
+
+### 7.1 Frame-Mapping
+
+| Inhalt | Frame (v2.3) | Beispiel |
+|---|---|---|
+| Titel | `TIT2` | `So What` |
+| Interpret | `TPE1` | `Miles Davis` |
+| Album | `TALB` | `Kind of Blue` |
+| Album-Interpret | `TPE2` | `Miles Davis` (bei Compilation: `Various Artists`) |
+| Jahr | `TYER` (v2.4: `TDRC`) | `1959` |
+| Track-Nr. | `TRCK` | `3/5` (Position in der Session) |
+| Genre | `TCON` | `Jazz` (aus Sender-Tags) |
+| Kommentar | `COMM` | `Recorded from Radio Example, 2026-12-26 13:45` |
+| Sender | `TXXX` (Desc `RADIO_STATION`) | `Radio Example` |
+| Stream-URL | `TXXX` (Desc `STREAM_URL`) | `http://…` |
+| Roh-Titel | `TXXX` (Desc `RAW_STREAM_TITLE`) | exakt wie gesendet |
+| Sender-Homepage | `WORS` (v2.4; in v2.3 toleriert) | `https://…` |
+| Cover | `APIC` | `image/jpeg`, Typ 3 (Front Cover), 600×600 |
+
+`COMM`-Sprache `eng`, kurze Beschreibung `""`. Alles UTF-16 mit BOM (`encoding=0x01`), weil
+v2.3 kein UTF-8 kennt — Umlaute und Kyrillisch funktionieren dann überall.
+
+### 7.2 Warum ein eigener Writer statt mp3agic/jaudiotagger?
+
+* **mp3agic** (MIT) ist gut, aber `Mp3File.save()` schreibt die **ganze Datei neu** (Tag vorne
+  einfügen + Audio kopieren). Bei 8 Dateien/Minute und 5 MB ist das unnötige I/O und Strom.
+* **jaudiotagger** ist LGPL (zusätzliche Lizenzpflicht) und der Android-Fork ist alt.
+* Ein ID3v2.3-Writer für 6 Textframes + 1 Bildframe sind **~120 Zeilen**, vollständig testbar,
+  ohne Abhängigkeit. Wir schreiben den Tag **beim Anlegen** der Datei (Header reservieren!) —
+  Vorteil: keine Rewrite-Operation, und die Datei ist ab Sekunde 1 gültig.
+
+**Reservierungs-Trick:** Beim Öffnen der Datei einen ID3v2-Header mit gepufferter Größe (z. B.
+64 kB Padding) schreiben; am Ende den echten Tag hineinschreiben (gleiche oder kleinere Größe) und
+Rest als Padding belassen. Kein zweiter Dateidurchlauf.
+
+### 7.3 Cover-Handling
+
+1. URL aus Stufe 2/3/5.
+2. Download über OkHttp (max. 3 MB, `image/*`, Timeout 10 s, kein Redirect-Chain-Missbrauch).
+3. Mit `BitmapFactory` (`inSampleSize`) auf max. 600×600 skalieren, JPEG q=80 → 30–60 kB.
+4. Cache: `filesDir/covers/<sha1(url)>.jpg` mit LRU (max. 300 MB) und DB-Verweis.
+5. Einbetten optional (`embed_cover`), sonst nur als separate Datei + MediaStore-`albumart`.
+6. Kein Cover für geflaggte Ads/Jingles (spart 15 % Dateigröße bei Jingles).
+
+### 7.4 Wenn nichts gefunden wird
+
+* Album unbekannt → `album = station.name` (so macht es DK1MI/radio-recorder) **oder** leer +
+  `album_artist = "Various Artists"`. Default: Sender als Album, das gruppiert sinnvoll.
+* Alles unbekannt → Dateiname `2026-12-26 13-45 Radio Example - unknown - 13-45.mp3`,
+  Flag `low_conf`, landet im UI unter „Needs review“.
+
+## 8. Bibliotheks- und Tageslogik
+
+* `local_day` wird **beim Schnitt** gesetzt (nicht beim Export), DST-sicher über
+  `java.time.ZonedDateTime`.
+* UI-Gruppierung: **Day → Station → Track** (Standard), alternativ **Artist → Album**,
+  **Genre**, **Station → Day**.
+* Zusätzliche virtuelle Sammlungen: „Today“, „Last 7 days“, „Unreviewed“, „Duplicates“.
+* Sortierung innerhalb eines Tages: `recorded_at` aufsteigend (Sendereihenfolge) — so lässt sich
+  ein Mitschnitt wie eine Playlist hören.
+
+## 9. Dedup und Qualitätswahl
+
+```
+normalized_key = lowercase(trim(artist)) + "|" + lowercase(trim(title_without_version))
+```
+
+* Bei gleichem Key in der DB: Qualitätsvergleich
+  1. `incomplete == false` schlägt `true`
+  2. höhere `bitrate` gewinnt
+  3. ≥ 3 s längere Dauer gewinnt (mehr Song, weniger Schnittfehler)
+  4. sonst: neuere Kopie verwerfen, Flag `duplicate`, Datei in Quarantäne (nicht löschen)
+* Abschaltbar (`keep_best_copy=false`), weil bei Nachrichten/Talk die gleiche „Titel“-Zeile
+  unterschiedlichen Inhalt hat.
+
+## 10. Confidence-Modell (Formel)
+
+```
+confidence = clamp(0.45*titleMatch + 0.25*artistMatch + 0.20*albumSource + 0.10*durationPlausibility)
+```
+
+* `titleMatch/artistMatch`: 0/0,5/1 je nach exakt/normalisiert/fehlend.
+* `albumSource`: 1,0 (Stations-API/ID3) … 0,6 (MusicBrainz) … 0 (keine).
+* `< 0,55` → `NEEDS_REVIEW` (UI: „Verify“-Button, ein Tap bestätigt).
+
+## 11. Rate-Limiting & Offline-Fähigkeit
+
+* Ein `HostRateLimiter` (Token-Bucket, per Host konfiguriert: musicbrainz 1/s, deezer 50/5 s,
+  acoustid 3/s, radio-browser 1/s) sitzt **vor** jedem Client.
+* Alle Lookups laufen über eine persistente Queue (Room-Tabelle `meta_job`), damit ein
+  Netzwechsel oder App-Tod nichts verliert. Abarbeitung im `WorkManager` mit
+  `NetworkType.UNMETERED` (Default) — Tags dürfen auch später entstehen.
+* Negativ-Cache: „kein Cover für diesen Key“ 30 Tage, „kein MB-Match“ 7 Tage.
+* Single-Flight: gleicher Song auf 3 Sendern gleichzeitig → **ein** Lookup (Mutex per Key).

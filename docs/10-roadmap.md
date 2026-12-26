@@ -1,0 +1,107 @@
+# 10 — Roadmap, Meilensteine, Akzeptanzkriterien
+
+Annahmen: 1 Senior-Android-Entwickler (oder 2 mit halber Kapazität), 5 Tage/Woche,
+Definition of Done = Code + Unit-Tests + Doku + Review.
+
+## M0 — Fundament & Capture-Kern (1,5 Wochen)
+
+**Ziel:** Der riskanteste Teil ist bewiesen, bevor UI existiert.
+
+* Gradle-Setup, Version-Catalog, CI (GitHub Actions: `assembleDebug`, `test`, `detekt`, `ktlint`),
+  Modulstruktur (`:core:capture` als reines JVM-Modul).
+* ICY-Client (Socket/SSL, Statuszeilen `ICY`/`HTTP`, Redirects, `m3u`/`pls`).
+* JunkFilter, `Mp3Header`, Frame-Splitter, `FileSink` (`.part` + atomarer Rename).
+* Fixture-Korpus (Kapitel 03.7) + Golden-Tests.
+
+**Akzeptanz:** Aus 5 Fixtures entstehen die erwarteten Dateien (Anzahl, Dauer ±0,3 s,
+Byte-Gleichheit der Frame-Bereiche, korrekte `StreamTitle`-Sequenz) — **ohne** Android-Gerät.
+
+## M1 — Aufnahme-Service & Recovery (2 Wochen)
+
+* `RecordJobService` (UIDT, API 34+) + `RecordingService` (`dataSync`, Fallback) + `onTimeout`.
+* Notification (Sammel-Notification, Aktionen Pause/Stop/Open), `POST_NOTIFICATIONS`-Flow.
+* Reconnect-Backoff, Netzwerkwechsel (unmetered-Regel), Speicherwächter, Prozess-Tod-Recovery.
+* `.part`-Reparatur, `_recovered`-Ordner.
+
+**Akzeptanz:** 2-h-Aufnahme über WLAN bei Screen-off ohne Lücke > 2 s; Flugmodus 60 s →
+automatische Fortsetzung; Prozess-Kill (`adb shell am force-stop`) → nach Neustart ein
+„Resume?“-Angebot, keine kaputte Datei; `dataSync`-Timeout (per DeviceConfig auf 60 s) führt zu
+sauberem Stop + Resume-Hinweis, kein Crash.
+
+## M2 — Senderkatalog & Senderverwaltung (1,5 Wochen)
+
+* radio-browser-Client (Suche nach Name/Land/Sprache/Tag/Bitrate, `hidebroken`, Paging,
+  Mirror-Failover, User-Agent, 10-min-Cache).
+* Favoriten, eigene URL, `m3u`/`pls`-Import, Sender-Detail (Codec/Bitrate/HLS-Badge/Homepage).
+* Duplikat-Erkennung im Katalog (`url_resolved` normalisiert).
+
+**Akzeptanz:** Suche „jazz“ < 400 ms (warm) mit 20 Treffern; Offline-Start zeigt Favoriten;
+kaputter Stream → verständliche Fehlermeldung statt Crash.
+
+## M3 — Player (1,5 Wochen)
+
+* `PlaybackService` (Media3, LoadControl, WakeMode), Mini-Player, Vollbild-Player.
+* MediaSession-Integration, Lockscreen, Bluetooth, Android Auto (`automotive_app_desc.xml`).
+* Sleep-Timer, „Play recordings“, Speed für Talk, Audio-Fokus-/Noisy-Handling.
+* Record-and-Listen über einen Socket (Ringpuffer + `RelayDataSource`) **optional**, sonst zwei
+  Verbindungen (dokumentiert).
+
+**Akzeptanz:** Wiedergabe läuft 1 h bei Screen-off stabil; Lockscreen-Steuerung funktioniert;
+eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im Live-Radio.
+
+## M4 — Metadaten, Tagging, Bibliothek (2,5 Wochen)
+
+* `StreamTitleParser` + Regeln (Kap. 05.2), Stations-Connectoren (AzuraCast, Icecast, SHOUTcast,
+  Spinitron, SomaFM, Custom-JSON), MusicBrainz + CAA, Cover-Cache.
+* ID3v2.3-Writer + Padding-Trick, Tag-Schema, Dateinamen-Template.
+* Room-Schema, Tagesansicht, Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“,
+  Dedup + „keep best copy“, M3U/JSON-Manifest pro Tag.
+
+**Akzeptanz:** 30 zufällige Sender → ≥ 80 % der Tracks haben Artist **und** Title, ≥ 50 % ein
+Album; Cover-Rate ≥ 60 % bei Musiksendern; kein Track bricht wegen eines Lookup-Fehlers ab;
+offline aufgenommene Tracks werden nachträglich getaggt, sobald WLAN da ist.
+
+## M5 — Zeitpläne, Export, Transcode, Feinschliff (2 Wochen)
+
+* Schedules (einmalig/wöchentlich, über Mitternacht, mehrere Sender), `setAlarmClock` +
+  `SCHEDULE_EXACT_ALARM`-Flow + Boot-Rebuild.
+* MediaStore-Export, SAF-Auto-Export, LAN-HTTP-Server mit QR + ZIP, „Open on computer“.
+* AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
+* Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
+
+**Akzeptanz:** Schedule „Mo–Fr 20:00–22:00 Sender X“ startet innerhalb ±60 s, auch nach Reboot;
+Export 200 Dateien < 30 s; Transcode 1 h AAC → MP3 < 8 min am Ladegerät; TalkBack kann eine
+Aufnahme starten und stoppen ohne Sicht.
+
+## M6 — Release-Vorbereitung (1,5 Wochen + Puffer)
+
+* Perf-Budget-Messung (Kap. 06.7) auf 3 Geräteklassen, Baseline Profile.
+* F-Droid-Metadaten, signierte APK, Release Notes, Datenschutz/Impressum, Lizenz-Screen.
+* Optional Play: FGS-Erklärung + Demo-Video, Data-Safety-Formular.
+* Beta mit 10–20 Nutzern (F-Droid-Repo oder APK), Crash-frei > 99,5 %.
+
+## Abhängigkeiten / kritischer Pfad
+
+```
+M0 ──► M1 ──► M5(Schedules/Export)
+        │
+        └──► M4 ◄── M2
+        M3 unabhängig (parallel möglich)
+```
+
+## Was bewusst in v2 wandert
+
+* Chromaprint/AcoustID-Fallback (Opt-in) + Onboarding für den User-Key.
+* WebDAV-Server, SFTP-Export, Google-Drive-Export.
+* Auto-Recorder „nimm alles auf, was ich noch nicht habe“ (rechtlich zu prüfen, Kap. 01.6).
+* Ogg/Opus-Transcode, Loudness-Normalisierung/ReplayGain.
+* Widgets, Wear-OS-Companion, Tablet-Zwei-Spalten-Layout.
+
+## Schätzrisiken
+
+| Risiko | Aufschlag |
+|---|---|
+| Play-Review-Schleifen (FGS/IP) | +1–2 Wochen |
+| OEM-Spezifika (Xiaomi/Oppo/Samsung) | +0,5–1 Woche Test/Workarounds |
+| HLS-Sonderfälle (Token, Diskontinuitäten) | +0,5 Woche |
+| Metadaten-Connector-Pflege (Sender ändern APIs) | dauerhaft ~1 Tag/Monat |
