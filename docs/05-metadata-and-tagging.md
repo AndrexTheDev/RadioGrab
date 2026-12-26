@@ -94,6 +94,39 @@ data class NowPlaying(
 * **Rechtliches:** nur öffentliche Now-Playing-Endpunkte, kein Login, keine Katalog-Scrapes,
   Rate-Limits respektieren.
 
+### 3.1 Umsetzungsstand Stufe 2 (JVM-Kern, 2026-12-26)
+
+Implementiert in `app.radiograb.metadata` (kein Android, keine Fremdbibliothek — JSON kommt aus
+dem eigenen Parser in `app.radiograb.json`, HTTP aus dem vorhandenen Client):
+
+| System | Zustand | Anmerkung |
+|---|---|---|
+| **AzuraCast** | `AzuraCastConnector` | `/api/nowplaying[/{shortcode}]`; Shortcode aus `/listen/{code}`; `artist/title/album/art` + `elapsed`/`duration`/`played_at` ⇒ `startedAtEpochMs`, `durationMs` |
+| **Icecast 2.4+** | `IcecastConnector` | `/status-json.xsl`; `icestats.source` als Objekt **oder** Array; Quelle wird über `listenurl`-Host gewählt (mehrere Streams je Instanz) |
+| **SHOUTcast DNAS 2** | `ShoutcastConnector` | `/stats?sid=1&json=1`, Fallback `/currentsong?…`; `songtitle` oben, in `streams[0]` oder `currentsong` |
+| **SomaFM** | `SomaFmConnector` | Host-Erkennung (`somafm.com`), Kanal aus `…/groovesalad-128-mp3` ⇒ `/songs/groovesalad.json` |
+| **Custom** | `CustomJsonConnector` | URL + Pfade (`data.songs.0.track.artist`) für alle Sender, die hier nicht stehen |
+| Spinitron / NPR / Live365 / BBC | **offen** | brauchen Token bzw. Stations-IDs ⇒ in der App als Custom-Connector abbildbar; XML-Endpunkte folgen mit tolerantem Pull-Parser |
+
+Drumherum:
+
+* `ConnectorRegistry.defaults()` — Reihenfolge: erst Connectoren, deren **Host** das System verrät
+  (SomaFM), dann die Probanden (AzuraCast, Icecast, SHOUTcast). `NowPlayingService` merkt sich je
+  Sender den Connector, der geantwortet hat, und fragt den zuerst.
+* `NowPlayingService.pollIntervalMs()` — 15 s im Normalfall, je Fehler verdoppelt bis **60 s**,
+  `forget()` nach Senderwechsel.
+* `HostRateLimiter` — Mindestabstand **pro Host** (`docs/05` § 11), injizierbare Uhr.
+* `MetadataMerge` — die Regel aus § 1: Die API gewinnt, wenn sie Artist **und** Titel kennt; sonst
+  bleibt der ICY-Interpret; Album/Cover/Dauer kommen nur von der API; nichts wird erfunden.
+  `replacedIcy` unterscheidet „API sagt dasselbe“ von „API hat den Titel ersetzt“.
+* **In der Aufnahme:** `FileTrackWriter(nowPlaying = { info -> … })` fragt beim Schließen der Datei
+  ab und schreibt `TALB`/`TPE1`/`TIT2` aus der API — nur bei Einzeltiteln, Sendungen behalten ihren
+  Sendungsnamen. Die asynchrone Poll-Schleife (15 s) gehört in den Android-Dienst (M1b), der Kern
+  kennt nur den Abfragepunkt.
+
+Noch offen (Stufe 2): Cover-Download/Cache (MediaCodec/BitmapFactory auf dem Gerät), XML-Endpunkte,
+Spinitron-Token, Persistenz der `confidence` (Room).
+
 ## 4. Stufe 4: MusicBrainz + Cover Art Archive
 
 Empfohlen als Standard-Lookup (kein Key, offene Daten, klare Regeln):
@@ -236,8 +269,9 @@ confidence = clamp(0.45*titleMatch + 0.25*artistMatch + 0.20*albumSource + 0.10*
 
 ## 11. Rate-Limiting & Offline-Fähigkeit
 
-* Ein `HostRateLimiter` (Token-Bucket, per Host konfiguriert: musicbrainz 1/s, deezer 50/5 s,
-  acoustid 3/s, radio-browser 1/s) sitzt **vor** jedem Client.
+* Ein `HostRateLimiter` (Mindestabstand pro Host: musicbrainz 1/s, deezer 50/5 s, acoustid 3/s,
+  radio-browser 1/s) sitzt **vor** jedem Client — implementiert (`app.radiograb.metadata`),
+  Subdomains erben die Grenze ihres Eltern-Hosts (`api.musicbrainz.org` ⇒ 1/s).
 * Alle Lookups laufen über eine persistente Queue (Room-Tabelle `meta_job`), damit ein
   Netzwechsel oder App-Tod nichts verliert. Abarbeitung im `WorkManager` mit
   `NetworkType.UNMETERED` (Default) — Tags dürfen auch später entstehen.

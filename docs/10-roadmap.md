@@ -54,9 +54,15 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
 
 ## M4 — Metadaten, Tagging, Bibliothek (2,5 Wochen)
 
-* `StreamTitleParser` + Regeln (Kap. 05.2), Stations-Connectoren (AzuraCast, Icecast, SHOUTcast,
-  Spinitron, SomaFM, Custom-JSON), MusicBrainz + CAA, Cover-Cache.
-* ID3v2.3-Writer + Padding-Trick, Tag-Schema, Dateinamen-Template.
+* `StreamTitleParser` + Regeln (Kap. 05.2) — **implementiert**.
+* Stations-Connectoren (implementiert, JVM): `AzuraCastConnector`, `IcecastConnector`,
+  `ShoutcastConnector`, `SomaFmConnector`, `CustomJsonConnector`, dazu `ConnectorRegistry`,
+  `NowPlayingService` (15 s → Backoff 60 s), `HostRateLimiter` und `MetadataMerge`; die Werte
+  landen über `FileTrackWriter(nowPlaying = …)` in `TALB/TPE1/TIT2` (`MetadataTests`).
+  **Offen:** Spinitron/NPR/BBC (Token/IDs), XML-Endpunkte, Cover-Download + Cache.
+* MusicBrainz + CAA (offen), Cover-Cache (offen).
+* ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template
+  (implementiert).
 * Room-Schema, Tagesansicht, Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“,
   Dedup + „keep best copy“, M3U/JSON-Manifest pro Tag.
 

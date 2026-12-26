@@ -1,4 +1,4 @@
-# `core-capture` — Aufnahme-Kern (M0 + M1-Netzwerkteil) und Senderkatalog (M2-Vorleistung)
+# `core-capture` — Aufnahme-Kern (M0 + M1-Netzwerkteil), Senderkatalog (M2) und Stations-Metadaten (M4)
 
 Der Kern der App als **reines JVM-Kotlin** (`app.radiograb.capture`): HTTP/ICY-Client,
 Wiedergabelisten-Auflösung, ICY-Demuxing, MP3-Frame-Splitting, Stille-Verfeinerung,
@@ -7,8 +7,8 @@ Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testb
 Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speicherort und
 Benachrichtigungen drumherum.
 
-Stand: **2026-12-26** · 21 Produktionsdateien (4 436 Zeilen), 15 Testdateien (2 926 Zeilen),
-**137 Tests / 503 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+Stand: **2026-12-26** · 24 Produktionsdateien (5 067 Zeilen), 16 Testdateien (3 309 Zeilen),
+**155 Tests / 580 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
@@ -42,6 +42,9 @@ Stand: **2026-12-26** · 21 Produktionsdateien (4 436 Zeilen), 15 Testdateien (2
 | `MixTailSplitter.kt` | trennt den **Nachlauf** einer Sendung ab (letzter Eintrag mit Stille davor, ≥ 20 s): Schnitt auf Frame-Grenze, Set-Datei mit korrigierter Dauer/Kapitelzahl, Nachlauf als normaler Einzeltitel |
 | `json/Json.kt` | eigener, strenger JSON-Parser (`JsonValue`: Objekt/Array/String/Zahl/Bool/null, `\uXXXX` + Surrogatpaare, Fehler mit Offset) — Grundlage für Katalog und Stations-APIs, ohne Fremdbibliothek |
 | `catalog/HttpTextClient.kt` | GET → Text über den vorhandenen `IcyHttpClient`: Body bis zum Ende (Grenze 2 MiB), `Transfer-Encoding: chunked`, BOM und `charset=` aus dem Content-Type |
+| `metadata/NowPlaying.kt` | `NowPlaying` (Artist/Titel/Album/Cover/Dauer/Quelle) und `MetadataMerge`: die API gewinnt, ICY füllt Lücken, Album/Cover nur aus der API |
+| `metadata/NowPlayingConnectors.kt` | Stufe 2 der Kette: AzuraCast, Icecast (`status-json.xsl`), SHOUTcast DNAS 2, SomaFM, Custom-JSON (Pfade wie `a.0.b`); `ConnectorRegistry` (Host-Erkennung zuerst), `NowPlayingService` (15 s, Backoff bis 60 s, Connector-Merken) |
+| `metadata/HostRateLimiter.kt` | Mindestabstand pro Host (MusicBrainz 1/s, Deezer 50/5 s …), Subdomains erben, injizierbare Uhr |
 | `catalog/RadioBrowserClient.kt` | Senderkatalog **radio-browser.info**: `StationQuery` (Name/Land/Sprache/Tag/Codec/Bitrate/Paging), Mirror-Failover, Fair-Use-Rate-Limit (1/s, injizierbare Uhr), tolerantes Mapping, Duplikat-Erkennung über die normalisierte Stream-URL |
 
 ## Benutzung
@@ -152,10 +155,38 @@ Regeln (in `CatalogTests` festgenagelt):
 6. **Fehler sind unterscheidbar:** `CatalogException` (mit Statuscode) statt `IOException`-Rauschen,
    damit das UI „Katalog nicht erreichbar“ von „Sender spielt nicht“ trennen kann.
 
+### Stations-Metadaten (M4, Stufe 2 — `app.radiograb.metadata`)
+
+Der ICY-`StreamTitle` ist die billigste Quelle, aber selten die beste: Stations-APIs liefern
+**Album**, Cover und Dauer. Der Kern holt sie ab und führt sie mit dem ICY-Titel zusammen:
+
+```kotlin
+val service = NowPlayingService()                       // AzuraCast/Icecast/SHOUTcast/SomaFM
+val nowPlaying = service.fetch(station)                 // null = nichts Brauchbares
+// Aufnahme: die Senke fragt selbst und schreibt Album/Artist/Titel in den Tag
+FileTrackWriterFactory(dir, nowPlaying = { info -> service.fetch(info.station) })
+```
+
+Regeln (in `MetadataTests` festgenagelt):
+
+1. **Quellenwahl ohne Netz:** Wo der Host das System verrät (SomaFM), wird zuerst gefragt; bei
+   Icecast/SHOUTcast/AzuraCast entscheidet die Antwort, und `NowPlayingService` merkt sich den
+   Gewinner pro Sender.
+2. **Mehrere Streams pro Instanz:** Bei Icecast wird die Quelle über den Host der `listenurl`
+   gewählt, bei AzuraCast über `listenurl`/Stationsname — sonst käme der Titel des Nachbarsenders.
+3. **Merge:** API gewinnt bei Artist **und** Titel; kennt sie nur den Titel, bleibt der
+   ICY-Interpret; Album/Cover/Dauer kommen ausschließlich von der API; ohne API bleibt alles beim
+   ICY-Titel (`source = "icy"`).
+4. **Nur Einzeltitel** bekommen API-Werte — eine Sendung behält ihren Sendungsnamen und bekommt
+   kein fremdes Album.
+5. **Robustheit:** 404, kaputtes JSON, fehlende Felder ⇒ `null` (kein Abbruch der Aufnahme);
+   Fehler verdoppeln den Poll-Abstand bis 60 s.
+6. **Fair Use:** `HostRateLimiter` hält den Mindestabstand pro Host ein.
+
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 137 Tests, Exit-Code 0 = grün
+./tools/run-selftest.sh     # 155 Tests, Exit-Code 0 = grün
 ./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
 
@@ -166,7 +197,13 @@ Einzeltitel) samt Gegenprobe mit abgeschalteter Erkennung. `ExportTests` nagelt 
 Zeitmarken-Umrechnung (`10 501 ms → 00:10:37`, 75 fps), Cue-Kopf (Genre `DJ Mix`/`Spoken Word`,
 Datum, Kommentar, `FILE`-Zeile), Kapitelnummerierung, Quoting, JSON-Aufbau und -Escaping, den
 Dateinamen (`…​.cue`/`…​.tracklist.json` neben dem Audio), den Selbsteintrag-Filter und den
-Ende-zu-Ende-Lauf (Engine → Datei + Cue + JSON). `TailSplitTests` prüft die Nachlauf-Trennung auf
+Ende-zu-Ende-Lauf (Engine → Datei + Cue + JSON). `MetadataTests` prüft die Stufe 2 gegen `FakeHttpServer`: jede Antwortform (Icecast-Array/Objekt,
+SHOUTcast mit und ohne `streams[]`, AzuraCast-Liste und -Einzelstation, Custom-Pfade), die
+Quellenwahl bei mehreren Streams, das Merge-Verhalten, das Connector-Merken, den Backoff und den
+Rate-Limiter — bis hin zum fertigen ID3-Tag (`TALB/TPE1/TIT2` aus der API, Track-Nummer und
+Sender-Album ohne API).
+
+`TailSplitTests` prüft die Nachlauf-Trennung auf
 beiden Ebenen: als Entscheidung (`plan`: Stille, Mindestlänge, Einträge hinter dem Dateiende) und
 als Datei-Schnitt (Byte-Treue, neue Dauer in Tag/Cue/JSON, kein Cue für den Nachlauf), dazu ein
 Engine-Lauf mit blockiertem Austritt — genau der Fall, in dem der Folgetitel im Set landet.
@@ -199,6 +236,9 @@ Unabhängig gegengeprüft (nicht Teil des Repos, nur zur Validierung gelaufen):
 | Ein Track = eine Datei, keine Deduplizierung | Wiederholungen erzeugen mehrere Dateien | Hash + `title/artist`-Vergleich (M2) |
 | Kein Ringpuffer für den Player | Player und Recorder teilen (noch) keinen Strom | `RingBufferDataSource` (M2) |
 | Reconnect verwirft den Rest des laufenden Titels | Der Titel endet beim Abbruch (`TRUNCATED`), der nächste startet neu | Pufferung der letzten 2 s + Zusammenführung (optional) |
+| Kein Cover-Download | Die API liefert `art`, die Datei bekommt (noch) kein `APIC` — der `coverProvider`-Haken existiert | `BitmapFactory` + Cache (M1b/M4) |
+| Spinitron/NPR/BBC/XML fehlen | Diese Sender fallen auf ICY bzw. den Custom-Connector zurück | XML-Pull-Parser + Token-Flow (M4) |
+| 15-s-Polling nicht im Kern | Der Kern hat den Abfragepunkt (`nowPlaying`), die Schleife fehlt | im Android-Dienst (M1b) |
 | Katalog ohne Cache | Jede Suche fragt das Netz (Rate-Limit 1/s) | 10-Minuten-Cache + Favoriten in Room (M2) |
 | Kein Katalog-„click“-Reporting im UI | Der Betreiber bekommt keine Rückmeldung, welcher Sender gespielt wurde (Aufruf existiert: `reportClick`) | beim Abspielen aufrufen (M2), Opt-out in den Einstellungen |
 | Nachlauf einer Sendung ohne Stille davor | Rutscht ein Titel ohne Titeltrenner (direkt angesagt) ins Set, wird er nicht abgetrennt — bewusst, sonst würden echte Übergänge zerschnitten | im UI sichtbar machen („Kapitel manuell trennen“) |

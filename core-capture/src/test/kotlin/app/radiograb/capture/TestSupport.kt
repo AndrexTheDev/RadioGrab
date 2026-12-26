@@ -353,7 +353,23 @@ class FakeHttpServer(private val responses: List<CannedResponse>) : java.io.Clos
                         append("\r\n")
                     }.toByteArray(Charsets.ISO_8859_1)
                     out.write(bytes)
-                    if (response.body.isNotEmpty()) out.write(response.body)
+                    if (response.body.isNotEmpty()) {
+                        // `{base}` gilt auch im Body — aber nur in Text-Antworten, sonst würde
+                        // binäres Audio beim Umkodieren beschädigt.
+                        val textual = response.headers.any { (name, value) ->
+                            name.equals("content-type", ignoreCase = true) &&
+                                listOf("json", "text", "xml").any { value.contains(it, ignoreCase = true) }
+                        }
+                        if (textual) {
+                            out.write(
+                                String(response.body, Charsets.UTF_8)
+                                    .replace("{base}", "http://127.0.0.1:$port")
+                                    .toByteArray(Charsets.UTF_8),
+                            )
+                        } else {
+                            out.write(response.body)
+                        }
+                    }
                     out.flush()
                     if (response.holdOpenMs > 0) {
                         try {

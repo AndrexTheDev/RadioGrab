@@ -51,6 +51,10 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
   Musiksender wird weiter Titel für Titel geschnitten (im Test mit/ohne Erkennung verglichen).
   Details: [`docs/05`](docs/05-metadata-and-tagging.md) § 12, Schnittfolgen [`docs/03`](docs/03-stream-capture.md) § 8,
   Meilenstein [`docs/10`](docs/10-roadmap.md) M4b.
+* **Stations-Metadaten (Stufe 2):** AzuraCast, Icecast, SHOUTcast, SomaFM und frei konfigurierbares
+  JSON werden abgefragt und mit dem ICY-Titel zusammengeführt — die API gewinnt, wenn sie Artist
+  *und* Titel kennt, sie liefert Album/Cover/Dauer, ICY füllt nur Lücken. Die Werte landen im Tag
+  (`TALB`/`TPE1`/`TIT2`), Polling 15 s mit Backoff bis 60 s, Fair-Use-Limit pro Host.
 * **Senderkatalog:** `RadioBrowserClient` (radio-browser.info) sucht nach Name, Land, Sprache, Tag,
   Codec und Bitrate, blättert seitenweise, wechselt bei einem ausgefallenen Spiegel automatisch zum
   nächsten, hält das Fair-Use-Limit (1 Anfrage/s) ein und wirft Duplikate (gleicher Strom unter
@@ -67,7 +71,7 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
 * **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 137 Tests / 503 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `./tools/run-selftest.sh` — 155 Tests / 580 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
   Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
   zeigt Dateien, Tags und Flags.

@@ -78,6 +78,22 @@ Export-Teil prüft ohne Dateisystem-Romantik:
 | Nachlauf-Schnitt | Set-Datei + Nachlauf = exakt die geschriebenen Frames (Reihenfolge!), Set-Dauer und Kapitelzahl neu, Nachlauf ohne Cue-Sheet und ohne `RADIOGRAB_KIND` |
 | Nachlauf aus | `splitShowTail = false` bzw. Einzeltitel ⇒ eine Datei, alle Kapitel bleiben |
 
+### 3b-2. Stations-APIs (Stufe 2, M4)
+
+| Fall | Erwartung |
+|---|---|
+| Icecast `source` als Objekt/Array, mehrere Streams | Quelle über `listenurl`-Host gewählt (sonst käme der Nachbarsender) |
+| Icecast ohne `title` | kein Treffer (`null`), Aufnahme läuft weiter |
+| SHOUTcast DNAS 1/2 | `songtitle` oben, in `streams[0]` oder `currentsong`; Fallback `/currentsong`, wenn `/stats` 404 |
+| AzuraCast Liste + Einzelstation | Shortcode aus `/listen/{code}`; `elapsed`/`duration`/`played_at` ⇒ Dauer/Startzeit; ohne `now_playing` kein Treffer |
+| SomaFM | Host-Erkennung, Kanal aus `…-128-mp3` |
+| Custom-JSON | Pfade inkl. Array-Index, fehlender Pfad ⇒ `null` |
+| Merge | API gewinnt bei Artist+Titel, ICY füllt Lücken, Album/Cover nur aus der API, ohne API `source=icy` |
+| Mehrfachantwort | identischer Artist/Titel ersetzt den ICY-String nicht (`replacedIcy=false`) |
+| Tag | `TALB/TPE1/TIT2` aus der API, `TPE2` folgt dem Artist, ohne API Sender als Album + `TRCK` |
+| Polling | 15 s, je Fehler ×2 bis 60 s, `forget()` zurück auf 15 s |
+| Rate-Limit | pro Host, Subdomain erbt, injizierte Uhr (kein echtes Warten) |
+
 ### 3c. Senderkatalog (M2-Vorleistung)
 
 Alles gegen `FakeHttpServer` mit vorgegebenen Antworten — kein Netz, deterministisch:

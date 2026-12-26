@@ -112,6 +112,12 @@ class FileTrackWriter(
     /** Nachlauf einer Sendung nach der Titelliste abtrennen (siehe [MixTailSplitter]). */
     private val splitShowTail: Boolean = true,
     private val showTailMinMs: Long = MixTailSplitter.MIN_TAIL_MS,
+    /**
+     * Stations-API-Abfrage (Stufe 2, `docs/05` § 3): liefert sie Artist/Titel/Album, gewinnt sie
+     * gegen den ICY-Titel; sonst bleibt es beim `StreamTitle`. Läuft beim Schließen der Datei,
+     * damit die Werte aus derselben Minute stammen wie der Titel.
+     */
+    private val nowPlaying: ((TrackInfo) -> app.radiograb.metadata.NowPlaying?)? = null,
 ) : TrackWriter {
 
     private val part: File
@@ -174,9 +180,19 @@ class FileTrackWriter(
                 effectiveMs = tail.mixDurationMs
             }
         }
+        // Stufe 2 (Stations-API): nur Einzeltitel, und nur wenn sie etwas Besseres weiß.
+        val query = nowPlaying
+        val apiMeta = if (query != null && info.kind == ShowKind.SONGS) {
+            runCatching { query(info) }.getOrNull()
+        } else {
+            null
+        }
         val meta = tagMapper.from(
             info, finalDurationMs,
             tracklistCount = CueSheetWriter.visibleEntries(info, finalTracklist).size,
+            apiAlbum = apiMeta?.album,
+            apiArtist = apiMeta?.artist,
+            apiTitle = apiMeta?.title,
         )
         val tag = Id3v23Writer.buildTag(meta, coverProvider?.invoke(info), reservedTagBytes)
         require(tag.size <= reservedTagBytes) {
@@ -224,6 +240,8 @@ class FileTrackWriterFactory(
     /** Nachlauf einer Sendung nach der Titelliste abtrennen. */
     private val splitShowTail: Boolean = true,
     private val showTailMinMs: Long = MixTailSplitter.MIN_TAIL_MS,
+    /** Stations-API-Abfrage (Stufe 2) — siehe [FileTrackWriter]. */
+    private val nowPlaying: ((TrackInfo) -> app.radiograb.metadata.NowPlaying?)? = null,
 ) : TrackWriterFactory {
 
     override fun open(info: TrackInfo): TrackWriter = FileTrackWriter(
@@ -237,6 +255,7 @@ class FileTrackWriterFactory(
         writeTracklistExport = writeTracklistExport,
         splitShowTail = splitShowTail,
         showTailMinMs = showTailMinMs,
+        nowPlaying = nowPlaying,
     )
 }
 
@@ -249,6 +268,13 @@ class TagMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
         genre: String? = null,
         /** Kapitel der Sendung (nur gesetzt, wenn eine Titelliste mitgeschrieben wurde). */
         tracklistCount: Int = 0,
+        /**
+         * Zusatzwissen aus der Stations-API (Stufe 2, `docs/05` § 3). Gilt nur für Einzeltitel —
+         * eine Sendung hat keinen „Artist“ und kein „Album“.
+         */
+        apiAlbum: String? = null,
+        apiArtist: String? = null,
+        apiTitle: String? = null,
     ): TagMetadata {
         val parsed = info.parsed
         val start = Instant.ofEpochMilli(info.startEpochMs).atZone(zone)
@@ -263,14 +289,19 @@ class TagMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
         val title = if (isShow) {
             info.rawTitle ?: parsed?.title ?: TrackNaming.UNKNOWN
         } else {
-            parsed?.title ?: info.rawTitle ?: TrackNaming.UNKNOWN
+            apiTitle?.takeIf { it.isNotBlank() }
+                ?: parsed?.title
+                ?: info.rawTitle
+                ?: TrackNaming.UNKNOWN
         }
+        val artist = if (isShow) null else apiArtist?.takeIf { it.isNotBlank() } ?: parsed?.artist
 
         return TagMetadata(
             title = title,
-            artist = if (isShow) null else parsed?.artist,
-            album = station, // Fallback: Sender als Album, bis ein echter Lookup greift
-            albumArtist = if (isShow) null else (parsed?.artist ?: "Various Artists"),
+            artist = artist,
+            // Album: erst die Stations-API, sonst der Sender (gruppiert sinnvoll, docs/05 § 7.4).
+            album = if (isShow) station else apiAlbum?.takeIf { it.isNotBlank() } ?: station,
+            albumArtist = if (isShow) null else (artist ?: "Various Artists"),
             year = null,
             trackNumber = if (isShow) null else info.index + 1,
             genre = if (isShow) showGenre(info.kind) else genre,
