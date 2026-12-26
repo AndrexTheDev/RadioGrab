@@ -7,8 +7,8 @@ Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testb
 Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speicherort und
 Benachrichtigungen drumherum.
 
-Stand: **2026-12-26** · 17 Produktionsdateien (3 527 Zeilen), 13 Testdateien (2 388 Zeilen),
-**114 Tests / 398 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+Stand: **2026-12-26** · 18 Produktionsdateien (3 810 Zeilen), 14 Testdateien (2 640 Zeilen),
+**123 Tests / 440 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
@@ -39,6 +39,7 @@ Stand: **2026-12-26** · 17 Produktionsdateien (3 527 Zeilen), 13 Testdateien (2
 | `CaptureEngine.kt` | die Aufnahme selbst: blockierend, frame-genaue Schnitte, Titelwechsel-Verfeinerung, Tagesgrenze, `stop()`, Abbruchbehandlung, **Sendungsmodus** |
 | `MixDetector.kt` | erkennt DJ-Sets/Mix-Shows/Podcasts statt Einzeltiteln (Signale: Sendungsschlüsselwörter, Crossfades, Abstände, statischer Titel, Tracklist-Format) und liefert `ShowVerdict` mit Konfidenz + Begründung |
 | `TracklistExport.kt` | schreibt zur Sendungsdatei ein **Cue-Sheet** (Kapitel mit `INDEX 01`, ISO-8859-1, CRLF) und eine **`…​.tracklist.json`** (eigener Escaper, keine JSON-Bibliothek); der Selbsteintrag der Sendung wird kein Kapitel |
+| `MixTailSplitter.kt` | trennt den **Nachlauf** einer Sendung ab (letzter Eintrag mit Stille davor, ≥ 20 s): Schnitt auf Frame-Grenze, Set-Datei mit korrigierter Dauer/Kapitelzahl, Nachlauf als normaler Einzeltitel |
 
 ## Benutzung
 
@@ -109,7 +110,14 @@ Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein
     nur wenn Einträge übrig bleiben und nur mit `writeTracklistExport = true`. Einzeltitel bekommen
     kein Cue-Sheet. Im Tag steht die Kapitelzahl als `TXXX:RADIOGRAB_TRACKLIST_COUNT` (gezählt wie
     im Cue-Sheet).
-15. **Das Cue-Sheet fängt bei Kapitel 1 an.** Der erste `StreamTitle` einer Sendung ist ihr eigener
+15. **Der Nachlauf einer Sendung bleibt nicht im Set.** Ein Eintrag, vor dem eine *Stille* lag
+    (`TracklistEntry.silentBefore` — Titeltrenner, kein Crossfade), ist der Kandidat; getrennt wird
+    nur der letzte solche Eintrag, nur ab 20 s Länge und nur, wenn mindestens ein Kapitel bleibt.
+    Beide Dateien sind byte-identisch zum Original (Set + Nachlauf = alle Frames in Reihenfolge);
+    die Set-Datei bekommt Dauer und Kapitelzahl neu, der Nachlauf ist ein normaler Einzeltitel ohne
+    Cue-Sheet. `TrackResult.durationMs`/`extraFiles` melden das Ergebnis, abschaltbar über
+    `SplitPolicy.splitShowTail = false` bzw. `FileTrackWriter(splitShowTail = false)`.
+16. **Das Cue-Sheet fängt bei Kapitel 1 an.** Der erste `StreamTitle` einer Sendung ist ihr eigener
     Name (`Essential Mix - Pete Tong`); steht er auf `0 ms` und entspricht `rawTitle`, wird er
     übersprungen. Einträge hinter dem Dateiende fallen weg — ein Cue-Punkt zeigt nie über die Datei
     hinaus. (Cue: `MM:SS:FF` mit 75 fps, `PERFORMER` = geschnittener Interpret bzw. Sender.)
@@ -117,7 +125,7 @@ Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 114 Tests, Exit-Code 0 = grün
+./tools/run-selftest.sh     # 123 Tests, Exit-Code 0 = grün
 ./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
 
@@ -128,7 +136,10 @@ Einzeltitel) samt Gegenprobe mit abgeschalteter Erkennung. `ExportTests` nagelt 
 Zeitmarken-Umrechnung (`10 501 ms → 00:10:37`, 75 fps), Cue-Kopf (Genre `DJ Mix`/`Spoken Word`,
 Datum, Kommentar, `FILE`-Zeile), Kapitelnummerierung, Quoting, JSON-Aufbau und -Escaping, den
 Dateinamen (`…​.cue`/`…​.tracklist.json` neben dem Audio), den Selbsteintrag-Filter und den
-Ende-zu-Ende-Lauf (Engine → Datei + Cue + JSON).
+Ende-zu-Ende-Lauf (Engine → Datei + Cue + JSON). `TailSplitTests` prüft die Nachlauf-Trennung auf
+beiden Ebenen: als Entscheidung (`plan`: Stille, Mindestlänge, Einträge hinter dem Dateiende) und
+als Datei-Schnitt (Byte-Treue, neue Dauer in Tag/Cue/JSON, kein Cue für den Nachlauf), dazu ein
+Engine-Lauf mit blockiertem Austritt — genau der Fall, in dem der Folgetitel im Set landet.
 
 Beides braucht nur `kotlinc` + ein JDK — kein Gradle, kein Netz. Die Netzwerktests laufen gegen
 einen **lokalen Server** (`FakeHttpServer` auf 127.0.0.1) mit vorgegebenen Antworten: `ICY 200 OK`,
@@ -158,5 +169,5 @@ Unabhängig gegengeprüft (nicht Teil des Repos, nur zur Validierung gelaufen):
 | Ein Track = eine Datei, keine Deduplizierung | Wiederholungen erzeugen mehrere Dateien | Hash + `title/artist`-Vergleich (M2) |
 | Kein Ringpuffer für den Player | Player und Recorder teilen (noch) keinen Strom | `RingBufferDataSource` (M2) |
 | Reconnect verwirft den Rest des laufenden Titels | Der Titel endet beim Abbruch (`TRUNCATED`), der nächste startet neu | Pufferung der letzten 2 s + Zusammenführung (optional) |
-| Nachlauf einer Sendung | Der erste Titel **nach** dem Set kann noch in der Mix-Datei landen (Verfeinerung schaut 2 s zurück; der Austritt braucht positives Gegensignal) | `MixTailSplitter` (M4b, in Arbeit) |
+| Nachlauf einer Sendung ohne Stille davor | Rutscht ein Titel ohne Titeltrenner (direkt angesagt) ins Set, wird er nicht abgetrennt — bewusst, sonst würden echte Übergänge zerschnitten | im UI sichtbar machen („Kapitel manuell trennen“) |
 | Sendungserkennung nur im Kern, kein UI-Schalter | Nutzer kann die Automatik noch nicht überstimmen | UI-Toggle + „Why is this one file?“ (M4b) |

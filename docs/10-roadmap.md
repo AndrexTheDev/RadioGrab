@@ -75,8 +75,9 @@ behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Sc
   `SHOW`-Dateien; der Sendungs-Selbsteintrag wird kein Kapitel, Einträge hinter dem Dateiende fallen
   weg (`TracklistExport.kt`, `ExportTests`); die Kapitelzahl steht zusätzlich in
   `TXXX:RADIOGRAB_TRACKLIST_COUNT`. Offen: die Player-Kapitel daraus (gehört zur UI).
-* **Post-Processing „Trennung des Nachlaufs“**: stammen die letzten Sekunden der Mix-Datei schon vom
-  Folgetitel, wird der Schwanz anhand der Titelliste abgetrennt (neue Datei, gleiche Bytes).
+* **Post-Processing „Trennung des Nachlaufs“** (implementiert, JVM): `MixTailSplitter` trennt den
+  letzten Eintrag mit Stille davor (≥ 20 s) beim Schließen ab — neue Datei, gleiche Bytes, Set-Datei
+  mit korrigierter Dauer und Kapitelzahl; aus per `splitShowTail = false` (`TailSplitTests`).
 * **Sonderfälle**: Sendung endet am Tagesende; Sender liefert keine Metadaten (bleibt
   `FIXED_INTERVAL` + Hinweis im UI); Sendername wechselt mitten im Set.
 * UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“, Anzeige der
@@ -121,7 +122,7 @@ M0 ──► M1 ──► M5(Schedules/Export)
 
 `M4b` setzt auf der Streaming-/Signallogik aus M0/M4 auf; der Kern (`MixDetector`) ist bereits
 implementiert und getestet, ebenso die Engine-Integration und der Cue-/JSON-Export. In M4b offen
-sind Nachlauf-Trennung, Player-Kapitel und der UI-Umschalter.
+sind Player-Kapitel und der UI-Umschalter.
 
 ## Was bewusst in v2 wandert
 

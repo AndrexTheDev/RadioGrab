@@ -288,9 +288,17 @@ und der Nutzer kann überstimmen.
 3. **Austritt** nur mit *positivem* Gegenbeweis (Stille zwischen Titeln, viele schnelle Wechsel,
    Track-Version) **und** `showMinDurationMs` (Default 5 min) erreicht. „Kein Schlüsselwort mehr“ ist
    ausdrücklich **kein** Grund — sonst würde ein Set beim ersten Titel ohne Sendungsnamen enden.
-4. **Rückwirkende Trennung** (noch offen): Der erste Titel nach dem Set landet manchmal noch in der
-   Mix-Datei (die Verfeinerung schaut 2 s zurück). Post-Processing im M4b trennt ihn anhand der
-   Titelliste ab („split tail by tracklist“).
+4. **Rückwirkende Trennung** (implementiert, `MixTailSplitter`): Der erste Titel nach dem Set landet
+   manchmal noch in der Mix-Datei — der Austritt braucht ein positives Gegensignal und
+   `showMinDurationMs`. Beim Schließen der Datei wird der Nachlauf deshalb abgetrennt:
+   Kriterium ist nicht geraten, sondern gemessen — die Engine merkt sich an jedem
+   (`TracklistEntry.silentBefore`), ob davor eine **Stille** lag (Titeltrenner) statt eines
+   Crossfades. Getrennt wird nur der **letzte** solche Eintrag, nur wenn er mindestens 20 s lang ist
+   und mindestens ein Kapitel im Set bleibt; beide Teile bleiben byte-identisch (Schnitt auf
+   Frame-Grenze, nichts wird neu encodiert). Die Mix-Datei bekommt einen neuen Tag (Dauer,
+   Kapitelzahl), Cue-Sheet und JSON werden mit der kürzeren Dauer neu geschrieben, der Nachlauf ist
+   ein normaler Einzeltitel ohne Cue-Sheet. Abschaltbar mit `SplitPolicy.splitShowTail = false`,
+   Schwelle `showTailMinMs`.
 
 ### 12.3 Tagging einer Sendung
 
@@ -363,5 +371,8 @@ Einstellungen).
   (Sender melden die Sendung selbst als laufenden Titel); Einträge hinter dem Dateiende werden
   verworfen. Einzeltitel bekommen kein Cue-Sheet.
 
-**Offen:** Nachlauf-Trennung anhand der Titelliste (12.2 Punkt 4), Player-Kapitel und der
-UI-Umschalter (Kap. 08 § 7b).
+* Nachlauf-Trennung (`MixTailSplitter`, 12.2 Punkt 4) — Entscheidung und Datei-Schnitt getrennt
+  testbar (`TailSplitTests`): Byte-Treue (Set + Nachlauf = geschriebene Frames), neue Dauer im Tag
+  und JSON, keine Kapitel für den abgetrennten Titel.
+
+**Offen:** Player-Kapitel und der UI-Umschalter (Kap. 08 § 7b).

@@ -56,10 +56,14 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
   `… .tracklist.json` daneben — Sprungmarken im Player, Tracklist zum Weiterverwenden; die
   Kapitelzahl steht als `TXXX:RADIOGRAB_TRACKLIST_COUNT` im Tag. Der Selbsteintrag der Sendung wird
   dabei kein Kapitel. Einzeltitel bleiben ohne Cue-Sheet.
+* **Nachlauf abgetrennt:** Rutscht der erste Titel nach dem Set noch in die Mix-Datei (der Austritt
+  braucht ein Gegensignal), trennt `MixTailSplitter` ihn beim Schließen wieder ab — Kriterium ist die
+  gemessene Stille vor der Ansage, beide Teile bleiben byte-identisch, das Set bekommt die kürzere
+  Dauer zurück.
 * **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 114 Tests / 398 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `./tools/run-selftest.sh` — 123 Tests / 440 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
   Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
   zeigt Dateien, Tags und Flags.

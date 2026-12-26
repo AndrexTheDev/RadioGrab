@@ -261,14 +261,21 @@ class CaptureEngine(
         if (policy.detectShows) {
             // Übergang bewerten: gab es vor dieser Ansage Stille (Musiksender) oder wurde
             // gemischt (DJ-Set)? Nur im Silence-Modus messbar, dort aber an jeder Ansage.
+            // Eine Messung, zwei Verwender: der Detektor bewertet den Übergang, die Titelliste
+            // merkt sich die Stille (daraus trennt [MixTailSplitter] später einen Nachlauf ab).
+            val silentBefore = if (pcmDecoder != null && policy.mode == SplitMode.METADATA_AND_SILENCE) {
+                silenceBefore(elapsedUs)
+            } else {
+                false
+            }
             if (pcmDecoder != null && policy.mode == SplitMode.METADATA_AND_SILENCE && mixDetector.announcementCount > 0) {
-                mixDetector.onTransition(silenceFound = silenceBefore(elapsedUs), atMs = elapsedUs / 1000)
+                mixDetector.onTransition(silenceFound = silentBefore, atMs = elapsedUs / 1000)
             }
             mixDetector.onTitle(raw, parsed, elapsedUs / 1000)
             val verdict = mixDetector.verdict(elapsedUs / 1000)
 
             if (showActive) {
-                addTracklistEntry(raw, parsed)
+                addTracklistEntry(raw, parsed, silentBefore)
                 val durationMs = (elapsedUs - trackStartUs) / 1000
                 // Aufhören nur mit **positivem** Gegenbeweis (Stille zwischen Titeln, viele
                 // schnelle Wechsel) — nicht schon, weil ein Sendungs-Schlüsselwort fehlt.
@@ -296,7 +303,7 @@ class CaptureEngine(
             }
 
             if (verdict.isShow && verdict.confidence >= policy.showMinConfidence) {
-                startShow(verdict, raw, parsed)
+                startShow(verdict, raw, parsed, silentBefore)
                 if (!adopted) pump()
                 return
             }
@@ -326,7 +333,7 @@ class CaptureEngine(
      * Übernimmt den laufenden Track als **Sendung**: keine Schnitte mehr auf Titelansagen,
      * stattdessen Zeitmarken in [showTracklist], und statt `maxTrackMs` gilt `showMaxTrackMs`.
      */
-    private fun startShow(verdict: ShowVerdict, raw: String?, parsed: ParsedTitle?) {
+    private fun startShow(verdict: ShowVerdict, raw: String?, parsed: ParsedTitle?, silentBefore: Boolean = false) {
         showActive = true
         currentFlags = currentFlags or TrackFlags.SHOW
         val info = currentInfo
@@ -341,19 +348,20 @@ class CaptureEngine(
         if (showTracklist.isEmpty()) {
             showTracklist += TracklistEntry(0L, currentInfo?.rawTitle, currentInfo?.parsed)
         }
-        addTracklistEntry(raw, parsed)
+        addTracklistEntry(raw, parsed, silentBefore)
         emit(CaptureEvent.ShowDetected(verdict.kind, verdict.confidence, verdict.signals))
         // Sendungsgrenze (3 h) statt Titellänge (6 min) planen.
         scheduleNextCut(trackStartUs)
     }
 
-    private fun addTracklistEntry(raw: String?, parsed: ParsedTitle?) {
+    private fun addTracklistEntry(raw: String?, parsed: ParsedTitle?, silentBefore: Boolean = false) {
         if (raw == null) return
         if (showTracklist.lastOrNull()?.rawTitle == raw) return
         val entry = TracklistEntry(
             offsetMs = (elapsedUs - trackStartUs) / 1000,
             rawTitle = raw,
             parsed = parsed,
+            silentBefore = silentBefore,
         )
         showTracklist += entry
         emit(CaptureEvent.TracklistEntryAdded(entry))
@@ -401,15 +409,18 @@ class CaptureEngine(
             emptyList()
         }
         val bytes = sink.finish(info, durationMs, tracklist)
+        // Die Senke darf die Dauer korrigieren (Nachlauf einer Sendung abgetrennt).
+        val writtenDurationMs = sink.effectiveDurationMs ?: durationMs
         val result = TrackResult(
             info = info,
             endElapsedMs = endUs / 1000,
-            durationMs = durationUs / 1000,
+            durationMs = writtenDurationMs,
             bytes = bytes,
             frameCount = currentFrames,
             flags = flags,
             fileName = sink.fileName,
             tracklist = tracklist,
+            extraFiles = sink.extraFiles,
         )
         results += result
         emit(CaptureEvent.TrackFinished(result))

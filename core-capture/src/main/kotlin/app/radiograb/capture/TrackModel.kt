@@ -106,11 +106,19 @@ data class SplitPolicy(
     val showMinDurationMs: Long = 5 * 60_000,
     /** Sicherheitsgrenze für eine Sendung (danach wird geschnitten, z. B. 3 h). */
     val showMaxTrackMs: Long = 3 * 60 * 60_000,
+    /**
+     * Titel **nach** einer Sendung, der noch in die Set-Datei gerutscht ist, beim Schließen wieder
+     * abtrennen ([MixTailSplitter], docs/05 § 12.2 Punkt 4).
+     */
+    val splitShowTail: Boolean = true,
+    /** Kürzere Nachläufe bleiben im Set (kein Schnipsel). */
+    val showTailMinMs: Long = MixTailSplitter.MIN_TAIL_MS,
 ) {
     init {
         require(minTrackMs >= 0) { "minTrackMs must be >= 0" }
         require(showMinConfidence in 0.5..1.0) { "showMinConfidence must be within 0.5..1.0" }
         require(showMaxTrackMs >= 1_000) { "showMaxTrackMs must be >= 1 s" }
+        require(showTailMinMs >= 0) { "showTailMinMs must be >= 0" }
         require(silenceSearchMs in 0..30_000) { "silenceSearchMs out of range" }
         require(silenceWindowMs in 5..200) { "silenceWindowMs out of range" }
     }
@@ -126,6 +134,11 @@ data class TracklistEntry(
     val offsetMs: Long,
     val rawTitle: String?,
     val parsed: ParsedTitle?,
+    /**
+     * Vor dieser Ansage lag eine Stille (Titeltrenner) — im Gegensatz zum DJ-Übergang ohne Pause.
+     * Das ist das Signal, an dem [MixTailSplitter] einen Nachlauf abtrennt.
+     */
+    val silentBefore: Boolean = false,
 )
 
 /** Zustand beim Öffnen einer Zieldatei. */
@@ -152,6 +165,8 @@ data class TrackResult(
     val fileName: String?,
     /** Titelliste, wenn die Datei eine Sendung ist (sonst leer). */
     val tracklist: List<TracklistEntry> = emptyList(),
+    /** Weitere Dateien, die zu diesem Titel gehören (z. B. der abgetrennte Nachlauf einer Sendung). */
+    val extraFiles: List<String> = emptyList(),
 ) {
     val isShow: Boolean get() = TrackFlags.has(flags, TrackFlags.SHOW)
 }

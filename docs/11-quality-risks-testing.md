@@ -52,7 +52,7 @@ zur Laufzeit geladen.
 |---|---|---|
 | `mix_essential.bin` | Sendungsname + 3 Ansagen ohne Stille (`Essential Mix`) | **eine** Datei, `SHOW`, ≥ 3 Zeitmarken |
 | `songs_radio.bin` | 8 Ansagen, 3 min Abstand, Stille am Übergang | 8 Dateien, kein `SHOW` |
-| `mix_then_songs.bin` | Set, danach Musiksender mit Stille | Sendung als eine Datei, danach Einzeltitel |
+| `mix_then_songs.bin` | Set, danach Musiksender mit Stille | Sendung als eine Datei, danach Einzeltitel; landet der Folgetitel noch im Set (Austritt blockiert), trennt `MixTailSplitter` ihn ab — Set + Nachlauf byte-identisch |
 | `mix_long.bin` | 3,5 h ohne Ansagewechsel | Schnitt an `showMaxTrackMs` (3 h), Teil-Dateien bleiben `SHOW` |
 | `track_version.bin` | nur `(Extended Mix)`-Titel | keine Sendung (Gegenprobe) |
 | `podcast.bin` | `… Podcast – Episode 42` | `SHOW`, Genre `Spoken Word` |
@@ -74,6 +74,9 @@ Export-Teil prüft ohne Dateisystem-Romantik:
 | JSON | gültig, `kind`/`show`/`startedAt` (ISO mit Offset)/`durationMs`/`tracks[]` vollständig, Sonderzeichen escapt |
 | Ende-zu-Ende | Engine-Lauf gegen DJ-Set-Fixture ⇒ MP3 + `.cue` + `.tracklist.json`; Einzeltitel ⇒ nur MP3 |
 | Dateiende | Zeitmarken `> durationMs` erscheinen nicht im Cue-Sheet |
+| Nachlauf-Plan | nur letzter Eintrag mit `silentBefore`, ≥ 20 s, ≥ 1 Kapitel bleibt; Einträge hinter dem Dateiende zählen nicht |
+| Nachlauf-Schnitt | Set-Datei + Nachlauf = exakt die geschriebenen Frames (Reihenfolge!), Set-Dauer und Kapitelzahl neu, Nachlauf ohne Cue-Sheet und ohne `RADIOGRAB_KIND` |
+| Nachlauf aus | `splitShowTail = false` bzw. Einzeltitel ⇒ eine Datei, alle Kapitel bleiben |
 
 ## 4. Manuelle Release-Checkliste (Gerätematrix)
 

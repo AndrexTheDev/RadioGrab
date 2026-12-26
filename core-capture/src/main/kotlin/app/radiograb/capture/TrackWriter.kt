@@ -19,6 +19,17 @@ interface TrackWriter {
     val fileName: String?
         get() = null
 
+    /** Zusätzliche Dateien dieses Titels (z. B. der abgetrennte Nachlauf einer Sendung). */
+    val extraFiles: List<String>
+        get() = emptyList()
+
+    /**
+     * Tatsächliche Dauer der geschriebenen Datei, wenn sie von [finish] korrigiert wurde
+     * (Nachlauf-Trennung, siehe [MixTailSplitter]); `null` = wie übergeben.
+     */
+    val effectiveDurationMs: Long?
+        get() = null
+
     /** Schreibt einen kompletten MP3-Frame. @return Anzahl Bytes. */
     fun write(frame: ByteArray): Long
 
@@ -98,6 +109,9 @@ class FileTrackWriter(
     private val coverProvider: ((TrackInfo) -> ByteArray?)? = null,
     private val tagMapper: TagMapper = TagMapper(),
     private val writeTracklistExport: Boolean = true,
+    /** Nachlauf einer Sendung nach der Titelliste abtrennen (siehe [MixTailSplitter]). */
+    private val splitShowTail: Boolean = true,
+    private val showTailMinMs: Long = MixTailSplitter.MIN_TAIL_MS,
 ) : TrackWriter {
 
     private val part: File
@@ -107,6 +121,12 @@ class FileTrackWriter(
 
     override var fileName: String? = null
         private set
+
+    private var extras: List<String> = emptyList()
+    override val extraFiles: List<String> get() = extras
+
+    private var effectiveMs: Long? = null
+    override val effectiveDurationMs: Long? get() = effectiveMs
 
     init {
         directory.mkdirs()
@@ -129,10 +149,34 @@ class FileTrackWriter(
         runCatching { stream.flush() }
         stream.close()
 
-        // Kapitelzahl wie im Cue-Sheet: der Selbsteintrag der Sendung zählt nicht mit.
+        // Nachlauf einer Sendung abtrennen, bevor Tag und Exporte entstehen: die Datei wird dabei
+        // gekürzt, der Rest wird ein eigener Titel — Dauer und Kapitelzahl ändern sich dadurch.
+        var finalDurationMs = durationMs
+        var finalTracklist = tracklist
+        var tail: MixTailSplitter.Split? = null
+        if (splitShowTail && tracklist.isNotEmpty()) {
+            tail = MixTailSplitter.split(
+                file = part,
+                info = info,
+                durationMs = durationMs,
+                tracklist = tracklist,
+                extension = extension,
+                reservedTagBytes = reservedTagBytes,
+                tagMapper = tagMapper,
+                allocator = allocator,
+                naming = naming,
+                minTailMs = showTailMinMs,
+            )
+            if (tail != null) {
+                finalDurationMs = tail.mixDurationMs
+                finalTracklist = tracklist.filter { it.offsetMs < tail.tailStartMs }
+                extras = listOf(tail.tailFileName)
+                effectiveMs = tail.mixDurationMs
+            }
+        }
         val meta = tagMapper.from(
-            info, durationMs,
-            tracklistCount = CueSheetWriter.visibleEntries(info, tracklist).size,
+            info, finalDurationMs,
+            tracklistCount = CueSheetWriter.visibleEntries(info, finalTracklist).size,
         )
         val tag = Id3v23Writer.buildTag(meta, coverProvider?.invoke(info), reservedTagBytes)
         require(tag.size <= reservedTagBytes) {
@@ -153,9 +197,9 @@ class FileTrackWriter(
         fileName = name
 
         // Sendung: Titelliste als Cue-Sheet + JSON daneben legen (Player-Kapitel, App-Ansicht).
-        if (writeTracklistExport && tracklist.isNotEmpty()) {
-            CueSheetWriter.write(target, info, tracklist, naming.zone)
-            TracklistJson.write(target, info, durationMs, tracklist, naming.zone)
+        if (writeTracklistExport && finalTracklist.isNotEmpty()) {
+            CueSheetWriter.write(target, info, finalTracklist, naming.zone)
+            TracklistJson.write(target, info, finalDurationMs, finalTracklist, naming.zone)
         }
         return written
     }
@@ -177,6 +221,9 @@ class FileTrackWriterFactory(
     private val tagMapper: TagMapper = TagMapper(naming.zone),
     /** Cue-Sheet + `…​.tracklist.json` für Sendungen schreiben. */
     private val writeTracklistExport: Boolean = true,
+    /** Nachlauf einer Sendung nach der Titelliste abtrennen. */
+    private val splitShowTail: Boolean = true,
+    private val showTailMinMs: Long = MixTailSplitter.MIN_TAIL_MS,
 ) : TrackWriterFactory {
 
     override fun open(info: TrackInfo): TrackWriter = FileTrackWriter(
@@ -188,6 +235,8 @@ class FileTrackWriterFactory(
         coverProvider = coverProvider,
         tagMapper = tagMapper,
         writeTracklistExport = writeTracklistExport,
+        splitShowTail = splitShowTail,
+        showTailMinMs = showTailMinMs,
     )
 }
 

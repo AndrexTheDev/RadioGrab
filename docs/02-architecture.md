@@ -231,11 +231,13 @@ Android-Abhängigkeit, keine Fremdbibliothek). Die Gradle-Modulnamen aus § 2 bl
 | Tagger | `Id3v23Writer`/`Id3v23Reader`, `TagMapper` | Roundtrip + Gegenprobe mit `mutagen` |
 | Datei-Senke | `FileTrackWriter`, `TrackNaming`, `FileNameAllocator` | `.part`-Atomik, kein Überschreiben, Tagesordner |
 | Tracklist-Export (M4b) | `CueSheetWriter`, `TracklistJson`, `TXXX:RADIOGRAB_TRACKLIST_COUNT` | Zeitmarken (75 fps), Cue-Kopf/Kapitel, JSON-Escaping, Selbsteintrag-Filter, Kapitelzähler im Tag, Ende-zu-Ende-Lauf (`ExportTests`) |
+| Nachlauf-Trennung (M4b) | `MixTailSplitter`, `TracklistEntry.silentBefore`, `TrackResult.extraFiles` | Plan-Regeln (Stille, Mindestlänge), Byte-Treue Set + Nachlauf, neue Dauer in Tag/Cue/JSON, aus/Engine-Lauf (`TailSplitTests`) |
 
 **Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), MediaStore-Export,
 AAC-/Ogg-/HLS-Pfad, Cover-Lookup, Ringpuffer für den Player, Deduplizierung — sowie aus M4b die
-Nachlauf-Trennung bei Sendungen, die Player-Kapitel und der UI-Umschalter
-„Sendung als eine Datei / in Einzeltitel zerlegen“. Der **Cue-Sheet-/JSON-Export** ist umgesetzt
-(`TracklistExport.kt`, von `FileTrackWriter.finish` nach dem Umbenennen geschrieben). Die vollständige
+die Player-Kapitel und der UI-Umschalter
+„Sendung als eine Datei / in Einzeltitel zerlegen“. Der **Cue-Sheet-/JSON-Export** und die
+**Nachlauf-Trennung** sind umgesetzt (`TracklistExport.kt`, `MixTailSplitter.kt`; beide von
+`FileTrackWriter.finish` nach dem Schließen der Audiodaten ausgeführt). Die vollständige
 Lückenliste steht in [`core-capture/README.md`](../core-capture/README.md); die Konsequenzen für die
 Zeitplanung in [`docs/10-roadmap.md`](10-roadmap.md).

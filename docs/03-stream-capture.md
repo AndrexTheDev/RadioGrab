@@ -310,6 +310,7 @@ er ein Eintrag in der Titelliste des Sets. Die Erkennung (Signale und Gewichte) 
 | Tagesgrenze | gilt weiterhin (kein Mix über Mitternacht) |
 | Sendungsende | erst bei positivem Gegenbeweis (Stille zwischen Titeln, schnelle Wechsel) und erst nach `showMinDurationMs` (5 min) |
 | Nutzerstopp | Datei wird geschlossen, `STOPPED_BY_USER`, kein `TRUNCATED` |
+| Nachlauf nach dem Set | Rutscht der Folgetitel noch in die Datei (Austritt braucht Gegensignal), wird er beim Schließen an der letzten Frame-Grenze abgetrennt — beide Teile byte-identisch (`MixTailSplitter`) |
 
 Warum die Tagesgrenze bleibt: Der Nutzer will „je Tag“ sortierte Dateien; ein 3-Stunden-Set über
 Mitternacht würde sonst in zwei Tagesordnern liegen. Die Teilung ist minimal (ein Schnitt) und die
@@ -317,7 +318,8 @@ Titelliste bleibt erhalten.
 
 **Offline-Testbarkeit:** Ein Mix-Fixture besteht aus Ansagen ohne Stille dazwischen (Crossfades) und
 wird gegen ein „Song-Fixture“ mit Stille an den Übergängen geprüft — beides deterministisch, ohne
-echten Sender (`core-capture/src/test/.../MixTests.kt`).
+echten Sender (`core-capture/src/test/.../MixTests.kt`). Die Nachlauf-Trennung hängt an genau dieser
+Messung (`TracklistEntry.silentBefore`) und wird in `TailSplitTests.kt` auf Byte-Ebene geprüft.
 
 ## 9. Umsetzungsstand (2026-12-26)
 
