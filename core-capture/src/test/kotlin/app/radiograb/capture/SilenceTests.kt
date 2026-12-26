@@ -1,0 +1,69 @@
+package app.radiograb.capture
+
+/** Tests für Stille-Erkennung und Schnittpunkt-Verfeinerung. */
+object SilenceTests {
+
+    private const val RATE = 44_100
+
+    private fun tone(ms: Int, amplitude: Int = 12_000): ShortArray {
+        val samples = RATE * ms / 1000
+        return ShortArray(samples) { index -> if (index % 2 == 0) amplitude.toShort() else (-amplitude).toShort() }
+    }
+
+    private fun silence(ms: Int): ShortArray = ShortArray(RATE * ms / 1000) { 0 }
+
+    fun register() {
+        T.test("silence: Stille zwischen zwei Tönen wird gefunden") {
+            val pcm = tone(1000) + silence(500) + tone(1000)
+            val span = requireNotNull(SilenceDetector.longestSilence(pcm, RATE))
+            T.near(span.startMs.toDouble(), 1000.0, 30.0, "Start")
+            T.near(span.endMs.toDouble(), 1500.0, 30.0, "Ende")
+            T.near(span.centerMs.toDouble(), 1250.0, 30.0, "Mitte")
+            T.check(span.durationMs >= 450, "Dauer ${span.durationMs}ms")
+        }
+
+        T.test("silence: reiner Ton liefert keine Stille") {
+            T.eq(SilenceDetector.longestSilence(tone(2000), RATE), null, "kein Treffer")
+        }
+
+        T.test("silence: leiser Grundpegel unter Schwelle zählt nicht als Stille") {
+            val quietTone = tone(500, amplitude = 3_000) // ca. -20 dBFS
+            T.eq(SilenceDetector.longestSilence(quietTone, RATE, thresholdDbfs = -45.0), null, "kein Treffer")
+        }
+
+        T.test("silence: RMS-Pegel stimmt für Vollaussteuerung") {
+            val full = ShortArray(1000) { if (it % 2 == 0) 32767 else -32767 }
+            T.near(SilenceDetector.rmsDb(full, 0, full.size), 0.0, 0.5, "0 dBFS")
+        }
+
+        T.test("silence: Refiner setzt den Schnitt in die Stille") {
+            // Fenster: 40 Frames à 26,12 ms — Frames 10..17 sind still (209 ms).
+            val frames = List(40) { index -> Fixtures.mp3Frame(loud = index !in 10..17) }
+            val frameUs = 1_152 * 1_000_000L / RATE
+            val windowStartUs = 0L
+            val windowEndUs = 40 * frameUs
+            val nominalUs = 30 * frameUs // Titelwechsel wird erst spät gemeldet
+            val refiner = SilenceRefiner(PayloadPcmDecoder())
+
+            val refined = requireNotNull(
+                refiner.refine(
+                    frames = frames,
+                    windowStartUs = windowStartUs,
+                    windowEndUs = windowEndUs,
+                    thresholdDbfs = -45.0,
+                ),
+            )
+            val refinedFrame = refined / frameUs
+            T.check(refinedFrame in 12..16, "Schnitt liegt in der Stille (Frame $refinedFrame von 10..17)")
+            T.check(refined < nominalUs, "Schnitt vor dem nominellen Punkt")
+        }
+
+        T.test("silence: Refiner liefert null, wenn keine Stille vorhanden ist") {
+            val frames = List(20) { Fixtures.mp3Frame(loud = true) }
+            val frameUs = 1_152 * 1_000_000L / RATE
+            val result = SilenceRefiner(PayloadPcmDecoder())
+                .refine(frames, 0L, 20 * frameUs, -45.0)
+            T.eq(result, null, "kein Treffer")
+        }
+    }
+}

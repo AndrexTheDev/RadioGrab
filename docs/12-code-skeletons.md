@@ -3,6 +3,12 @@
 Diese Snippets sind bewusst kompakt und ohne Framework-Zwang. Sie sind als Startpunkt für
 `:core:capture` gedacht und sollen von Tests begleitet werden, nicht als fertige Produktion gelten.
 
+> **Aktueller Stand:** Der Aufnahme-Kern (ICY-Demuxer, Frame-Splitter, Stille-Verfeinerung,
+> ID3v2.3-Writer, Dateibenennung, Engine) ist inzwischen **implementiert und getestet** — siehe
+> [`core-capture/`](../core-capture/README.md). Die Skelette hier bleiben als Lehrfassung für die
+> noch offenen Teile (Transport, Service, MediaStore, Player) erhalten; bei Widersprüchen gilt der
+> Code in `core-capture/`.
+
 ## 1. Manifest (Auszug)
 
 ```xml

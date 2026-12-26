@@ -1,0 +1,192 @@
+package app.radiograb.capture
+
+import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Senke für einen Track. Der Name der Datei entsteht erst beim [finish], weil der endgültige
+ * Titel (und damit der Dateiname) zum Zeitpunkt des Öffnens oft noch nicht bekannt ist.
+ */
+interface TrackWriter {
+
+    /** Endgültiger Dateiname (relativ), gesetzt nach [finish]. */
+    val fileName: String?
+        get() = null
+
+    /** Schreibt einen kompletten MP3-Frame. @return Anzahl Bytes. */
+    fun write(frame: ByteArray): Long
+
+    /** Schließt die Datei endgültig (Tag schreiben, umbenennen). @return geschriebene Audio-Bytes. */
+    fun finish(info: TrackInfo, durationMs: Long): Long
+
+    /** Verwirft die Datei (z. B. wenn kein einziger Frame angekommen ist). */
+    fun abort()
+}
+
+interface TrackWriterFactory {
+    fun open(info: TrackInfo): TrackWriter
+}
+
+/** Für Tests und für „Dry run“-Modi: sammelt Frames im Speicher. */
+class InMemoryTrackWriterFactory : TrackWriterFactory {
+
+    private val mutableTracks = mutableListOf<InMemoryTrackWriter>()
+
+    val tracks: List<InMemoryTrackWriter> get() = mutableTracks
+
+    override fun open(info: TrackInfo): TrackWriter =
+        InMemoryTrackWriter().also { mutableTracks += it }
+}
+
+class InMemoryTrackWriter : TrackWriter {
+
+    val frames = mutableListOf<ByteArray>()
+    var finalInfo: TrackInfo? = null
+        private set
+    var durationMs: Long = 0
+        private set
+    var aborted: Boolean = false
+        private set
+
+    override var fileName: String? = null
+        private set
+
+    override fun write(frame: ByteArray): Long {
+        frames += frame.copyOf()
+        return frame.size.toLong()
+    }
+
+    override fun finish(info: TrackInfo, durationMs: Long): Long {
+        finalInfo = info
+        this.durationMs = durationMs
+        fileName = "memory-${info.index}.mp3"
+        return frames.sumOf { it.size.toLong() }
+    }
+
+    override fun abort() {
+        aborted = true
+    }
+}
+
+/**
+ * Datei-Senke: schreibt in eine `.part`-Datei, reserviert Platz für den ID3-Tag und benennt am
+ * Ende atomar um. Damit ist eine halb geschriebene Datei nie als fertiger Track sichtbar.
+ */
+class FileTrackWriter(
+    private val directory: File,
+    private val naming: TrackNaming,
+    private val allocator: FileNameAllocator,
+    private val extension: String = "mp3",
+    private val reservedTagBytes: Int = Id3v23Writer.DEFAULT_RESERVE_BYTES,
+    private val coverProvider: ((TrackInfo) -> ByteArray?)? = null,
+    private val tagMapper: TagMapper = TagMapper(),
+) : TrackWriter {
+
+    private val part: File
+    private val stream: BufferedOutputStream
+    private var written: Long = 0
+    private var closed = false
+
+    override var fileName: String? = null
+        private set
+
+    init {
+        directory.mkdirs()
+        part = File(directory, "tmp-${System.nanoTime()}-${(Math.random() * 1e6).toInt()}.part")
+        stream = BufferedOutputStream(FileOutputStream(part), 32 * 1024)
+        // Platz für den Tag reservieren (wird am Ende von vorn beschrieben).
+        stream.write(ByteArray(reservedTagBytes))
+    }
+
+    override fun write(frame: ByteArray): Long {
+        check(!closed) { "writer already closed" }
+        stream.write(frame)
+        written += frame.size
+        return frame.size.toLong()
+    }
+
+    override fun finish(info: TrackInfo, durationMs: Long): Long {
+        if (closed) return written
+        closed = true
+        runCatching { stream.flush() }
+        stream.close()
+
+        val meta = tagMapper.from(info, durationMs)
+        val tag = Id3v23Writer.buildTag(meta, coverProvider?.invoke(info), reservedTagBytes)
+        require(tag.size <= reservedTagBytes) {
+            "ID3 tag (${tag.size} B) exceeds reserved space ($reservedTagBytes B) — Cover zu groß?"
+        }
+        RandomAccessFile(part, "rw").use { raf ->
+            raf.seek(0)
+            raf.write(tag)
+            raf.fd.sync()
+        }
+
+        val name = allocator.allocate(naming.fileNameFor(info, extension)) { rel ->
+            File(directory, rel).exists()
+        }
+        val target = File(directory, name)
+        target.parentFile?.mkdirs()
+        check(part.renameTo(target)) { "could not rename $part to $target" }
+        fileName = name
+        return written
+    }
+
+    override fun abort() {
+        if (closed) return
+        closed = true
+        runCatching { stream.close() }
+        runCatching { part.delete() }
+    }
+}
+
+class FileTrackWriterFactory(
+    private val directory: File,
+    private val naming: TrackNaming = TrackNaming(),
+    private val allocator: FileNameAllocator = FileNameAllocator(),
+    private val extension: String = "mp3",
+    private val coverProvider: ((TrackInfo) -> ByteArray?)? = null,
+    private val tagMapper: TagMapper = TagMapper(naming.zone),
+) : TrackWriterFactory {
+
+    override fun open(info: TrackInfo): TrackWriter =
+        FileTrackWriter(directory, naming, allocator, extension, Id3v23Writer.DEFAULT_RESERVE_BYTES, coverProvider, tagMapper)
+}
+
+/** Baut [TagMetadata] aus [TrackInfo] — die einzige Stelle, an der Tag-Inhalte definiert sind. */
+class TagMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
+
+    fun from(info: TrackInfo, durationMs: Long, genre: String? = null): TagMetadata {
+        val parsed = info.parsed
+        val start = Instant.ofEpochMilli(info.startEpochMs).atZone(zone)
+        val date = start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT))
+        val duration = formatDuration(durationMs)
+        val station = info.station.name
+        return TagMetadata(
+            title = parsed?.title ?: info.rawTitle ?: TrackNaming.UNKNOWN,
+            artist = parsed?.artist,
+            album = station, // Fallback: Sender als Album, bis ein echter Lookup greift
+            albumArtist = parsed?.artist ?: "Various Artists",
+            year = null,
+            trackNumber = info.index + 1,
+            genre = genre,
+            stationName = station,
+            streamUrl = info.station.streamUrl,
+            rawTitle = info.rawTitle,
+            comment = "Recorded from $station on $date ($duration)",
+        )
+    }
+
+    private fun formatDuration(ms: Long): String {
+        val totalSeconds = ms / 1000
+        val minutes = totalSeconds / 60
+        val seconds = totalSeconds % 60
+        return String.format(Locale.ROOT, "%d:%02d", minutes, seconds)
+    }
+}

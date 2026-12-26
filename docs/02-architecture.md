@@ -207,3 +207,25 @@ FFmpegKit wurde am 06.01.2025 eingestellt, Prebuilts von Maven/GitHub entfernt
 Ein eigener LGPL-Build wäre möglich, kostet aber Pflege + APK-Größe (+8–15 MB) und bringt für
 unseren Kern (MP3-Copy + ADTS-Remux + LAME) keinen Mehrwert. Deshalb: **Media3-Extraktoren +
 MediaCodec + LAME**. FFmpeg bleibt Option für spätere Formate (z. B. exotische Container).
+
+## 11. Umsetzungsstand M0 (implementiert, 2026-12-26)
+
+Die in § 2 geplanten Kernbausteine liegen als **eigenständiges JVM-Modul**
+[`core-capture/`](../core-capture/README.md) vor (Paket `app.radiograb.capture`, keine
+Android-Abhängigkeit, keine Fremdbibliothek). Die Gradle-Modulnamen aus § 2 bleiben gültig —
+`core-capture/` ist genau der Inhalt von `:core:capture` plus dem ID3-Teil von `:core:tagging`.
+
+| Architektur-Baustein (§ 3) | Umsetzung | Verifikation |
+|---|---|---|
+| `CaptureEngine` | `CaptureEngine.run()` — blockierend, framegenau, Events | 12 End-to-End-Tests gegen deterministische ICY-Fixtures |
+| Splitter | `Mp3FrameAssembler`, `Mp3FrameHeader` | MPEG-1/2/2.5, Padding, Junk/ID3-Resync, 1-Byte-Chunks |
+| ICY-Transport | `IcyResponseHead`, `IcyDemuxer` | exakte Trennung Audio/Metadaten, `metaint=0`, Mojibake |
+| Titel-Erkennung | `StreamTitleParser` | `Artist - Title`, Key-Value, Pipe, Emoji, Confidence |
+| Silence-Suche | `SilenceDetector`, `SilenceRefiner` | RMS-Schwelle, längste Stille, Rückwärtsschnitt im ±2-s-Fenster |
+| Tagger | `Id3v23Writer`/`Id3v23Reader`, `TagMapper` | Roundtrip + Gegenprobe mit `mutagen` |
+| Datei-Senke | `FileTrackWriter`, `TrackNaming`, `FileNameAllocator` | `.part`-Atomik, kein Überschreiben, Tagesordner |
+
+**Noch nicht umgesetzt** (bewusst M1): HTTP-Client/Reconnect, Android-`PcmDecoder` (MediaCodec),
+MediaStore-Export, AAC-/HLS-Pfad, Cover-Lookup. Die vollständige Lückenliste steht in
+[`core-capture/README.md`](../core-capture/README.md); die Konsequenzen für die Zeitplanung in
+[`docs/10-roadmap.md`](10-roadmap.md).

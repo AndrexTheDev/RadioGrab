@@ -26,6 +26,30 @@ Alle Dokumente sind auf Deutsch (Analyse), die App-Oberfläche selbst ist zu 100
 | 12 | [`docs/12-code-skeletons.md`](docs/12-code-skeletons.md) | Kopierfähige Kotlin-Skelette (ICY-Reader, Splitter, ID3, MediaStore, Service) |
 | 13 | [`docs/13-sources.md`](docs/13-sources.md) | Quellenverzeichnis (Plattform, APIs, Recht, Vergleichsprojekte) |
 | — | [`docs/adr.md`](docs/adr.md) | 12 Architektur-Entscheidungen im ADR-Kurzformat |
+| — | [`core-capture/`](core-capture/README.md) | **Implementierter Aufnahme-Kern (M0)**: ICY-Demuxer, MP3-Frame-Splitter, Stille-Verfeinerung, ID3v2.3-Writer, Dateibenennung — 57 Tests grün |
+
+## Implementierungsstand
+
+Das Dossier ist nicht nur Papier: der riskanteste Teil — **aus einem ICY-Strom korrekte, getaggte
+Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
+([`core-capture/`](core-capture/README.md)):
+
+* ICY-Kopf + Demuxing (`ICY 200 OK` und `HTTP/1.x`), Resync auf MPEG-1/2/2.5-Frames in beliebig
+  zerschnittenen Chunks, ID3v1/v2-Reste werden übersprungen.
+* Schnitte **nur auf Frame-Grenzen**, erster `StreamTitle` wird übernommen statt zu schneiden,
+  optional Rücksprung in die Stille im ±2-s-Fenster, Sicherheitsgrenzen (45 s … 6 min) und
+  Mitternachtsgrenze.
+* Eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
+  64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
+  `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
+* `./tools/run-selftest.sh` — 57 Tests / 184 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`).
+  `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und zeigt Dateien, Tags und Flags.
+* Gegenprobe mit echten MP3-Dateien (MPEG-1/2/2.5, ID3v1/v2, Xing) und mit **mutagen** als
+  unabhängiger ID3-Referenz: Tags und Frame-Struktur werden korrekt gelesen.
+
+Was noch fehlt, ist die Android-Hülle (Transport, Decoder-Brücke, Speicherort, Dienste) — siehe
+Roadmap in [`docs/10-roadmap.md`](docs/10-roadmap.md) und die Lückenliste in
+[`core-capture/README.md`](core-capture/README.md).
 
 ## Kurzfassung in fünf Sätzen
 
