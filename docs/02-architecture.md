@@ -231,7 +231,12 @@ Android-Abhängigkeit, keine Fremdbibliothek). Die Gradle-Modulnamen aus § 2 bl
 | Tagger | `Id3v23Writer`/`Id3v23Reader`, `TagMapper` | Roundtrip + Gegenprobe mit `mutagen` |
 | Datei-Senke | `FileTrackWriter`, `TrackNaming`, `FileNameAllocator` | `.part`-Atomik, kein Überschreiben, Tagesordner |
 | Tracklist-Export (M4b) | `CueSheetWriter`, `TracklistJson`, `TXXX:RADIOGRAB_TRACKLIST_COUNT` | Zeitmarken (75 fps), Cue-Kopf/Kapitel, JSON-Escaping, Selbsteintrag-Filter, Kapitelzähler im Tag, Ende-zu-Ende-Lauf (`ExportTests`) |
+| Senderkatalog (M2-Vorleistung) | `RadioBrowserClient`, `HttpTextClient`, `json/Json.kt` | Suche/Paging/Query-Bau, Mirror-Failover, Rate-Limit, tolerantes Mapping, Duplikate, chunked/BOM (`CatalogTests`) |
 | Nachlauf-Trennung (M4b) | `MixTailSplitter`, `TracklistEntry.silentBefore`, `TrackResult.extraFiles` | Plan-Regeln (Stille, Mindestlänge), Byte-Treue Set + Nachlauf, neue Dauer in Tag/Cue/JSON, aus/Engine-Lauf (`TailSplitTests`) |
+
+Der **Senderkatalog** (radio-browser) liegt als Vorleistung für M2 ebenfalls schon im JVM-Kern
+(`app.radiograb.catalog`, inkl. eigenem JSON-Parser) — Suche, Paging, Mirror-Failover und
+Duplikaterkennung sind implementiert und getestet; Cache, Favoriten und UI fehlen (Android/Room).
 
 **Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), MediaStore-Export,
 AAC-/Ogg-/HLS-Pfad, Cover-Lookup, Ringpuffer für den Player, Deduplizierung — sowie aus M4b die

@@ -24,6 +24,7 @@ fun main() {
     MixTests.register()
     ExportTests.register()
     TailSplitTests.register()
+    app.radiograb.catalog.CatalogTests.register()
     SilenceTests.register()
     SplitTests.register()
     WriterTests.register()

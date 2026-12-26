@@ -78,6 +78,22 @@ Export-Teil prüft ohne Dateisystem-Romantik:
 | Nachlauf-Schnitt | Set-Datei + Nachlauf = exakt die geschriebenen Frames (Reihenfolge!), Set-Dauer und Kapitelzahl neu, Nachlauf ohne Cue-Sheet und ohne `RADIOGRAB_KIND` |
 | Nachlauf aus | `splitShowTail = false` bzw. Einzeltitel ⇒ eine Datei, alle Kapitel bleiben |
 
+### 3c. Senderkatalog (M2-Vorleistung)
+
+Alles gegen `FakeHttpServer` mit vorgegebenen Antworten — kein Netz, deterministisch:
+
+| Fall | Erwartung |
+|---|---|
+| Suchergebnis (JSON-Array) | `url_resolved` gewinnt, Tags getrimmt, `countrycode` groß, `hls`/`lastcheckok` als Zahl **oder** Bool |
+| Kaputter Eintrag (ohne UUID/Name/URL) | fällt einzeln raus, die Seite bleibt nutzbar |
+| Query-Bau | stabile Reihenfolge (cachebar), Leerzeichen als `%20`, `hidebroken=true`, `order`/`reverse`, `limit`/`offset` am Ende |
+| Mirror-Failover | 503 auf Spiegel 1 ⇒ Antwort von Spiegel 2, dieser wird gemerkt; alle kaputt ⇒ `CatalogException` mit Statuscode |
+| Antwort ist HTML/kein JSON | `CatalogException`, kein Parserabbruch |
+| `Transfer-Encoding: chunked`, BOM, `charset=` | Body korrekt dekodiert |
+| Rate-Limit | zwischen zwei Anfragen wird die fehlende Zeit gewartet (Uhr/Sleep injiziert) |
+| Duplikate | gleiche normalisierte URL erscheint einmal |
+| JSON-Parser | Escapes, `\uXXXX`, Surrogatpaare (Emoji), Zahlen/Exponenten; kaputtes JSON → `JsonException` mit Offset |
+
 ## 4. Manuelle Release-Checkliste (Gerätematrix)
 
 | Gerät | Warum |

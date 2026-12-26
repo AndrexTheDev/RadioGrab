@@ -1,4 +1,4 @@
-# `core-capture` — Aufnahme-Kern (M0 + M1-Netzwerkteil, implementiert)
+# `core-capture` — Aufnahme-Kern (M0 + M1-Netzwerkteil) und Senderkatalog (M2-Vorleistung)
 
 Der Kern der App als **reines JVM-Kotlin** (`app.radiograb.capture`): HTTP/ICY-Client,
 Wiedergabelisten-Auflösung, ICY-Demuxing, MP3-Frame-Splitting, Stille-Verfeinerung,
@@ -7,8 +7,8 @@ Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testb
 Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speicherort und
 Benachrichtigungen drumherum.
 
-Stand: **2026-12-26** · 18 Produktionsdateien (3 810 Zeilen), 14 Testdateien (2 640 Zeilen),
-**123 Tests / 440 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+Stand: **2026-12-26** · 21 Produktionsdateien (4 436 Zeilen), 15 Testdateien (2 926 Zeilen),
+**137 Tests / 497 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
@@ -40,6 +40,9 @@ Stand: **2026-12-26** · 18 Produktionsdateien (3 810 Zeilen), 14 Testdateien (2
 | `MixDetector.kt` | erkennt DJ-Sets/Mix-Shows/Podcasts statt Einzeltiteln (Signale: Sendungsschlüsselwörter, Crossfades, Abstände, statischer Titel, Tracklist-Format) und liefert `ShowVerdict` mit Konfidenz + Begründung |
 | `TracklistExport.kt` | schreibt zur Sendungsdatei ein **Cue-Sheet** (Kapitel mit `INDEX 01`, ISO-8859-1, CRLF) und eine **`…​.tracklist.json`** (eigener Escaper, keine JSON-Bibliothek); der Selbsteintrag der Sendung wird kein Kapitel |
 | `MixTailSplitter.kt` | trennt den **Nachlauf** einer Sendung ab (letzter Eintrag mit Stille davor, ≥ 20 s): Schnitt auf Frame-Grenze, Set-Datei mit korrigierter Dauer/Kapitelzahl, Nachlauf als normaler Einzeltitel |
+| `json/Json.kt` | eigener, strenger JSON-Parser (`JsonValue`: Objekt/Array/String/Zahl/Bool/null, `\uXXXX` + Surrogatpaare, Fehler mit Offset) — Grundlage für Katalog und Stations-APIs, ohne Fremdbibliothek |
+| `catalog/HttpTextClient.kt` | GET → Text über den vorhandenen `IcyHttpClient`: Body bis zum Ende (Grenze 2 MiB), `Transfer-Encoding: chunked`, BOM und `charset=` aus dem Content-Type |
+| `catalog/RadioBrowserClient.kt` | Senderkatalog **radio-browser.info**: `StationQuery` (Name/Land/Sprache/Tag/Codec/Bitrate/Paging), Mirror-Failover, Fair-Use-Rate-Limit (1/s, injizierbare Uhr), tolerantes Mapping, Duplikat-Erkennung über die normalisierte Stream-URL |
 
 ## Benutzung
 
@@ -122,10 +125,37 @@ Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein
     übersprungen. Einträge hinter dem Dateiende fallen weg — ein Cue-Punkt zeigt nie über die Datei
     hinaus. (Cue: `MM:SS:FF` mit 75 fps, `PERFORMER` = geschnittener Interpret bzw. Sender.)
 
+### Senderkatalog (M2-Vorleistung, `app.radiograb.catalog`)
+
+Der Katalog ist **kein** Teil der Aufnahme, teilt sich mit ihr aber den HTTP-Client und die
+Testinfrastruktur (`FakeHttpServer`) — deshalb liegt er im selben JVM-Modul, bis M1b die
+Gradle-Module `:core:capture` / `:core:catalog` schneidet.
+
+```kotlin
+val catalog = RadioBrowserClient()                       // Spiegel, User-Agent, 1 Anfrage/s
+val page = catalog.searchPage(StationQuery(name = "jazz", countryCode = "DE", limit = 50))
+page.stations.forEach { station -> println("${station.name} ${station.bitrateKbps} kbit/s") }
+if (page.hasMore) catalog.searchPage(page.next())
+```
+
+Regeln (in `CatalogTests` festgenagelt):
+
+1. **Mirror-Failover:** Scheitert ein Spiegel (5xx, Timeout, kaputtes JSON), wird der nächste
+   probiert; der erfolgreiche bleibt „der aktuelle“ und wird danach zuerst gefragt.
+2. **Fair Use:** höchstens eine Anfrage pro Sekunde (Uhr und `sleep` injizierbar → Tests warten
+   nicht). `User-Agent` enthält App-Name/Version, **keine** Geräte-ID.
+3. **Toleranz:** Fehlt `stationuuid`, `name` oder eine URL, fällt nur dieser Eintrag raus — nicht
+   die ganze Seite. `bitrate`, `hls`, `lastcheckok` dürfen Zahl, String oder Bool sein.
+4. **`url_resolved` gewinnt** gegen `url` (der Katalog löst Weiterleitungen selbst auf).
+5. **Duplikate:** derselbe Strom (normalisierte URL ohne Schema, `www`, `user:pw@`, `/`) erscheint
+   einmal; der erste Treffer gewinnt.
+6. **Fehler sind unterscheidbar:** `CatalogException` (mit Statuscode) statt `IOException`-Rauschen,
+   damit das UI „Katalog nicht erreichbar“ von „Sender spielt nicht“ trennen kann.
+
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 123 Tests, Exit-Code 0 = grün
+./tools/run-selftest.sh     # 137 Tests, Exit-Code 0 = grün
 ./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
 
@@ -169,5 +199,7 @@ Unabhängig gegengeprüft (nicht Teil des Repos, nur zur Validierung gelaufen):
 | Ein Track = eine Datei, keine Deduplizierung | Wiederholungen erzeugen mehrere Dateien | Hash + `title/artist`-Vergleich (M2) |
 | Kein Ringpuffer für den Player | Player und Recorder teilen (noch) keinen Strom | `RingBufferDataSource` (M2) |
 | Reconnect verwirft den Rest des laufenden Titels | Der Titel endet beim Abbruch (`TRUNCATED`), der nächste startet neu | Pufferung der letzten 2 s + Zusammenführung (optional) |
+| Katalog ohne Cache | Jede Suche fragt das Netz (Rate-Limit 1/s) | 10-Minuten-Cache + Favoriten in Room (M2) |
+| Kein Katalog-„click“-Reporting im UI | Der Betreiber bekommt keine Rückmeldung, welcher Sender gespielt wurde (Aufruf existiert: `reportClick`) | beim Abspielen aufrufen (M2), Opt-out in den Einstellungen |
 | Nachlauf einer Sendung ohne Stille davor | Rutscht ein Titel ohne Titeltrenner (direkt angesagt) ins Set, wird er nicht abgetrennt — bewusst, sonst würden echte Übergänge zerschnitten | im UI sichtbar machen („Kapitel manuell trennen“) |
 | Sendungserkennung nur im Kern, kein UI-Schalter | Nutzer kann die Automatik noch nicht überstimmen | UI-Toggle + „Why is this one file?“ (M4b) |

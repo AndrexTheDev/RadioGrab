@@ -30,10 +30,13 @@ sauberem Stop + Resume-Hinweis, kein Crash.
 
 ## M2 — Senderkatalog & Senderverwaltung (1,5 Wochen)
 
-* radio-browser-Client (Suche nach Name/Land/Sprache/Tag/Bitrate, `hidebroken`, Paging,
-  Mirror-Failover, User-Agent, 10-min-Cache).
+* radio-browser-Client (implementiert, JVM): Suche nach Name/Land/Sprache/Tag/Codec/Bitrate,
+  `hidebroken`, Paging (`offset`/`limit`, `hasMore`/`next()`), Mirror-Failover, User-Agent,
+  Fair-Use-Limit 1 Anfrage/s, tolerantes Mapping, eigener JSON-Parser (`Json`) und Text-Client
+  (chunked, BOM) — `RadioBrowserClient`, `CatalogTests`. **Offen:** 10-Minuten-Cache (Room/Datei).
 * Favoriten, eigene URL, `m3u`/`pls`-Import, Sender-Detail (Codec/Bitrate/HLS-Badge/Homepage).
-* Duplikat-Erkennung im Katalog (`url_resolved` normalisiert).
+* Duplikat-Erkennung im Katalog (implementiert: `CatalogStation.dedupeKey()` normalisiert
+  `url_resolved`; im UI noch zu verwenden).
 
 **Akzeptanz:** Suche „jazz“ < 400 ms (warm) mit 20 Treffern; Offline-Start zeigt Favoriten;
 kaputter Stream → verständliche Fehlermeldung statt Crash.
