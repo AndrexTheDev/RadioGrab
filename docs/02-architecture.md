@@ -230,11 +230,11 @@ Android-Abhängigkeit, keine Fremdbibliothek). Die Gradle-Modulnamen aus § 2 bl
 | Silence-Suche | `SilenceDetector`, `SilenceRefiner` | RMS-Schwelle, längste Stille, Rückwärtsschnitt im ±2-s-Fenster |
 | Tagger | `Id3v23Writer`/`Id3v23Reader`, `TagMapper` | Roundtrip + Gegenprobe mit `mutagen` |
 | Datei-Senke | `FileTrackWriter`, `TrackNaming`, `FileNameAllocator` | `.part`-Atomik, kein Überschreiben, Tagesordner |
-| Tracklist-Export (M4b) | `CueSheetWriter`, `TracklistJson` | Zeitmarken (75 fps), Cue-Kopf/Kapitel, JSON-Escaping, Selbsteintrag-Filter, Ende-zu-Ende-Lauf (`ExportTests`) |
+| Tracklist-Export (M4b) | `CueSheetWriter`, `TracklistJson`, `TXXX:RADIOGRAB_TRACKLIST_COUNT` | Zeitmarken (75 fps), Cue-Kopf/Kapitel, JSON-Escaping, Selbsteintrag-Filter, Kapitelzähler im Tag, Ende-zu-Ende-Lauf (`ExportTests`) |
 
 **Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), MediaStore-Export,
 AAC-/Ogg-/HLS-Pfad, Cover-Lookup, Ringpuffer für den Player, Deduplizierung — sowie aus M4b die
-Nachlauf-Trennung bei Sendungen, `TXXX:TRACKLIST_COUNT`, die Player-Kapitel und der UI-Umschalter
+Nachlauf-Trennung bei Sendungen, die Player-Kapitel und der UI-Umschalter
 „Sendung als eine Datei / in Einzeltitel zerlegen“. Der **Cue-Sheet-/JSON-Export** ist umgesetzt
 (`TracklistExport.kt`, von `FileTrackWriter.finish` nach dem Umbenennen geschrieben). Die vollständige
 Lückenliste steht in [`core-capture/README.md`](../core-capture/README.md); die Konsequenzen für die

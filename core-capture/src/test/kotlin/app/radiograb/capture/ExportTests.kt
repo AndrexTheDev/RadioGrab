@@ -209,5 +209,19 @@ object ExportTests {
             val json = TracklistJson.build(info, 60_000, withSelf, BERLIN)
             T.eq(Regex("\"offsetMs\"").findAll(json).count(), 1, "JSON ebenfalls gefiltert")
         }
+        T.test("export: TXXX:TRACKLIST_COUNT zaehlt die Kapitel") {
+            val info = showInfo()
+            val meta = TagMapper(BERLIN).from(info, 120_000, tracklistCount = 2)
+            T.eq(meta.tracklistCount, 2, "Kapitelzahl fuer den Writer")
+            val tag = Id3v23Writer.buildTag(meta, null, 4_096)
+            val parsed = Id3v23Reader.read(tag)!!
+            T.eq(parsed.userText["RADIOGRAB_TRACKLIST_COUNT"], "2", "TXXX im Tag")
+            T.eq(parsed.userText["RADIOGRAB_KIND"], "mix", "Art weiterhin gesetzt")
+
+            // Einzeltitel: kein Zaehler, auch wenn einer uebergeben wird.
+            val single = info.copy(kind = ShowKind.SONGS)
+            val singleMeta = TagMapper(BERLIN).from(single, 200_000, tracklistCount = 2)
+            T.eq(singleMeta.tracklistCount, 0, "Einzeltitel bekommt keinen Zaehler")
+        }
     }
 }

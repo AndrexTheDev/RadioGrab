@@ -8,7 +8,7 @@ Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speiche
 Benachrichtigungen drumherum.
 
 Stand: **2026-12-26** · 17 Produktionsdateien (3 512 Zeilen), 13 Testdateien (2 374 Zeilen),
-**113 Tests / 394 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+**114 Tests / 398 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
@@ -107,7 +107,8 @@ Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein
 14. **Eine Sendung ist eine Datei mit Beiwerk.** Ist die Datei eine Sendung (`TrackFlags.SHOW`), legt
     die Datei-Senke nach dem Umbenennen `<name>.cue` und `<name>.tracklist.json` daneben — nur dann,
     nur wenn Einträge übrig bleiben und nur mit `writeTracklistExport = true`. Einzeltitel bekommen
-    kein Cue-Sheet.
+    kein Cue-Sheet. Im Tag steht die Kapitelzahl als `TXXX:RADIOGRAB_TRACKLIST_COUNT` (gezählt wie
+    im Cue-Sheet).
 15. **Das Cue-Sheet fängt bei Kapitel 1 an.** Der erste `StreamTitle` einer Sendung ist ihr eigener
     Name (`Essential Mix - Pete Tong`); steht er auf `0 ms` und entspricht `rawTitle`, wird er
     übersprungen. Einträge hinter dem Dateiende fallen weg — ein Cue-Punkt zeigt nie über die Datei
@@ -116,7 +117,7 @@ Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 113 Tests, Exit-Code 0 = grün
+./tools/run-selftest.sh     # 114 Tests, Exit-Code 0 = grün
 ./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
 
@@ -157,6 +158,5 @@ Unabhängig gegengeprüft (nicht Teil des Repos, nur zur Validierung gelaufen):
 | Ein Track = eine Datei, keine Deduplizierung | Wiederholungen erzeugen mehrere Dateien | Hash + `title/artist`-Vergleich (M2) |
 | Kein Ringpuffer für den Player | Player und Recorder teilen (noch) keinen Strom | `RingBufferDataSource` (M2) |
 | Reconnect verwirft den Rest des laufenden Titels | Der Titel endet beim Abbruch (`TRUNCATED`), der nächste startet neu | Pufferung der letzten 2 s + Zusammenführung (optional) |
-| Kein Cue-Sheet/Tracklist-Export | Die Titelliste existiert nur im `TrackResult` (Engine-Ebene), nicht als Datei | `CueSheetWriter` (INDEX 01) + `tracklist.json` in M4b |
-| Nachlauf einer Sendung | Der erste Titel **nach** dem Set kann noch in der Mix-Datei landen (Verfeinerung schaut 2 s zurück) | Post-Processing „split tail by tracklist“ (M4b) |
+| Nachlauf einer Sendung | Der erste Titel **nach** dem Set kann noch in der Mix-Datei landen (Verfeinerung schaut 2 s zurück; der Austritt braucht positives Gegensignal) | `MixTailSplitter` (M4b, in Arbeit) |
 | Sendungserkennung nur im Kern, kein UI-Schalter | Nutzer kann die Automatik noch nicht überstimmen | UI-Toggle + „Why is this one file?“ (M4b) |

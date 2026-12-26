@@ -53,12 +53,13 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
   Meilenstein [`docs/10`](docs/10-roadmap.md) M4b.
 * **Titelliste als Beiwerk:** Zu jeder Sendungsdatei schreibt die Senke ein Cue-Sheet
   (`TRACK 01 AUDIO` … `INDEX 01 MM:SS:FF`, 75 fps, ISO-8859-1) und eine maschinenlesbare
-  `… .tracklist.json` daneben — Sprungmarken im Player, Tracklist zum Weiterverwenden. Der
-  Selbsteintrag der Sendung wird dabei kein Kapitel. Einzeltitel bleiben ohne Cue-Sheet.
+  `… .tracklist.json` daneben — Sprungmarken im Player, Tracklist zum Weiterverwenden; die
+  Kapitelzahl steht als `TXXX:RADIOGRAB_TRACKLIST_COUNT` im Tag. Der Selbsteintrag der Sendung wird
+  dabei kein Kapitel. Einzeltitel bleiben ohne Cue-Sheet.
 * **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 113 Tests / 394 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `./tools/run-selftest.sh` — 114 Tests / 398 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
   Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
   zeigt Dateien, Tags und Flags.

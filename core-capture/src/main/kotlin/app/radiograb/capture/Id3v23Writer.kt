@@ -18,6 +18,8 @@ data class TagMetadata(
     val comment: String? = null,
     /** `mix` oder `show` bei Sendungen — landes in `TXXX:RADIOGRAB_KIND`. */
     val contentKind: String? = null,
+    /** Anzahl der Kapitel einer Sendung — landet in `TXXX:RADIOGRAB_TRACKLIST_COUNT`. */
+    val tracklistCount: Int? = null,
 )
 
 /**
@@ -90,6 +92,7 @@ object Id3v23Writer {
         meta.streamUrl?.takeIf { it.isNotBlank() }?.let { add(userText("STREAM_URL", it)) }
         meta.rawTitle?.takeIf { it.isNotBlank() }?.let { add(userText("RAW_STREAM_TITLE", it)) }
         meta.contentKind?.takeIf { it.isNotBlank() }?.let { add(userText("RADIOGRAB_KIND", it)) }
+        meta.tracklistCount?.takeIf { it > 0 }?.let { add(userText("RADIOGRAB_TRACKLIST_COUNT", it.toString())) }
         coverJpeg?.let { add(cover(it)) }
     }
 

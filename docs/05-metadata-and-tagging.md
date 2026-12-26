@@ -303,7 +303,7 @@ und der Nutzer kann überstimmen.
 | Genre | `TCON` | `DJ Mix` (Mix) bzw. `Spoken Word` (Podcast/Wortsendung) |
 | Art | `TXXX` `RADIOGRAB_KIND` | `mix` / `show` |
 | Kommentar | `COMM` | `Recorded show from Radio Example on 2026-12-26 20:00 (1:58:12)` |
-| Titelliste | Sidecar `…​.cue` + `…​.tracklist.json` (+ geplant `TXXX:TRACKLIST_COUNT`) | 27 Einträge, `INDEX 01 mm:ss:ff` |
+| Titelliste | Sidecar `…​.cue` + `…​.tracklist.json`, `TXXX:RADIOGRAB_TRACKLIST_COUNT` | 27 Einträge, `INDEX 01 mm:ss:ff`, Zähler = Kapitel |
 
 Dateiname (Template-Erweiterung): `2026-12-26/20-00 Radio Example - Essential Mix - Pete Tong.mp3`
 — die Vorlage `{station} - {artist} - {title}` bleibt, aber `{artist}` ist bei Sendungen leer und
@@ -357,10 +357,11 @@ Einstellungen).
   `MM:SS:FF` mit **75 fps**; Anführungszeichen im Text werden zu `'`. Die JSON-Variante enthält
   `station, streamUrl, kind (mix|show|songs), show, startedAt, durationMs, tracks[]` mit
   `index/offsetMs/timecode/artist/title/raw` — bewusst von Hand geschrieben (keine
-  JSON-Abhängigkeit im Kern).
+  JSON-Abhängigkeit im Kern). Dazu im Tag `TXXX:RADIOGRAB_TRACKLIST_COUNT` (Kapitelzahl, wie im
+  Cue-Sheet; Einzeltitel bekommen den Frame nicht).
   **Der erste Eintrag ist kein Kapitel**, wenn er auf `0 ms` steht und dem Sendungsnamen entspricht
   (Sender melden die Sendung selbst als laufenden Titel); Einträge hinter dem Dateiende werden
   verworfen. Einzeltitel bekommen kein Cue-Sheet.
 
-**Offen:** Nachlauf-Trennung anhand der Titelliste (12.2 Punkt 4), `TXXX:TRACKLIST_COUNT`,
-Player-Kapitel und der UI-Umschalter (Kap. 08 § 7b).
+**Offen:** Nachlauf-Trennung anhand der Titelliste (12.2 Punkt 4), Player-Kapitel und der
+UI-Umschalter (Kap. 08 § 7b).

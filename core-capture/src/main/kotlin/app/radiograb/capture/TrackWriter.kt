@@ -129,7 +129,11 @@ class FileTrackWriter(
         runCatching { stream.flush() }
         stream.close()
 
-        val meta = tagMapper.from(info, durationMs)
+        // Kapitelzahl wie im Cue-Sheet: der Selbsteintrag der Sendung zählt nicht mit.
+        val meta = tagMapper.from(
+            info, durationMs,
+            tracklistCount = CueSheetWriter.visibleEntries(info, tracklist).size,
+        )
         val tag = Id3v23Writer.buildTag(meta, coverProvider?.invoke(info), reservedTagBytes)
         require(tag.size <= reservedTagBytes) {
             "ID3 tag (${tag.size} B) exceeds reserved space ($reservedTagBytes B) — Cover zu groß?"
@@ -190,7 +194,13 @@ class FileTrackWriterFactory(
 /** Baut [TagMetadata] aus [TrackInfo] — die einzige Stelle, an der Tag-Inhalte definiert sind. */
 class TagMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
 
-    fun from(info: TrackInfo, durationMs: Long, genre: String? = null): TagMetadata {
+    fun from(
+        info: TrackInfo,
+        durationMs: Long,
+        genre: String? = null,
+        /** Kapitel der Sendung (nur gesetzt, wenn eine Titelliste mitgeschrieben wurde). */
+        tracklistCount: Int = 0,
+    ): TagMetadata {
         val parsed = info.parsed
         val start = Instant.ofEpochMilli(info.startEpochMs).atZone(zone)
         val date = start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT))
@@ -228,6 +238,8 @@ class TagMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
                 ShowKind.SHOW -> "show"
                 ShowKind.SONGS -> null
             },
+            // Nur zählen, was auch im Cue-Sheet steht (der Selbsteintrag der Sendung zählt nicht).
+            tracklistCount = if (isShow) tracklistCount else 0,
         )
     }
 
