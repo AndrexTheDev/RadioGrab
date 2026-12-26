@@ -168,19 +168,45 @@ class TagMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
         val date = start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT))
         val duration = formatDuration(durationMs)
         val station = info.station.name
+        val isShow = info.kind != ShowKind.SONGS
+
+        // Sendung: der ICY-Titel ist der **Name der Sendung** („Essential Mix - Pete Tong“), nicht
+        // ein Songtitel. Deshalb keine künstliche Aufteilung in Interpret/Titel, keine Track-Nummer
+        // (die Datei ist eine Sendung, die Titelliste steckt in `TrackResult.tracklist`/Cue-Sheet).
+        val title = if (isShow) {
+            info.rawTitle ?: parsed?.title ?: TrackNaming.UNKNOWN
+        } else {
+            parsed?.title ?: info.rawTitle ?: TrackNaming.UNKNOWN
+        }
+
         return TagMetadata(
-            title = parsed?.title ?: info.rawTitle ?: TrackNaming.UNKNOWN,
-            artist = parsed?.artist,
+            title = title,
+            artist = if (isShow) null else parsed?.artist,
             album = station, // Fallback: Sender als Album, bis ein echter Lookup greift
-            albumArtist = parsed?.artist ?: "Various Artists",
+            albumArtist = if (isShow) null else (parsed?.artist ?: "Various Artists"),
             year = null,
-            trackNumber = info.index + 1,
-            genre = genre,
+            trackNumber = if (isShow) null else info.index + 1,
+            genre = if (isShow) showGenre(info.kind) else genre,
             stationName = station,
             streamUrl = info.station.streamUrl,
             rawTitle = info.rawTitle,
-            comment = "Recorded from $station on $date ($duration)",
+            comment = if (isShow) {
+                "Recorded show from $station on $date ($duration)"
+            } else {
+                "Recorded from $station on $date ($duration)"
+            },
+            contentKind = when (info.kind) {
+                ShowKind.MIX -> "mix"
+                ShowKind.SHOW -> "show"
+                ShowKind.SONGS -> null
+            },
         )
+    }
+
+    private fun showGenre(kind: ShowKind): String = when (kind) {
+        ShowKind.MIX -> "DJ Mix"
+        ShowKind.SHOW -> "Spoken Word"
+        ShowKind.SONGS -> ""
     }
 
     private fun formatDuration(ms: Long): String {

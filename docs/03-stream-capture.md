@@ -296,7 +296,30 @@ Der `CaptureEngine` bekommt einen `StreamSource`-Port (`read(buf): Int`, `metada
 den im Test ein `FixtureSource` implementiert. Erwartete Ausgaben (Dateien, Dauer, Tags) liegen als
 Golden-Tests bei — dadurch ist der riskanteste Code ohne Gerät und ohne Netz prüfbar.
 
-## 8. Umsetzungsstand (2026-12-26)
+## 8. Durchgehende Sendungen (DJ-Mixe): anderer Schnitt
+
+Ein Titelwechsel im `StreamTitle` bedeutet **nicht** automatisch „neuer Track“. Bei einem DJ-Set ist
+er ein Eintrag in der Titelliste des Sets. Die Erkennung (Signale und Gewichte) steht in
+[`docs/05`](05-metadata-and-tagging.md) § 12; hier nur die Folgen für den Schnitt:
+
+| Situation | Schnittverhalten |
+|---|---|
+| Einzeltitel (Standard) | Schnitt bei Titelwechsel, verfeinert in die Stille (±2 s) |
+| **Sendung erkannt** | **kein** Schnitt bei Titelwechsel; Ansagen werden Zeitmarken in der Datei |
+| Sicherheitsgrenze | `maxTrackMs` (6 min) bei Tracks, `showMaxTrackMs` (3 h) bei Sendungen |
+| Tagesgrenze | gilt weiterhin (kein Mix über Mitternacht) |
+| Sendungsende | erst bei positivem Gegenbeweis (Stille zwischen Titeln, schnelle Wechsel) und erst nach `showMinDurationMs` (5 min) |
+| Nutzerstopp | Datei wird geschlossen, `STOPPED_BY_USER`, kein `TRUNCATED` |
+
+Warum die Tagesgrenze bleibt: Der Nutzer will „je Tag“ sortierte Dateien; ein 3-Stunden-Set über
+Mitternacht würde sonst in zwei Tagesordnern liegen. Die Teilung ist minimal (ein Schnitt) und die
+Titelliste bleibt erhalten.
+
+**Offline-Testbarkeit:** Ein Mix-Fixture besteht aus Ansagen ohne Stille dazwischen (Crossfades) und
+wird gegen ein „Song-Fixture“ mit Stille an den Übergängen geprüft — beides deterministisch, ohne
+echten Sender (`core-capture/src/test/.../MixTests.kt`).
+
+## 9. Umsetzungsstand (2026-12-26)
 
 Der hier beschriebene Pfad ist implementiert und getestet in
 [`core-capture/`](../core-capture/README.md) — ohne OkHttp, ohne Gradle, ohne Netz in den Tests:

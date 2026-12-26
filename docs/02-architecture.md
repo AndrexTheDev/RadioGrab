@@ -51,6 +51,8 @@ flowchart TB
     TAG --> MS2[(MediaStore / SAF)]
     TAG --> DB[(Room)]
     ENG -->|IcyMetadata| META[MetaPipeline]
+    ENG -->|"Titel + Übergänge"| MIXD[MixDetector: Songs/Mix/Show]
+    MIXD -->|"Kind + Konfidenz"| ENG
     META --> API[(MusicBrainz / CAA / Deezer)]
     META --> DB
     RING[(RingBuffer 30-60 s)] <--> ENG
@@ -220,7 +222,8 @@ Android-Abhängigkeit, keine Fremdbibliothek). Die Gradle-Modulnamen aus § 2 bl
 | Transport (HTTP/ICY) | `IcyHttpClient` (Socket/SSL, Redirects, Zeitlimits) | lokaler `FakeHttpServer`: `ICY 200 OK`, `HTTP/1.1`, Redirect-Ketten, 404/503 |
 | Sender-URL → Strom | `PlaylistResolver`, `StreamOpener` | PLS/M3U/XSPF/ASX, reine URL-Antworten, HLS-Ablehnung, Byte-Verlustfreiheit |
 | Sitzung/Reconnect | `CaptureSupervisor`, `ReconnectPolicy` | Backoff, Grenzen, `stop()`-Semantik, fortlaufende `TRCK` über Abschnitte |
-| `CaptureEngine` | `CaptureEngine.run()` — blockierend, framegenau, Events, `stop()` | End-to-End-Tests gegen deterministische ICY-Fixtures |
+| Sendungserkennung | `MixDetector`, `ShowKind`, `TracklistEntry`, `TrackFlags.SHOW` | Signale/Gewichte (docs/05 § 12), Engine-Tests: Mix bleibt eine Datei, Sender wird weiter geschnitten |
+| `CaptureEngine` | `CaptureEngine.run()` — blockierend, framegenau, Events, `stop()`, Sendungsmodus | End-to-End-Tests gegen deterministische ICY-Fixtures (inkl. DJ-Set-Fixture) |
 | Splitter | `Mp3FrameAssembler`, `Mp3FrameHeader` | MPEG-1/2/2.5, Padding, Junk/ID3-Resync, Xing-Kopfsatz, 1-Byte-Chunks |
 | ICY-Demuxing | `IcyResponseHead`, `IcyDemuxer` | exakte Trennung Audio/Metadaten, `metaint=0`, Mojibake |
 | Titel-Erkennung | `StreamTitleParser` | `Artist - Title`, Key-Value, Pipe, Emoji, Confidence |
@@ -228,7 +231,9 @@ Android-Abhängigkeit, keine Fremdbibliothek). Die Gradle-Modulnamen aus § 2 bl
 | Tagger | `Id3v23Writer`/`Id3v23Reader`, `TagMapper` | Roundtrip + Gegenprobe mit `mutagen` |
 | Datei-Senke | `FileTrackWriter`, `TrackNaming`, `FileNameAllocator` | `.part`-Atomik, kein Überschreiben, Tagesordner |
 
-**Noch nicht umgesetzt** (bewusst M1b/M2): Android-`PcmDecoder` (MediaCodec), MediaStore-Export,
-AAC-/Ogg-/HLS-Pfad, Cover-Lookup, Ringpuffer für den Player, Deduplizierung. Die vollständige
+**Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), MediaStore-Export,
+AAC-/Ogg-/HLS-Pfad, Cover-Lookup, Ringpuffer für den Player, Deduplizierung — sowie aus M4b der
+Cue-Sheet-Export, die Nachlauf-Trennung bei Sendungen und der UI-Umschalter
+„Sendung als eine Datei / in Einzeltitel zerlegen“. Die vollständige
 Lückenliste steht in [`core-capture/README.md`](../core-capture/README.md); die Konsequenzen für die
 Zeitplanung in [`docs/10-roadmap.md`](10-roadmap.md).

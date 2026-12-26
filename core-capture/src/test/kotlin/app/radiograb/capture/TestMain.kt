@@ -21,6 +21,7 @@ fun main() {
     PlaylistTests.register()
     HttpTests.register()
     SupervisorTests.register()
+    MixTests.register()
     SilenceTests.register()
     SplitTests.register()
     WriterTests.register()

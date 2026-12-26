@@ -46,6 +46,20 @@ zur Laufzeit geladen.
 9. **Migrationen:** Room-Schema v1→v2 mit Daten (Room-Migration-Test mit `MigrationTestHelper`).
 10. **Barrierefreiheit:** TalkBack-Durchlauf aller Hauptflows, 200 % Schriftgröße, Kontrastcheck.
 
+### 3b. Sendungs-/Mix-Fixtures (neu)
+
+| Fixture | Inhalt | Erwartung |
+|---|---|---|
+| `mix_essential.bin` | Sendungsname + 3 Ansagen ohne Stille (`Essential Mix`) | **eine** Datei, `SHOW`, ≥ 3 Zeitmarken |
+| `songs_radio.bin` | 8 Ansagen, 3 min Abstand, Stille am Übergang | 8 Dateien, kein `SHOW` |
+| `mix_then_songs.bin` | Set, danach Musiksender mit Stille | Sendung als eine Datei, danach Einzeltitel |
+| `mix_long.bin` | 3,5 h ohne Ansagewechsel | Schnitt an `showMaxTrackMs` (3 h), Teil-Dateien bleiben `SHOW` |
+| `track_version.bin` | nur `(Extended Mix)`-Titel | keine Sendung (Gegenprobe) |
+| `podcast.bin` | `… Podcast – Episode 42` | `SHOW`, Genre `Spoken Word` |
+
+Messgrößen (nicht nur „läuft“): Anteil korrekt zusammengehaltener Sendungen, Fehlalarme pro 6 h
+Musiksender (< 1), Zeitmarken-Genauigkeit (±2 s), Frame-Verlust (0).
+
 ## 4. Manuelle Release-Checkliste (Gerätematrix)
 
 | Gerät | Warum |

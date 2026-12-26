@@ -16,6 +16,8 @@ data class TagMetadata(
     val streamUrl: String? = null,
     val rawTitle: String? = null,
     val comment: String? = null,
+    /** `mix` oder `show` bei Sendungen — landes in `TXXX:RADIOGRAB_KIND`. */
+    val contentKind: String? = null,
 )
 
 /**
@@ -87,6 +89,7 @@ object Id3v23Writer {
         meta.stationName?.takeIf { it.isNotBlank() }?.let { add(userText("RADIO_STATION", it)) }
         meta.streamUrl?.takeIf { it.isNotBlank() }?.let { add(userText("STREAM_URL", it)) }
         meta.rawTitle?.takeIf { it.isNotBlank() }?.let { add(userText("RAW_STREAM_TITLE", it)) }
+        meta.contentKind?.takeIf { it.isNotBlank() }?.let { add(userText("RADIOGRAB_KIND", it)) }
         coverJpeg?.let { add(cover(it)) }
     }
 

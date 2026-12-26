@@ -55,8 +55,14 @@ class CaptureEngine(
     private var writer: TrackWriter? = null
 
     private var trackedRaw: String? = null
-    private var pendingRaw: String? = null
-    private var pendingParsed: ParsedTitle? = null
+
+    /**
+     * Titel des **geplanten** Schnitts. Bewusst getrennt von der aktuellen Ansage: zwischen
+     * Planung und Ausführung können bis zu `silenceSearchMs` vergehen, in denen weitere Ansagen
+     * eintreffen. Ohne diese Trennung bekäme die neue Datei den Titel des *übernächsten* Stücks.
+     */
+    private var cutRaw: String? = null
+    private var cutParsed: ParsedTitle? = null
     private var nominalCutUs: Long? = null
 
     private var scheduledCutUs: Long? = null
@@ -64,6 +70,11 @@ class CaptureEngine(
 
     private var finished = false
     private var skippedVbrFrames = 0
+
+    // ---- Sendungs-/Mix-Erkennung (docs/05 § 12) ----
+    private val mixDetector = MixDetector()
+    private var showActive = false
+    private val showTracklist = mutableListOf<TracklistEntry>()
 
     @Volatile
     private var stopRequested = false
@@ -168,8 +179,6 @@ class CaptureEngine(
                 val refined = refineCut(nominal) ?: snappedNominal
                 doCut(refined, CutReason.TITLE_CHANGE, continueTitle = false, refined = refined != snappedNominal)
                 nominalCutUs = null
-                pendingRaw = null
-                pendingParsed = null
                 continue
             }
             break
@@ -238,18 +247,116 @@ class CaptureEngine(
 
         if (policy.mode == SplitMode.FIXED_INTERVAL) return
 
+        // 1) Der erste Titel nach dem Verbinden gehört zum *laufenden* Stück: übernehmen statt
+        //    schneiden. (Der Rückgabewert steuert nur, ob danach noch ein Schnitt geplant wird.)
         val info = currentInfo
-        // Der erste Titel nach dem Verbinden gehört zum *laufenden* Stück: übernehmen statt schneiden.
-        if (info != null && info.rawTitle == null && currentFrames >= 0 && nominalCutUs == null) {
+        var adopted = false
+        if (info != null && info.rawTitle == null && nominalCutUs == null) {
             currentInfo = info.copy(rawTitle = raw, parsed = parsed)
             currentFlags = currentFlags and TrackFlags.NO_METADATA.inv()
-            return
+            adopted = true
         }
 
-        if (nominalCutUs == null) nominalCutUs = elapsedUs
-        pendingRaw = raw
-        pendingParsed = parsed
+        // 2) Sendung? Dann sind Titelansagen Inhalt einer Datei, nicht ihr Ende.
+        if (policy.detectShows) {
+            // Übergang bewerten: gab es vor dieser Ansage Stille (Musiksender) oder wurde
+            // gemischt (DJ-Set)? Nur im Silence-Modus messbar, dort aber an jeder Ansage.
+            if (pcmDecoder != null && policy.mode == SplitMode.METADATA_AND_SILENCE && mixDetector.announcementCount > 0) {
+                mixDetector.onTransition(silenceFound = silenceBefore(elapsedUs), atMs = elapsedUs / 1000)
+            }
+            mixDetector.onTitle(raw, parsed, elapsedUs / 1000)
+            val verdict = mixDetector.verdict(elapsedUs / 1000)
+
+            if (showActive) {
+                addTracklistEntry(raw, parsed)
+                val durationMs = (elapsedUs - trackStartUs) / 1000
+                // Aufhören nur mit **positivem** Gegenbeweis (Stille zwischen Titeln, viele
+                // schnelle Wechsel) — nicht schon, weil ein Sendungs-Schlüsselwort fehlt.
+                val songsEvidence = verdict.signals.any {
+                    it.startsWith("silent-transitions") ||
+                        it.startsWith("fast-title-changes") ||
+                        it.startsWith("silence-between-tracks") ||
+                        it.startsWith("gap-between-titles") ||
+                        it.startsWith("track-version")
+                }
+                val backToSongs = !verdict.isShow && songsEvidence &&
+                    verdict.confidence >= policy.showMinConfidence &&
+                    durationMs >= policy.showMinDurationMs
+                if (backToSongs || durationMs >= policy.showMaxTrackMs) {
+                    // Sendung zu Ende: jetzt (mit Verfeinerung) schneiden.
+                    showActive = false
+                    if (nominalCutUs == null) {
+                        cutRaw = raw
+                        cutParsed = parsed
+                        nominalCutUs = elapsedUs
+                    }
+                    pump()
+                }
+                return
+            }
+
+            if (verdict.isShow && verdict.confidence >= policy.showMinConfidence) {
+                startShow(verdict, raw, parsed)
+                if (!adopted) pump()
+                return
+            }
+        }
+
+        if (adopted) return
+
+        if (nominalCutUs == null) {
+            cutRaw = raw
+            cutParsed = parsed
+            nominalCutUs = elapsedUs
+        }
         pump()
+    }
+
+    // ---------------------------------------------------------------- Sendungen
+
+    /** Liegt direkt vor der aktuellen Position eine Stille (Titeltrenner statt Crossfade)? */
+    private fun silenceBefore(nowUs: Long): Boolean {
+        if (pcmDecoder == null || pending.isEmpty()) return false
+        val snapped = snapToFrameBoundary(nowUs)
+        val refined = refineCut(nowUs)
+        return refined != null && refined != snapped
+    }
+
+    /**
+     * Übernimmt den laufenden Track als **Sendung**: keine Schnitte mehr auf Titelansagen,
+     * stattdessen Zeitmarken in [showTracklist], und statt `maxTrackMs` gilt `showMaxTrackMs`.
+     */
+    private fun startShow(verdict: ShowVerdict, raw: String?, parsed: ParsedTitle?) {
+        showActive = true
+        currentFlags = currentFlags or TrackFlags.SHOW
+        val info = currentInfo
+        if (info != null) {
+            currentInfo = info.copy(
+                kind = verdict.kind,
+                rawTitle = info.rawTitle ?: raw,
+                parsed = info.parsed ?: parsed,
+            )
+        }
+        currentFlags = currentFlags and TrackFlags.NO_METADATA.inv()
+        if (showTracklist.isEmpty()) {
+            showTracklist += TracklistEntry(0L, currentInfo?.rawTitle, currentInfo?.parsed)
+        }
+        addTracklistEntry(raw, parsed)
+        emit(CaptureEvent.ShowDetected(verdict.kind, verdict.confidence, verdict.signals))
+        // Sendungsgrenze (3 h) statt Titellänge (6 min) planen.
+        scheduleNextCut(trackStartUs)
+    }
+
+    private fun addTracklistEntry(raw: String?, parsed: ParsedTitle?) {
+        if (raw == null) return
+        if (showTracklist.lastOrNull()?.rawTitle == raw) return
+        val entry = TracklistEntry(
+            offsetMs = (elapsedUs - trackStartUs) / 1000,
+            rawTitle = raw,
+            parsed = parsed,
+        )
+        showTracklist += entry
+        emit(CaptureEvent.TracklistEntryAdded(entry))
     }
 
     // ---------------------------------------------------------------- Schnitte
@@ -265,8 +372,10 @@ class CaptureEngine(
         finalizeCurrent(effective, extraFlags)
 
         trackIndex++
-        val nextRaw = if (continueTitle) previous?.rawTitle else pendingRaw
-        val nextParsed = if (continueTitle) previous?.parsed else pendingParsed
+        val nextRaw = if (continueTitle) previous?.rawTitle else cutRaw
+        val nextParsed = if (continueTitle) previous?.parsed else cutParsed
+        cutRaw = null
+        cutParsed = null
         openTrack(effective, nextRaw, nextParsed, reason)
         scheduleNextCut(effective)
     }
@@ -284,6 +393,7 @@ class CaptureEngine(
         val bytes = sink.finish(info, durationUs / 1000)
         var flags = currentFlags or extraFlags
         if (durationUs < policy.minTrackMs * 1000) flags = flags or TrackFlags.JINGLE
+        val tracklist = if (TrackFlags.has(flags, TrackFlags.SHOW)) showTracklist.toList() else emptyList()
         val result = TrackResult(
             info = info,
             endElapsedMs = endUs / 1000,
@@ -292,6 +402,7 @@ class CaptureEngine(
             frameCount = currentFrames,
             flags = flags,
             fileName = sink.fileName,
+            tracklist = tracklist,
         )
         results += result
         emit(CaptureEvent.TrackFinished(result))
@@ -301,6 +412,8 @@ class CaptureEngine(
     private fun openTrack(atUs: Long, raw: String?, parsed: ParsedTitle?, reason: CutReason) {
         trackStartUs = atUs
         currentFrames = 0
+        showActive = false
+        showTracklist.clear()
         currentFlags = if (raw == null) TrackFlags.NO_METADATA else TrackFlags.NONE
         val info = TrackInfo(
             index = trackIndex,
@@ -339,8 +452,10 @@ class CaptureEngine(
             if (policy.maxTrackMs > 0) consider(fromUs + policy.maxTrackMs * 1000, CutReason.MAX_DURATION)
         } else {
             // Maximale Trackdauer nur bei Modi mit Titelwechseln: sie verhindert, dass ein Sender,
-            // der stundenlang denselben Titel meldet, eine Riesen-Datei erzeugt.
-            if (policy.maxTrackMs > 0) consider(fromUs + policy.maxTrackMs * 1000, CutReason.MAX_DURATION)
+            // der stundenlang denselben Titel meldet, eine Riesen-Datei erzeugt. In einer Sendung
+            // gilt die deutlich größere Sendungsgrenze — sonst würde ein DJ-Set zerhackt.
+            val maxMs = if (showActive) policy.showMaxTrackMs else policy.maxTrackMs
+            if (maxMs > 0) consider(fromUs + maxMs * 1000, CutReason.MAX_DURATION)
         }
 
         if (policy.splitAtDayBoundary) {
@@ -368,6 +483,8 @@ class CaptureEngine(
                 doCut(refined, CutReason.TITLE_CHANGE, continueTitle = false, refined = refined != snapped)
             }
             nominalCutUs = null
+            cutRaw = null
+            cutParsed = null
         }
 
         drainUntil(Long.MAX_VALUE)

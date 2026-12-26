@@ -196,6 +196,23 @@ Alles andere (Genre, Station, Roh-Titel) unter „Advanced“.
 * Baseline Profile für Kaltstart (Jetpack Compose + Room + Media3 initialisieren).
 * Kein `Flow` im Capture-Hot-Path; UI liest nur aggregierte Werte.
 
+## 7b. DJ-Mixe und Sendungen in der Oberfläche (English Copy)
+
+Sendungen sind **keine** Songs und werden auch nicht so angezeigt:
+
+* **Library-Tabs:** `Tracks` · `Shows & mixes` · `Stations`. Sendungen zeigen Dauer (1:58:12),
+  Sender, Datum und die Anzahl der Kapitel, kein Cover-Raster aus 40 Covern.
+* **Detailseite einer Sendung:** Kapitelliste aus der Titelliste (`00:00 Intro`, `06:12 Artist —
+  Track`, …), Tap springt im Player an die Stelle, „Export cue sheet“.
+* **Badges in der Tagesansicht:** `MIX`, `SHOW`, `JINGLE`, `TRUNCATED` — mit Tooltip
+  („One continuous set — kept as a single file“).
+* **Einstellungen:** `Keep DJ sets as one file` (Default an) mit Unterzeile
+  „Titles announced inside a set become chapters instead of separate files.“ und
+  `Show detection sensitivity` (Conservative / Balanced / Aggressive).
+* **Warum ist das eine Datei?** Ein Info-Dialog nennt die auslösenden Signale
+  (z. B. „No silence between titles · Show name: Essential Mix“) — die Automatik bleibt erklärbar
+  und mit einem Tap überstimmbar („Split this show into tracks“).
+
 ## 8. Was bewusst NICHT in v1 kommt
 
 * Social/Sharing von Aufnahmen (rechtlich heikel, siehe Kap. 01).

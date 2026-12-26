@@ -243,3 +243,80 @@ confidence = clamp(0.45*titleMatch + 0.25*artistMatch + 0.20*albumSource + 0.10*
   `NetworkType.UNMETERED` (Default) — Tags dürfen auch später entstehen.
 * Negativ-Cache: „kein Cover für diesen Key“ 30 Tage, „kein MB-Match“ 7 Tage.
 * Single-Flight: gleicher Song auf 3 Sendern gleichzeitig → **ein** Lookup (Mutex per Key).
+
+## 12. DJ-Mixe und durchgehende Sendungen
+
+Manche Sender spielen keine Einzeltitel, sondern **komplette DJ-Sets, Mix-Shows, Podcasts oder
+Live-Übertragungen aus dem Club**. Ein 2-Stunden-Set besteht aus 25–40 Titeln, die ineinander
+gemischt sind. Wer jede angesagte Nummer als eigenen Track schneidet, zerstört genau das, was der
+Nutzer haben will: Es entstehen 40 Schnipsel mit Crossfade-Resten, und der Übergang (die eigentliche
+Kunst) ist zerschnitten. Umgekehrt darf ein normaler Musiksender nicht zur Riesendatei werden, nur
+weil zwei Titel zufällig lang sind.
+
+**Produktentscheidung:** Wird eine Sendung erkannt, entsteht **eine Datei** (der Mix) plus eine
+**Titelliste mit Zeitmarken** (Tracklist/Cue-Sheet). Der Nutzer kann im Player in die Titel springen,
+hat aber den Mix als Ganzes. Ein Knopf in den Einstellungen erlaubt „Sendungen trotzdem in Einzeltitel
+zerlegen“ (Opt-out, weil die Automatik nie perfekt ist).
+
+### 12.1 Signale (alle aus dem Strom, keine Cloud nötig)
+
+| Signal | Richtung | Gewicht | Warum |
+|---|---|---|---|
+| Sendungs-Schlüsselwort im `StreamTitle` (`Essential Mix`, `DJ Set`, `Podcast`, `Residency`, `Takeover`, `B2B`, `Hour 1` …) | **MIX/SHOW** | +0,60 | Sender benennen ihre Sendung selbst; ein Treffer genügt |
+| `Live at/from …` (kann auch ein Songtitel sein) | MIX | +0,40 | starker Hinweis, aber kein Beweis |
+| **Keine Stille** an den Übergängen (Crossfades) | MIX | +0,35 | ein Set wird gemischt, ein Musiksender legt Pausen ein |
+| Lange Abstände zwischen Ansagen (Median ≥ 6 min) | MIX | +0,25 | Sendungsblöcke statt 3-Minuten-Titel |
+| Titel läuft ≥ 20 min unverändert | MIX | +0,30 | der Sender meldet die Sendung, nicht den Titel |
+| … **ohne** jeden Übergang in dieser Zeit | MIX | +0,30 | verhält sich nicht wie ein Musiksender |
+| Tracklist-Format in der Ansage (`00:12:34 Artist - Track`, `[03] …`) | MIX | +0,30 | manche Sender senden ihre eigene Titelliste |
+| **Stille** zwischen den letzten Übergängen | SONGS | −0,30 | Titeltrenner; beendet eine laufende Sendung |
+| ≥ 2 Stille-Übergänge in Folge | SONGS | −0,20 | sicheres Gegenzeichen |
+| ≥ 6 Ansagen in 20 min | SONGS | −0,35 | normaler Musiksender |
+| Track-Version im Titel (`Extended Mix`, `Club Mix`, `Remix`, `Radio Edit`) | SONGS | −0,35 | „Mix“ im Songtitel ist **kein** Set |
+
+Summe auf 0…1 begrenzt; `score ≥ 0,6` ⇒ Sendung. Die Konfidenz ist immer ≥ 0,5, und jedes Signal wird
+im Ergebnis mitgeliefert (`ShowVerdict.signals`) — die App zeigt sie im UI („Why is this one file?“)
+und der Nutzer kann überstimmen.
+
+### 12.2 Entscheidungsregeln in der Engine
+
+1. **Eintritt** in den Sendungsmodus: bei einer Ansage mit `verdict.isShow && confidence ≥ 0,6`
+   → kein Schnitt, laufende Datei wird `TrackFlags.SHOW`, Grenze wechselt von `maxTrackMs` (6 min)
+   auf `showMaxTrackMs` (3 h, Sicherheitsnetz).
+2. **Innerhalb** der Sendung: jede Ansage wird zur Zeitmarke (`TracklistEntry`), nicht zum Schnitt.
+   Die Engine liefert `CaptureEvent.TracklistEntryAdded`.
+3. **Austritt** nur mit *positivem* Gegenbeweis (Stille zwischen Titeln, viele schnelle Wechsel,
+   Track-Version) **und** `showMinDurationMs` (Default 5 min) erreicht. „Kein Schlüsselwort mehr“ ist
+   ausdrücklich **kein** Grund — sonst würde ein Set beim ersten Titel ohne Sendungsnamen enden.
+4. **Rückwirkende Trennung**: Der erste Titel nach dem Set landet manchmal noch in der Mix-Datei
+   (die Verfeinerung schaut 2 s zurück). Post-Processing im M4b trennt ihn anhand der Titelliste ab
+   („split tail by tracklist“).
+
+### 12.3 Tagging einer Sendung
+
+| Inhalt | Frame | Beispiel |
+|---|---|---|
+| Titel | `TIT2` | `Essential Mix - Pete Tong` (der Sendungsname, **nicht** ein Songtitel) |
+| Interpret | `TPE1` | *leer* — bei einer Sendung gibt es keinen „Artist“; nicht raten |
+| Album | `TALB` | Sender (wie bei Tracks) |
+| Track-Nr. | `TRCK` | *leer* |
+| Genre | `TCON` | `DJ Mix` (Mix) bzw. `Spoken Word` (Podcast/Wortsendung) |
+| Art | `TXXX` `RADIOGRAB_KIND` | `mix` / `show` |
+| Kommentar | `COMM` | `Recorded show from Radio Example on 2026-12-26 20:00 (1:58:12)` |
+| Titelliste | Sidecar `…​.cue` + `TXXX:TRACKLIST_COUNT` | 27 Einträge, `INDEX 01 mm:ss:ff` |
+
+Dateiname (Template-Erweiterung): `2026-12-26/20-00 Radio Example - Essential Mix - Pete Tong.mp3`
+— die Vorlage `{station} - {artist} - {title}` bleibt, aber `{artist}` ist bei Sendungen leer und
+wird nicht doppelt gesetzt. Optionaler Sammelordner `Mixes/` für Sendungen (`show_folder` in den
+Einstellungen).
+
+### 12.4 Grenzen der Automatik
+
+* Ein **Talk-Sender** mit langen Wortstrecken sieht ähnlich aus wie eine Musiksendung; die
+  Unterscheidung MIX vs. SHOW ist deshalb nur eine Genre-/Tag-Frage, nicht eine des Schnitts.
+* Sender, die **gar keine** Metadaten liefern (`metaInt = 0`), können nicht erkannt werden — dort
+  bleibt es beim festen Intervall (`FIXED_INTERVAL`); das ist im UI klar benannt.
+* Sendungen, die der Sender selbst in „Titel pro 3 Minuten“ zerlegt (selten), werden als Einzeltitel
+  aufgenommen. Kein Fehler, nur eine andere Erwartung.
+* Ein einzelner langer Titel („20 min Ambient“) wird als Sendung behandelt — bewusst: das Ergebnis
+  (eine Datei) ist dasselbe, das der Nutzer erwartet.

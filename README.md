@@ -21,7 +21,7 @@ Alle Dokumente sind auf Deutsch (Analyse), die App-Oberfläche selbst ist zu 100
 | 07 | [`docs/07-storage-and-pc-sync.md`](docs/07-storage-and-pc-sync.md) | MediaStore/SAF, Ordnerstruktur, LAN-Server, WebDAV/Syncthing, Backup |
 | 08 | [`docs/08-player-and-ui.md`](docs/08-player-and-ui.md) | Media3-Player, MediaSession, Screens, English-Copy, A11y |
 | 09 | [`docs/09-components-and-licenses.md`](docs/09-components-and-licenses.md) | Komponenten-Matrix mit Lizenzen, Fallstricke (LAME, FFmpeg, iTunes) |
-| 10 | [`docs/10-roadmap.md`](docs/10-roadmap.md) | 6 Meilensteine, Akzeptanzkriterien, Schätzung |
+| 10 | [`docs/10-roadmap.md`](docs/10-roadmap.md) | Meilensteine inkl. **M4b DJ-Mixe/Sendungen**, Akzeptanzkriterien, Schätzung |
 | 11 | [`docs/11-quality-risks-testing.md`](docs/11-quality-risks-testing.md) | Teststrategie, Messmethoden, Risiko-Register |
 | 12 | [`docs/12-code-skeletons.md`](docs/12-code-skeletons.md) | Kopierfähige Kotlin-Skelette (ICY-Reader, Splitter, ID3, MediaStore, Service) |
 | 13 | [`docs/13-sources.md`](docs/13-sources.md) | Quellenverzeichnis (Plattform, APIs, Recht, Vergleichsprojekte) |
@@ -44,10 +44,17 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
   ID3v1/v2-Reste und Xing-Kopfsätze werden übersprungen; Schnitte **nur auf Frame-Grenzen**, erster
   `StreamTitle` wird übernommen statt zu schneiden, optional Rücksprung in die Stille im
   ±2-s-Fenster, Sicherheitsgrenzen (45 s … 6 min) und Mitternachtsgrenze.
+* **DJ-Mixe/Sendungen:** `MixDetector` unterscheidet Einzeltitel von durchgehenden Sets (Sendungsname,
+  Crossfades = keine Stille am Übergang, Abstände, unverändert gemeldete Titel, Tracklist-Formate).
+  Ab Konfidenz 0,6 bleibt ein Set **eine Datei** mit Titelliste (`TracklistEntry`, 3-h-Grenze statt
+  6-min-Grenze, `TrackFlags.SHOW`), statt in 40 Crossfade-Schnipsel zu zerfallen — ein normaler
+  Musiksender wird weiter Titel für Titel geschnitten (im Test mit/ohne Erkennung verglichen).
+  Details: [`docs/05`](docs/05-metadata-and-tagging.md) § 12, Schnittfolgen [`docs/03`](docs/03-stream-capture.md) § 8,
+  Meilenstein [`docs/10`](docs/10-roadmap.md) M4b.
 * **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 90 Tests / 291 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `./tools/run-selftest.sh` — 104 Tests / 341 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
   Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
   zeigt Dateien, Tags und Flags.

@@ -77,6 +77,13 @@ fun main(args: Array<String>) {
                         "${event.result.frameCount} frames | ${TrackFlags.describe(event.result.flags)}",
                 )
                 is CaptureEvent.TrackStarted -> Unit
+                is CaptureEvent.ShowDetected -> println(
+                    "show detected: ${event.kind.name.lowercase()} " +
+                        "(confidence ${"%.2f".format(event.confidence)}) — ${event.signals.joinToString()}",
+                )
+                is CaptureEvent.TracklistEntryAdded -> println(
+                    "  tracklist +${event.entry.offsetMs} ms: ${event.entry.rawTitle}",
+                )
             }
         },
     )

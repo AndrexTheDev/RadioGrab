@@ -52,6 +52,12 @@ object TrackFlags {
     /** Datei endet, weil der Nutzer die Aufnahme gestoppt hat (kein Fehler). */
     const val STOPPED_BY_USER = 1 shl 7
 
+    /**
+     * Durchgehende Sendung (DJ-Set, Mix-Show, Podcast): **eine** Datei statt Einzeltitel.
+     * [TrackResult.tracklist] enthält dann die angesagten Titel mit ihren Zeitmarken.
+     */
+    const val SHOW = 1 shl 8
+
     fun has(flags: Int, flag: Int): Boolean = flags and flag != 0
 
     fun describe(flags: Int): String {
@@ -65,6 +71,7 @@ object TrackFlags {
             if (has(flags, SILENCE_REFINED)) add("silence-refined")
             if (has(flags, TRUNCATED)) add("truncated")
             if (has(flags, STOPPED_BY_USER)) add("stopped")
+            if (has(flags, SHOW)) add("show")
         }
         return parts.joinToString("|")
     }
@@ -88,13 +95,38 @@ data class SplitPolicy(
     /** Kein Track über Mitternacht (Nutzerwunsch: „je nach Tag“). */
     val splitAtDayBoundary: Boolean = true,
     val zone: ZoneId = ZoneId.systemDefault(),
+    /**
+     * DJ-Mixe/Sendungen erkennen und **nicht** in Einzeltitel zerlegen
+     * (siehe [MixDetector], `docs/05-metadata-and-tagging.md` § 12).
+     */
+    val detectShows: Boolean = true,
+    /** Ab dieser Konfidenz gilt eine Ansage als Sendung. */
+    val showMinConfidence: Double = 0.6,
+    /** So lange bleibt eine erkannte Sendung offen, auch wenn die Signale kippen. */
+    val showMinDurationMs: Long = 5 * 60_000,
+    /** Sicherheitsgrenze für eine Sendung (danach wird geschnitten, z. B. 3 h). */
+    val showMaxTrackMs: Long = 3 * 60 * 60_000,
 ) {
     init {
         require(minTrackMs >= 0) { "minTrackMs must be >= 0" }
+        require(showMinConfidence in 0.5..1.0) { "showMinConfidence must be within 0.5..1.0" }
+        require(showMaxTrackMs >= 1_000) { "showMaxTrackMs must be >= 1 s" }
         require(silenceSearchMs in 0..30_000) { "silenceSearchMs out of range" }
         require(silenceWindowMs in 5..200) { "silenceWindowMs out of range" }
     }
 }
+
+/**
+ * Ein Eintrag der Titelliste einer Sendung: welcher Titel lief ab welcher Stelle der Datei?
+ * Damit lässt sich ein 2-Stunden-Mix als **eine** Datei behalten und trotzdem in Titeln springen
+ * (Cue-Sheet, Kapitel im Player, Tracklist in der Bibliothek).
+ */
+data class TracklistEntry(
+    /** Startzeit innerhalb der Datei (nicht der Sitzung). */
+    val offsetMs: Long,
+    val rawTitle: String?,
+    val parsed: ParsedTitle?,
+)
 
 /** Zustand beim Öffnen einer Zieldatei. */
 data class TrackInfo(
@@ -105,6 +137,8 @@ data class TrackInfo(
     val rawTitle: String?,
     val parsed: ParsedTitle?,
     val openedBy: CutReason,
+    /** Einzelner Titel oder durchgehende Sendung (DJ-Set, Podcast …). */
+    val kind: ShowKind = ShowKind.SONGS,
 )
 
 /** Ergebnis einer fertigen Datei. */
@@ -116,7 +150,11 @@ data class TrackResult(
     val frameCount: Int,
     val flags: Int,
     val fileName: String?,
-)
+    /** Titelliste, wenn die Datei eine Sendung ist (sonst leer). */
+    val tracklist: List<TracklistEntry> = emptyList(),
+) {
+    val isShow: Boolean get() = TrackFlags.has(flags, TrackFlags.SHOW)
+}
 
 /** Zusammenfassung einer Aufnahme-Session. */
 data class SessionSummary(
@@ -140,4 +178,10 @@ sealed interface CaptureEvent {
     data class TitleChanged(val raw: String, val parsed: ParsedTitle?) : CaptureEvent
     data class TrackStarted(val info: TrackInfo) : CaptureEvent
     data class TrackFinished(val result: TrackResult) : CaptureEvent
+
+    /** Der Sender spielt (wahrscheinlich) eine durchgehende Sendung — es wird nicht mehr geschnitten. */
+    data class ShowDetected(val kind: ShowKind, val confidence: Double, val signals: List<String>) : CaptureEvent
+
+    /** Titelansage *innerhalb* einer Sendung: wird zur Zeitmarke in der Titelliste. */
+    data class TracklistEntryAdded(val entry: TracklistEntry) : CaptureEvent
 }

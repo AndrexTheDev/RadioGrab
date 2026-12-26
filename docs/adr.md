@@ -131,3 +131,23 @@ Geräte (Android 8) sind noch relevant.
 **Konsequenzen:** Wenige Berechtigungsdialoge, bessere Store-Chancen, keine Alt-API-Fallstricke.
 **Alternative:** `minSdk 23` (wie RadioDroid) — kostet Kompatibilitätscode ohne echten Nutzen
 (Android-8-Geräte sind < 3 % und für Daueraufnahmen ohnehin ungeeignet).
+
+## ADR-13 — DJ-Mixe bleiben eine Datei, Einzeltitel werden geschnitten
+
+**Kontext:** Viele Sender spielen komplette DJ-Sets, Mix-Shows und Podcasts (25–40 Titel, ineinander
+gemischt). Ein Schnitt bei jedem `StreamTitle` zerlegt genau die Übergänge, die den Mix ausmachen, und
+erzeugt Dutzende Dateien mit Crossfade-Resten. Ein normaler Musiksender darf aber nicht zur
+Riesendatei werden.
+
+**Entscheidung:** Ein `MixDetector` bewertet Signale aus dem Strom (Sendungs-Schlüsselwörter,
+Crossfades = keine Stille am Übergang, Abstände, unverändert gemeldete Titel, Tracklist-Format).
+Ab Konfidenz 0,6 gilt die Aufnahme als **Sendung**: eine Datei, Titelansagen werden zu Zeitmarken
+(`TracklistEntry`), Sicherheitsgrenze 3 h statt 6 min, Tag = Sendungsname (`TIT2`), Genre
+`DJ Mix`/`Spoken Word`, `TXXX:RADIOGRAB_KIND`. Verlassen wird der Modus nur bei **positivem**
+Gegenbeweis (Stille zwischen Titeln) — nicht, wenn ein Schlüsselwort fehlt.
+
+**Konsequenzen:** Der Nutzer bekommt den Mix als Ganzes und kann per Titelliste/Kapitel springen;
+die Automatik ist erklärbar (Signale im UI) und abschaltbar. Kosten: ein zusätzlicher Klassifizierer
+im Kern (kein ML, keine Cloud), Cue-Sheet-Export und eine Nachlauf-Trennung im Post-Processing.
+**Alternative:** alles schneiden und den Mix nachträglich zusammenfügen — technisch aufwendiger,
+verlustbehaftet (Crossfades fehlen) und für den Player schlechter.

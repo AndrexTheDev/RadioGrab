@@ -7,8 +7,8 @@ Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testb
 Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speicherort und
 Benachrichtigungen drumherum.
 
-Stand: **2026-12-26** · 15 Produktionsdateien (2 797 Zeilen), 11 Testdateien (1 884 Zeilen),
-**90 Tests / 291 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+Stand: **2026-12-26** · 16 Produktionsdateien (3 272 Zeilen), 12 Testdateien (2 160 Zeilen),
+**104 Tests / 341 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
@@ -36,7 +36,8 @@ Stand: **2026-12-26** · 15 Produktionsdateien (2 797 Zeilen), 11 Testdateien (1
 | `TrackNaming.kt` | Vorlagen-Namen, Sanitizing (Windows-Reservate, 100-Zeichen-Grenze), `FileNameAllocator` (` (2)`, ` (3)` …) |
 | `Id3v23Writer.kt` | eigener ID3v2.3-Writer (`TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`, UTF-16LE+BOM, reservierter Bereich) **plus** Reader zum Verifizieren |
 | `TrackWriter.kt` | `TrackWriter`-Interface, In-Memory-Senke für Tests, Datei-Senke (`.part` → `fsync` → atomares Umbenennen), `TagMapper` |
-| `CaptureEngine.kt` | die Aufnahme selbst: blockierend, frame-genaue Schnitte, Titelwechsel-Verfeinerung, Tagesgrenze, `stop()`, Abbruchbehandlung |
+| `CaptureEngine.kt` | die Aufnahme selbst: blockierend, frame-genaue Schnitte, Titelwechsel-Verfeinerung, Tagesgrenze, `stop()`, Abbruchbehandlung, **Sendungsmodus** |
+| `MixDetector.kt` | erkennt DJ-Sets/Mix-Shows/Podcasts statt Einzeltiteln (Signale: Sendungsschlüsselwörter, Crossfades, Abstände, statischer Titel, Tracklist-Format) und liefert `ShowVerdict` mit Konfidenz + Begründung |
 
 ## Benutzung
 
@@ -95,13 +96,25 @@ Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein
     nicht unterstütztes Format → sofort aufgeben (`EndReason.FATAL_ERROR`/`UNSUPPORTED_STREAM`).
 12. **Xing-/Info-Kopfsätze** am Streamanfang landen nicht in der Datei (`skippedVbrFrames`), damit
     Player die Dauer richtig anzeigen.
+13. **DJ-Sets bleiben ein Set.** Erkennt der `MixDetector` eine Sendung (Konfidenz ≥ 0,6), wird nicht
+    mehr auf Titelansagen geschnitten: eine Datei (`TrackFlags.SHOW`), die Ansagen werden zu
+    `TracklistEntry`s mit Zeitmarke, statt `maxTrackMs` (6 min) gilt `showMaxTrackMs` (3 h).
+    Verlassen wird der Modus nur mit **positivem** Gegenbeweis (Stille zwischen Titeln, viele schnelle
+    Wechsel) und erst nach `showMinDurationMs`. Ein normaler Musiksender bleibt unberührt — im Test
+    wird dasselbe Material mit und ohne Erkennung verglichen (1 Datei vs. n Dateien, gleiche
+    Frame-Summe).
 
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 90 Tests, Exit-Code 0 = grün
+./tools/run-selftest.sh     # 104 Tests, Exit-Code 0 = grün
 ./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
+
+Die Sendungserkennung wird auf beiden Ebenen geprüft: als reine Logik (`MixDetector`: Gewichte,
+Schwellen, Gegenproben wie `Extended Mix` oder schnelle Titelwechsel) und als Engine-Lauf gegen ein
+DJ-Set-Fixture (Sendungsname + Ansagen ohne Stille ⇒ **eine** Datei mit Titelliste, danach wieder
+Einzeltitel) samt Gegenprobe mit abgeschalteter Erkennung.
 
 Beides braucht nur `kotlinc` + ein JDK — kein Gradle, kein Netz. Die Netzwerktests laufen gegen
 einen **lokalen Server** (`FakeHttpServer` auf 127.0.0.1) mit vorgegebenen Antworten: `ICY 200 OK`,
@@ -131,3 +144,6 @@ Unabhängig gegengeprüft (nicht Teil des Repos, nur zur Validierung gelaufen):
 | Ein Track = eine Datei, keine Deduplizierung | Wiederholungen erzeugen mehrere Dateien | Hash + `title/artist`-Vergleich (M2) |
 | Kein Ringpuffer für den Player | Player und Recorder teilen (noch) keinen Strom | `RingBufferDataSource` (M2) |
 | Reconnect verwirft den Rest des laufenden Titels | Der Titel endet beim Abbruch (`TRUNCATED`), der nächste startet neu | Pufferung der letzten 2 s + Zusammenführung (optional) |
+| Kein Cue-Sheet/Tracklist-Export | Die Titelliste existiert nur im `TrackResult` (Engine-Ebene), nicht als Datei | `CueSheetWriter` (INDEX 01) + `tracklist.json` in M4b |
+| Nachlauf einer Sendung | Der erste Titel **nach** dem Set kann noch in der Mix-Datei landen (Verfeinerung schaut 2 s zurück) | Post-Processing „split tail by tracklist“ (M4b) |
+| Sendungserkennung nur im Kern, kein UI-Schalter | Nutzer kann die Automatik noch nicht überstimmen | UI-Toggle + „Why is this one file?“ (M4b) |

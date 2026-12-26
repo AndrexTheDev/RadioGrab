@@ -103,6 +103,23 @@ Time-to-Market vor Lizenzfreiheit geht (siehe [ADR-01](adr.md)).
   Track** und zusätzlich nach Artist/Album/Genre.
 * **Kein Fake-Playback:** Wir starten keinen stummen Player, nur um ein FGS-Limit zu umgehen.
 
+## 5b. DJ-Mixe und Sendungen (neu aufgenommen)
+
+Viele Sender senden keine Einzeltitel, sondern **komplette DJ-Sets, Mix-Shows und Podcasts**. Für die
+App ist das kein Sonderfall am Rand, sondern eine eigene Betriebsart:
+
+* **Erkennen ohne Cloud:** Der Aufnahme-Kern bewertet Sendungs-Schlüsselwörter („Essential Mix“,
+  „DJ Set“, „Podcast“), Crossfades (keine Stille am Übergang), Abstände zwischen Ansagen, unverändert
+  gemeldete Titel und Tracklist-Formate. Summe ≥ 0,6 ⇒ Sendung; jedes Signal wird mitgeliefert und
+  ist im UI sichtbar. (Gegenprobe: `Extended Mix`/`Remix` im Songtitel ist **kein** Set.)
+* **Schneiden:** Statt 40 Schnipsel entsteht **eine Datei** pro Sendung — plus **Titelliste mit
+  Zeitmarken** (Cue-Sheet/Kapitel im Player). Erst bei positivem Gegenbeweis (Stille zwischen Titeln)
+  oder an der Sicherheitsgrenze (3 h) wird wieder getrennt; ein normaler Musiksender bleibt unberührt.
+* **Taggen:** `TIT2` = Sendungsname, kein erfundener Interpret, `TCON` = `DJ Mix`/`Spoken Word`,
+  `TXXX:RADIOGRAB_KIND` = `mix`/`show`.
+* **Aufwand:** 1 Woche (M4b) — Erkennung und Engine-Integration sind bereits implementiert und
+  getestet, offen sind Cue-Export, Nachlauf-Trennung und der UI-Umschalter.
+
 ## 6. Aufwand (1 Senior-Android-Entwickler, inkl. Tests)
 
 | Phase | Inhalt | Dauer |
@@ -112,9 +129,10 @@ Time-to-Market vor Lizenzfreiheit geht (siehe [ADR-01](adr.md)).
 | M2 | Katalog (radio-browser), Senderverwaltung, Favoriten, Suche | 1,5 Wo |
 | M3 | Player (Media3, Session, Lockscreen, Auto), Sleep-Timer | 1,5 Wo |
 | M4 | Metadaten/Tagging (ICY-Parsing, MusicBrainz/CAA, ID3, Cover), Bibliothek-UI | 2,5 Wo |
+| M4b | DJ-Mixe/Sendungen: Erkennung, eine Datei + Titelliste, Cue-Sheet, UI-Umschalter | 1 Wo |
 | M5 | Zeitpläne, PC-Transfer (LAN/SAF), Transcode-Pfad, Feinschliff, A11y | 2 Wo |
 | — | Puffer/Store/Reviews | 1,5 Wo |
-| **Σ** | | **~12,5 Wo** |
+| **Σ** | | **~13,5 Wo** |
 
 ## 7. Nächster Schritt
 

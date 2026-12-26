@@ -61,6 +61,31 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
 Album; Cover-Rate ≥ 60 % bei Musiksendern; kein Track bricht wegen eines Lookup-Fehlers ab;
 offline aufgenommene Tracks werden nachträglich getaggt, sobald WLAN da ist.
 
+## M4b — DJ-Mixe & Sendungen (1 Woche)
+
+**Ziel:** Komplette DJ-Sets, Mix-Shows und Podcasts werden als **eine** Datei mit Titelliste
+behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Schnittfolgen: Kap. 03 § 8.
+
+* `MixDetector` (implementiert, JVM): Signale aus `StreamTitle`, Übergängen (Stille ja/nein),
+  Abständen, Tracklist-Format; Gewichte + Schwellen + erklärende `signals`.
+* Engine-Integration (implementiert): `TrackFlags.SHOW`, `TracklistEntry`, `showMaxTrackMs`,
+  Austritt nur mit positivem Gegenbeweis, `CaptureEvent.ShowDetected`.
+* **Cue-Sheet + Tracklist-Export**: `…​.cue` (INDEX 01) und `tracklist.json` je Sendung,
+  `TXXX:TRACKLIST_COUNT`; Player-Kapitel daraus.
+* **Post-Processing „Trennung des Nachlaufs“**: stammen die letzten Sekunden der Mix-Datei schon vom
+  Folgetitel, wird der Schwanz anhand der Titelliste abgetrennt (neue Datei, gleiche Bytes).
+* **Sonderfälle**: Sendung endet am Tagesende; Sender liefert keine Metadaten (bleibt
+  `FIXED_INTERVAL` + Hinweis im UI); Sendername wechselt mitten im Set.
+* UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“, Anzeige der
+  erkannten Signale („Why is this one file?“), Badge `MIX`/`SHOW` in der Bibliothek.
+* Akzeptanz-Messung: 10 echte Mix-Sendungen aufnehmen → ≥ 8 als **eine** Datei erkannt, keine
+  Sendung zerlegt, ≤ 1 Fehlalarm bei einem normalen Musiksender über 6 h; Titelliste enthält
+  ≥ 90 % der angesagten Titel mit Zeitmarke ±2 s.
+
+**Akzeptanz:** Ein 2-Stunden-Set ergibt genau eine abspielbare Datei mit ≥ 20 Kapiteln; ein
+Musiksender über 6 h ergibt weiterhin Einzeltitel (kein `SHOW`-Flag); Abschalten der Erkennung
+liefert exakt das alte Verhalten.
+
 ## M5 — Zeitpläne, Export, Transcode, Feinschliff (2 Wochen)
 
 * Schedules (einmalig/wöchentlich, über Mitternacht, mehrere Sender), `setAlarmClock` +
@@ -85,9 +110,14 @@ Aufnahme starten und stoppen ohne Sicht.
 ```
 M0 ──► M1 ──► M5(Schedules/Export)
         │
-        └──► M4 ◄── M2
+        └──► M4 ──► M4b (Mixe/Sendungen)
+              ▲
+              └── M2
         M3 unabhängig (parallel möglich)
 ```
+
+`M4b` setzt auf der Streaming-/Signallogik aus M0/M4 auf; der Kern (`MixDetector`) ist bereits
+implementiert und getestet, in M4b kommen Cue-Sheet, Nachlauf-Trennung und UI dazu.
 
 ## Was bewusst in v2 wandert
 
@@ -105,3 +135,4 @@ M0 ──► M1 ──► M5(Schedules/Export)
 | OEM-Spezifika (Xiaomi/Oppo/Samsung) | +0,5–1 Woche Test/Workarounds |
 | HLS-Sonderfälle (Token, Diskontinuitäten) | +0,5 Woche |
 | Metadaten-Connector-Pflege (Sender ändern APIs) | dauerhaft ~1 Tag/Monat |
+| Fehlerkennung „Sendung“ (Mix bleibt Schnipsel / Sender wird Riesendatei) | +0,5 Woche Tuning an echten Sendern (10 Aufnahmen), Opt-out im UI als Netz |
