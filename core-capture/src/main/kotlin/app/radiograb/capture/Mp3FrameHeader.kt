@@ -51,6 +51,37 @@ class Mp3FrameHeader private constructor(
         private val SAMPLE_RATES_V2 = intArrayOf(22050, 24000, 16000, 0)
         private val SAMPLE_RATES_V25 = intArrayOf(11025, 12000, 8000, 0)
 
+        /**
+         * Ist [frame] ein Xing-/Info-/VBRI-Header-Frame (VBR-Kopfsatz)?
+         *
+         * Solche Frames stehen am Anfang mancher Streams und enthalten **keine** Audiodaten,
+         * sondern nur eine Seek-Tabelle für die ganze Datei. Landen sie in einer Aufnahme, zeigen
+         * Player eine falsche Dauer und „springen“ ins Leere, weil die Tabelle nicht mehr stimmt.
+         * Deshalb wird so ein Frame beim Start eines Titels verworfen (26 ms Verlust, dafür
+         * korrekte Zeitangaben in jedem Player).
+         *
+         * Geprüft wird nur der Bereich direkt hinter dem Header (dort steht der Marker laut
+         * Spezifikation) — nicht der ganze Frame, damit ein zufälliges „Info“ im Audiomaterial
+         * keinen echten Frame kostet.
+         */
+        fun isVbrInfoFrame(frame: ByteArray): Boolean {
+            if (frame.size < 16) return false
+            val last = minOf(frame.size - 4, 64)
+            for (offset in 4..last) {
+                if (matches(frame, offset, "Xing") || matches(frame, offset, "Info")) return true
+                if (offset <= 40 && matches(frame, offset, "VBRI")) return true
+            }
+            return false
+        }
+
+        private fun matches(frame: ByteArray, offset: Int, marker: String): Boolean {
+            if (offset + marker.length > frame.size) return false
+            for (i in marker.indices) {
+                if (frame[offset + i] != marker[i].code.toByte()) return false
+            }
+            return true
+        }
+
         /** Prüft das 11-Bit-Sync-Wort an [offset]. */
         fun hasSyncWord(bytes: ByteArray, offset: Int): Boolean {
             if (offset < 0 || offset + 1 >= bytes.size) return false

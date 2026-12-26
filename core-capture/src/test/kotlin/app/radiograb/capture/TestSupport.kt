@@ -287,3 +287,103 @@ class FailingInputStream(
         return n
     }
 }
+
+/**
+ * Minimaler HTTP-Server auf Loopback für Client-Tests.
+ *
+ * Warum ein eigener Server statt echter Sender: Tests müssen deterministisch sein (kein Netz,
+ * keine Laune eines Servers) — und genau die Fälle prüfen, die im Radioalltag wehtun:
+ * `ICY 200 OK` ohne HTTP, Weiterleitungsketten, Wiedergabelisten, 4xx.
+ *
+ * Jede akzeptierte Verbindung bekommt der Reihe nach eine [CannedResponse]; ist die Liste
+ * erschöpft, wird die letzte wiederholt.
+ */
+class FakeHttpServer(private val responses: List<CannedResponse>) : java.io.Closeable {
+
+    data class CannedResponse(
+        val statusLine: String,
+        val headers: List<Pair<String, String>> = emptyList(),
+        val body: ByteArray = ByteArray(0),
+        /** Verbindung nach dem Body noch so lange offen halten (für Stopp-Tests). */
+        val holdOpenMs: Long = 0,
+    )
+
+    private val server = java.net.ServerSocket(0, 50, java.net.InetAddress.getLoopbackAddress())
+    private val recorded = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private val counter = java.util.concurrent.atomic.AtomicInteger()
+
+    val port: Int get() = server.localPort
+    val baseUrl: String get() = "http://127.0.0.1:$port"
+
+    private val thread = Thread({ acceptLoop() }, "fake-http-server").apply {
+        isDaemon = true
+        start()
+    }
+
+    /** Köpfe aller eingegangenen Anfragen, in Reihenfolge. */
+    fun requests(): List<String> = synchronized(recorded) { recorded.toList() }
+
+    fun requestPaths(): List<String> = requests().map { head ->
+        head.lineSequence().firstOrNull()?.split(' ')?.getOrNull(1) ?: ""
+    }
+
+    private fun acceptLoop() {
+        while (!server.isClosed) {
+            val socket = try {
+                server.accept()
+            } catch (e: java.io.IOException) {
+                return
+            }
+            socket.use {
+                try {
+                    it.soTimeout = 3_000
+                    val input = it.getInputStream()
+                    val head = readHead(input)
+                    recorded += head
+                    val index = counter.getAndIncrement()
+                    val response = responses.getOrNull(index) ?: responses.lastOrNull() ?: CannedResponse("HTTP/1.1 503 Busy")
+                    val out = it.getOutputStream()
+                    val bytes = buildString {
+                        append(response.statusLine).append("\r\n")
+                        // `{base}` wird zur Laufzeit durch die Server-URL ersetzt (absolute Redirects).
+                        val base = "http://127.0.0.1:$port"
+                        response.headers.forEach { (name, value) ->
+                            append(name).append(": ").append(value.replace("{base}", base)).append("\r\n")
+                        }
+                        append("\r\n")
+                    }.toByteArray(Charsets.ISO_8859_1)
+                    out.write(bytes)
+                    if (response.body.isNotEmpty()) out.write(response.body)
+                    out.flush()
+                    if (response.holdOpenMs > 0) {
+                        try {
+                            Thread.sleep(response.holdOpenMs)
+                        } catch (_: InterruptedException) {
+                            // Test endet
+                        }
+                    }
+                } catch (_: java.io.IOException) {
+                    // Verbindung abgebrochen — für den Test unerheblich
+                }
+            }
+        }
+    }
+
+    private fun readHead(input: java.io.InputStream): String {
+        val out = java.io.ByteArrayOutputStream()
+        var last4 = 0
+        while (true) {
+            val b = input.read()
+            if (b < 0) break
+            out.write(b)
+            last4 = (last4 shl 8) or b
+            if (last4 == 0x0D0A0D0A) break       // \r\n\r\n
+            if (out.size() > 16 * 1024) break
+        }
+        return out.toString("ISO-8859-1")
+    }
+
+    override fun close() {
+        server.close()
+    }
+}

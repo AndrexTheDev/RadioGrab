@@ -49,6 +49,9 @@ object TrackFlags {
     /** Aufnahme wurde durch Netz-/Systemabbruch beendet (Datei ist trotzdem gültig). */
     const val TRUNCATED = 1 shl 6
 
+    /** Datei endet, weil der Nutzer die Aufnahme gestoppt hat (kein Fehler). */
+    const val STOPPED_BY_USER = 1 shl 7
+
     fun has(flags: Int, flag: Int): Boolean = flags and flag != 0
 
     fun describe(flags: Int): String {
@@ -61,6 +64,7 @@ object TrackFlags {
             if (has(flags, MAX_DURATION)) add("max-duration")
             if (has(flags, SILENCE_REFINED)) add("silence-refined")
             if (has(flags, TRUNCATED)) add("truncated")
+            if (has(flags, STOPPED_BY_USER)) add("stopped")
         }
         return parts.joinToString("|")
     }
@@ -123,6 +127,8 @@ data class SessionSummary(
     val frameCount: Long,
     val durationMs: Long,
     val error: String? = null,
+    /** Verworfene Xing-/Info-Header-Frames (siehe [Mp3FrameHeader.isVbrInfoFrame]). */
+    val skippedVbrFrames: Int = 0,
 ) {
     val trackCount: Int get() = tracks.size
     val totalBytes: Long get() = tracks.sumOf { it.bytes }

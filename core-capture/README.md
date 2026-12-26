@@ -1,44 +1,69 @@
-# `core-capture` — Aufnahme-Kern (M0, implementiert)
+# `core-capture` — Aufnahme-Kern (M0 + M1-Netzwerkteil, implementiert)
 
-Der Kern der App als **reines JVM-Kotlin** (`app.radiograb.capture`): ICY-Demuxing,
-MP3-Frame-Splitting, Stille-Verfeinerung, ID3v2.3-Tagging, Dateibenennung — ohne Android, ohne
-Netz, ohne Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testbar und
-auf dem Desktop reproduzierbar; der Android-Dienst (M1) setzt nur noch Transport, Decoder und
-Speicherort davor/dahinter.
+Der Kern der App als **reines JVM-Kotlin** (`app.radiograb.capture`): HTTP/ICY-Client,
+Wiedergabelisten-Auflösung, ICY-Demuxing, MP3-Frame-Splitting, Stille-Verfeinerung,
+ID3v2.3-Tagging, Dateibenennung und eine Sitzungsbetreuung mit Reconnect — ohne Android, ohne
+Fremdbibliothek. Damit ist die riskanteste Logik der App vollständig unit-testbar und auf dem
+Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speicherort und
+Benachrichtigungen drumherum.
 
-Stand: **2026-12-26** · Umfang: 11 Produktionsdateien, 7 Testdateien, **57 Tests / 184 Assertions,
-alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer `java.io`/`java.time`/`java.nio`.
+Stand: **2026-12-26** · 15 Produktionsdateien (2 797 Zeilen), 11 Testdateien (1 884 Zeilen),
+**90 Tests / 291 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+`java.*` und `javax.net.ssl`.
 
 ## Was drin ist
 
+### Netz & Sitzung (M1a)
+
 | Datei | Aufgabe |
 |-------|---------|
-| `Mp3FrameHeader.kt` | MPEG-1/2/2.5-Header parsen/erzeugen, Frame-Länge exakt berechnen (`144*BR/SR + Padding`), Dauer in µs |
-| `Mp3FrameAssembler.kt` | zustandsbehafteter Resync-Parser: findet Frames in beliebig zerschnittenen Chunks, überspringt ID3v2-Blöcke/ID3v1-Rest/Junk, emittiert nur komplette Frames |
-| `IcyResponseHead.kt` | Antwortkopf lesen: `ICY 200 OK` **und** `HTTP/1.x`, `icy-metaint`, `icy-name`, `icy-br`, Charset |
-| `IcyDemuxer.kt` | trennt Audio und Metadatenblöcke (`metaint`-Raster, Längenbyte, 16-Byte-Blöcke), dekodiert `StreamTitle` |
-| `StreamTitleParser.kt` | `Artist – Title`, `Artist: …`, Key-Value, Pipe-Separatoren, Mojibake-Reparatur, Emoji, Confidence |
+| `IcyHttpClient.kt` | eigener HTTP/1.1-Client über `Socket`/`SSLSocket`: `GET`, `Icy-MetaData: 1`, `ICY 200 OK` **und** `HTTP/1.x`, Weiterleitungen (relativ/absolut, Schleifenerkennung), Zeitlimits, `IcyHttpException` mit Statuscode |
+| `PlaylistResolver.kt` | erkennt und löst `.pls`, `.m3u`/`.m3u8`, XSPF, ASX, Text-URL-Antworten auf; HLS wird **erkannt und abgelehnt** statt still 0 Byte aufzunehmen |
+| `StreamOpener.kt` | Sender-URL → aufnahmefähiger Strom: Listen auflösen, Stream-Anfang erschnüffeln **ohne Bytes zu verlieren** (Präfix wird vorgestellt), klare Fehler |
+| `CaptureSupervisor.kt` | Sitzung über viele Verbindungen: Reconnect mit Backoff, Grenzen, `stop()`, fortlaufende Track-Nummern, `Outcome` mit Abschnitten und `EndReason` |
+
+### Aufnahme & Tagging (M0)
+
+| Datei | Aufgabe |
+|-------|---------|
+| `Mp3FrameHeader.kt` | MPEG-1/2/2.5-Header parsen/erzeugen, Frame-Länge exakt, Dauer in µs, Xing-/Info-/VBRI-Erkennung |
+| `Mp3FrameAssembler.kt` | Resync-Parser: findet Frames in beliebig zerschnittenen Chunks, überspringt ID3v2-Blöcke/ID3v1-Rest/Junk, emittiert nur komplette Frames |
+| `IcyResponseHead.kt` | Antwortkopf lesen (`read` strikt, `readAny` für Weiterleitungen/Fehlercodes) |
+| `IcyDemuxer.kt` | trennt Audio und Metadatenblöcke (`metaint`-Raster), dekodiert `StreamTitle` |
+| `StreamTitleParser.kt` | `Artist – Title`, Key-Value, Pipe-Separatoren, Mojibake-Reparatur, Emoji, Confidence |
 | `SilenceDetector.kt` | RMS-Fenster über PCM, längste Stille, `SilenceRefiner` (Schnitt in die Stille zurücksetzen) |
 | `TrackModel.kt` | `StationRef`, `SplitMode`, `CutReason`, `TrackFlags`, `SplitPolicy`, `TrackInfo`, `TrackResult`, `SessionSummary`, `CaptureEvent` |
-| `TrackNaming.kt` | Vorlagen-Namen (`{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}`), Sanitizing (Windows-Reservate, 100-Zeichen-Grenze), `FileNameAllocator` (` (2)`, ` (3)` …) |
+| `TrackNaming.kt` | Vorlagen-Namen, Sanitizing (Windows-Reservate, 100-Zeichen-Grenze), `FileNameAllocator` (` (2)`, ` (3)` …) |
 | `Id3v23Writer.kt` | eigener ID3v2.3-Writer (`TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`, UTF-16LE+BOM, reservierter Bereich) **plus** Reader zum Verifizieren |
-| `TrackWriter.kt` | `TrackWriter`-Interface, In-Memory-Senke für Tests, Datei-Senke (`.part` → `fd.sync()` → atomares Umbenennen), `TagMapper` |
-| `CaptureEngine.kt` | die eigentliche Aufnahme: blockierend, frame-genaue Schnitte, Titelwechsel-Verfeinerung, Tagesgrenze, Abbruchbehandlung |
+| `TrackWriter.kt` | `TrackWriter`-Interface, In-Memory-Senke für Tests, Datei-Senke (`.part` → `fsync` → atomares Umbenennen), `TagMapper` |
+| `CaptureEngine.kt` | die Aufnahme selbst: blockierend, frame-genaue Schnitte, Titelwechsel-Verfeinerung, Tagesgrenze, `stop()`, Abbruchbehandlung |
 
 ## Benutzung
 
 ```kotlin
-val engine = CaptureEngine(
-    audio = socketInputStream,          // bereits hinter dem ICY-Kopf
-    head = IcyResponseHead.read(socketInputStream),
-    station = StationRef(uuid, "Radio Example", url),
+// Ein Sender, eine Sitzung — Reconnect inklusive.
+CaptureSupervisor(
+    opener = StreamOpener(IcyHttpClient(readTimeoutMs = 30_000)),
     writerFactory = FileTrackWriterFactory(File(dir, "RadioGrab"), TrackNaming(zone = ZoneId.systemDefault())),
-    policy = SplitPolicy(mode = SplitMode.METADATA_AND_SILENCE),   // Defaults: 45 s … 6 min
-    sessionStartEpochMs = System.currentTimeMillis(),
-    pcmDecoder = mediaCodecPcmDecoder,  // optional; nur für die Stille-Suche
+    policy = SplitPolicy(mode = SplitMode.METADATA_AND_SILENCE),
+    reconnect = ReconnectPolicy(),          // 1 s → 60 s Backoff, unbegrenzt
+    pcmDecoder = mediaCodecPcmDecoder,      // optional; nur für die Stille-Suche
     events = { event -> notifier.publish(event) },
+).use { supervisor ->
+    val outcome = supervisor.run("http://stream.example/jazz", station)   // blockiert
+    // supervisor.stop() aus einem anderen Thread beendet die Sitzung sauber
+}
+```
+
+Ohne Sitzungsbetreuung (z. B. im Unit-Test) reicht die Engine:
+
+```kotlin
+val engine = CaptureEngine(
+    audio = opened.stream, head = opened.head, station = station,
+    writerFactory = FileTrackWriterFactory(dir, TrackNaming()),
+    policy = SplitPolicy(),
 )
-val summary = engine.run()               // kehrt beim Stream-Ende oder bei IOException zurück
+val summary = engine.run()
 ```
 
 Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein Lookup greift),
@@ -48,54 +73,61 @@ Ergebnis pro Titel: `TIT2` = Titel, `TPE1` = Interpret, `TALB` = Sender (bis ein
 ## Verhaltensvertrag (das, was die Tests festnageln)
 
 1. **Schnitte liegen immer auf Frame-Grenzen.** `snapToFrameBoundary` wählt den letzten Frame,
-   dessen Start ≤ Zielzeit liegt; jede Zieldatei beginnt mit einem vollständigen Frame und endet
-   mit einem — nie mit einem halben.
+   dessen Start ≤ Zielzeit liegt; jede Zieldatei beginnt und endet mit einem vollständigen Frame.
 2. **Byte-Treue.** Die Frames einer Sitzung ergeben in Reihenfolge exakt die empfangenen
-   Audio-Bytes (`split: drei Titel … Frames gehen nicht verloren`). Es wird nichts neu encodiert.
-3. **Erster Titel wird übernommen, nicht geschnitten.** Der erste `StreamTitle` nach dem
-   Verbinden gehört zum laufenden Stück → er benennt den offenen Track (`NO_METADATA`-Flag fällt).
-4. **Stille-Verfeinerung kostet 2 s Verzögerung, nicht Genauigkeit.** Im Modus
-   `METADATA_AND_SILENCE` werden Frames bis `silenceSearchMs` zurückgehalten, bis der Schnittpunkt
-   feststeht (Flag `SILENCE_REFINED`). Ohne Decoder verhält sich der Modus wie `METADATA`.
-5. **Deterministische Schnitte schlagen Titelwechsel**, wenn sie früher liegen: festes Intervall,
-   `maxTrackMs` (Sicherheitsgrenze gegen hängende Titel) und die lokale Mitternacht (`DAY_BOUNDARY`,
-   DST-sicher über `atStartOfDay(zone)`).
-6. **Nichts Halbfertiges ist sichtbar.** Dateien entstehen als `.part`, werden `fsync`-ed und erst
-   dann umbenannt; bricht der Strom ab, wird die Teil-Datei trotzdem finalisiert und mit
-   `TRUNCATED` geflaggt; ein Track ohne einen einzigen Frame wird verworfen.
-7. **Kein Überschreiben.** Existiert der Zielname schon (Neustart, gleiche Minute), kommt ` (2)`
-   dazu — geprüft wird gegen den Allocator **und** das Dateisystem.
-8. **Metadatenlose Sender werden nicht bestraft:** Flag `NO_METADATA`, optional feste Intervalle
-   (`FIXED_INTERVAL`), Jingles (< `minTrackMs`) werden geflaggt, aber behalten.
+   Audio-Bytes. Es wird nichts neu encodiert.
+3. **Kein Byte geht beim Verbinden verloren.** Was der Listen-/Stream-Erkenner liest, wird dem
+   Strom wieder vorangestellt (`SequenceInputStream`) — die ersten 26 ms eines Titels gehören in
+   die Datei, nicht in den Müll.
+4. **Erster Titel wird übernommen, nicht geschnitten** (Flag `NO_METADATA` fällt weg).
+5. **Stille-Verfeinerung kostet 2 s Verzögerung, nicht Genauigkeit** (`SILENCE_REFINED`).
+6. **Deterministische Schnitte schlagen Titelwechsel**, wenn sie früher liegen: festes Intervall,
+   `maxTrackMs`, lokale Mitternacht (`DAY_BOUNDARY`, DST-sicher).
+7. **Nichts Halbfertiges ist sichtbar.** `.part` → `fsync` → Umbenennen; Abbruch finalisiert die
+   Teil-Datei (`TRUNCATED`); ein Track ohne Frame wird verworfen.
+8. **Kein Überschreiben.** Vorhandene Namen bekommen ` (2)` — geprüft gegen Allocator **und**
+   Dateisystem (auf POSIX würde `renameTo` sonst still ersetzen).
+9. **Reconnect klebt nichts zusammen:** jeder Verbindungsabschnitt ist eine eigene Engine-Ausführung
+   mit eigener `SessionSummary`; `TRCK` und Dateinamen laufen über Abschnitte hinweg weiter.
+10. **Stopp ist kein Fehler:** `stop()` schließt den laufenden Titel mit `STOPPED_BY_USER` ab,
+    setzt **kein** `TRUNCATED` und verbindet nicht neu.
+11. **Fehler werden unterschieden:** 5xx/408/429 → neuer Versuch; 404/403/410, HLS oder
+    nicht unterstütztes Format → sofort aufgeben (`EndReason.FATAL_ERROR`/`UNSUPPORTED_STREAM`).
+12. **Xing-/Info-Kopfsätze** am Streamanfang landen nicht in der Datei (`skippedVbrFrames`), damit
+    Player die Dauer richtig anzeigen.
 
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 57 Tests, Exit-Code 0 = grün
-./tools/run-demo.sh         # nimmt einen synthetischen Sender auf und zeigt Dateien + Tags
+./tools/run-selftest.sh     # 90 Tests, Exit-Code 0 = grün
+./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
 
-Beides braucht nur `kotlinc` + ein JDK — kein Gradle, kein Netz (bewusst, damit die Sandbox und
-CI ohne Maven-Central-Zugriff laufen).
+Beides braucht nur `kotlinc` + ein JDK — kein Gradle, kein Netz. Die Netzwerktests laufen gegen
+einen **lokalen Server** (`FakeHttpServer` auf 127.0.0.1) mit vorgegebenen Antworten: `ICY 200 OK`,
+Weiterleitungsketten, 404/503, PLS/M3U/HLS, abgebrochene Verbindungen. Damit sind auch die Fälle
+deterministisch, die man mit echten Sendern nie reproduzieren kann.
 
 Unabhängig gegengeprüft (nicht Teil des Repos, nur zur Validierung gelaufen):
 
 * **Echte MP3-Dateien** (MPEG-1 128 kbit/s, MPEG-1 32 kbit/s mit ID3v2 **und** ID3v1, MPEG-2
-  64 kbit/s/24 kHz, MPEG-2.5 32 kbit/s/12 kHz, Xing-Header): alle Frames korrekt erkannt,
-  Parameter (Bitrate/Samplerate/Kanäle/Version) richtig, Frame-Ströme byte-identisch
-  rekonstruiert; ID3v2-Kopf und ID3v1-Fuß korrekt als Junk verworfen.
-* **mutagen** (Python-Referenzimplementierung für ID3/MPEG) liest die erzeugten Dateien:
-  Version `(2, 3, 0)`, `TIT2/TPE1/TALB/TRCK/COMM/TXXX` korrekt, Dauer und Bitrate plausibel —
-  d. h. der handgeschriebene Writer erzeugt standardkonforme Tags, nicht nur selbstlesbare.
+  64 kbit/s/24 kHz, MPEG-2.5 32 kbit/s/12 kHz, Xing-Header): alle Frames erkannt, Parameter
+  richtig, Frame-Ströme byte-identisch rekonstruiert; ID3v2-Kopf und ID3v1-Fuß korrekt verworfen.
+* **mutagen** (Python-Referenz für ID3/MPEG) liest die erzeugten Dateien: Version `(2, 3, 0)`,
+  `TIT2/TPE1/TALB/TRCK/COMM/TXXX` korrekt, Dauer und Bitrate plausibel.
+* **Gegenprobe gegen einen echten HTTP-Server** (Python `http.server`, der `ICY 200 OK` von Hand
+  schreibt, eine `.pls`-Liste ausliefert und zwei Titel mit Stille am Ende sendet): `StreamOpener`
+  löst die Liste auf, `IcyHttpClient` liest den ICY-Kopf (`icy-name: Py Radio` → Tag-Album),
+  die Engine schneidet 2 Titel (erster `silence-refined`), `mutagen` liest gültige Tags.
 
-## Bekannte Lücken (bewusst M1, nicht M0)
+## Bekannte Lücken (bewusst offen)
 
 | Lücke | Wirkung | Plan |
 |-------|---------|------|
-| Kein HTTP/ICY-Client im Modul | Aufrufer liefert den offenen Socket-Stream | `IcyHttpClient` mit TLS, Redirects, Timeout, Reconnect (docs/03) |
-| Xing-/Info-Header-Frame bleibt in der Datei | Spieler zeigen bei VBR-Streams falsche Dauer | erste Frames mit `Xing`/`Info` beim Öffnen verwerfen (1 Frame = 26 ms) |
-| Nur MPEG-Audioframe-Splitting | AAC-/Ogg-/HLS-Sender brauchen anderen Pfad | `AdtsSplitter` (ADTS-Remux nach `.m4a`/LAME), docs/03 |
-| Stille-Suche braucht `PcmDecoder` | Android: MediaCodec/`MediaExtractor`-Brücke fehlt | `MediaCodecPcmDecoder` (M1) |
-| Kein Cover-Lookup | `APIC` bleibt leer, solange keiner einsetzt | `coverProvider` + Deezer/CAA-Kette (docs/05) |
-| Ein Track = eine Datei, keine Deduplizierung | Wiederholungen im Programm erzeugen mehrere Dateien | Hash über die ersten Frames + `title/artist`-Vergleich (M2) |
-| Kein Abbruch von außen | `run()` blockiert bis Stream-Ende | `IcyDemuxer.stop()` existiert; Engine-Abbruch + `Future.cancel` (M1) |
+| Kein AAC-/Ogg-/HLS-Pfad | AAC-Sender werden erkannt, aber nicht aufgezeichnet | `AdtsSplitter` (ADTS-Remux), HLS-Segmente (docs/03) |
+| `IcyHttpClient` ohne Proxy/HTTP-2/Cookies | reicht für Radioströme, nicht für Exoten | bei Bedarf nachrüsten |
+| Stille-Suche braucht `PcmDecoder` | Android: MediaCodec-Brücke fehlt (M1b) | `MediaCodecPcmDecoder` |
+| Kein Cover-Lookup | `APIC` bleibt leer, solange keiner einsetzt | `coverProvider` + Deezer/CAA (docs/05) |
+| Ein Track = eine Datei, keine Deduplizierung | Wiederholungen erzeugen mehrere Dateien | Hash + `title/artist`-Vergleich (M2) |
+| Kein Ringpuffer für den Player | Player und Recorder teilen (noch) keinen Strom | `RingBufferDataSource` (M2) |
+| Reconnect verwirft den Rest des laufenden Titels | Der Titel endet beim Abbruch (`TRUNCATED`), der nächste startet neu | Pufferung der letzten 2 s + Zusammenführung (optional) |

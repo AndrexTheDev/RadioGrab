@@ -295,3 +295,23 @@ testdata/
 Der `CaptureEngine` bekommt einen `StreamSource`-Port (`read(buf): Int`, `metadata(): String?`),
 den im Test ein `FixtureSource` implementiert. Erwartete Ausgaben (Dateien, Dauer, Tags) liegen als
 Golden-Tests bei — dadurch ist der riskanteste Code ohne Gerät und ohne Netz prüfbar.
+
+## 8. Umsetzungsstand (2026-12-26)
+
+Der hier beschriebene Pfad ist implementiert und getestet in
+[`core-capture/`](../core-capture/README.md) — ohne OkHttp, ohne Gradle, ohne Netz in den Tests:
+
+* **Transport:** `IcyHttpClient` spricht HTTP/1.1 über `Socket`/`SSLSocket`, akzeptiert `ICY 200 OK`
+  und `HTTP/1.x`, folgt Weiterleitungen (relativ/absolut, mit Schleifenerkennung) und schickt
+  `Icy-MetaData: 1`. Genau die Fälle, an denen fremde Stacks scheitern, sind hier Tests.
+* **Sender-URL → Strom:** `PlaylistResolver` + `StreamOpener` lösen `.pls`, `.m3u`/`.m3u8`, XSPF,
+  ASX und reine URL-Antworten auf. HLS (`#EXT-X-…`) wird **erkannt und abgelehnt** — besser ein
+  klarer Fehler als eine stille 0-Byte-Aufnahme. Die zum Erkennen gelesenen Bytes werden dem Strom
+  wieder vorangestellt, es geht also kein Frame verloren.
+* **Schnitt:** `Mp3FrameAssembler` resynchronisiert auf Frame-Grenzen, `CaptureEngine` schneidet
+  ausschließlich dort; `SilenceRefiner` setzt den Punkt im ±2-s-Fenster in die Stille zurück.
+* **Störungen:** `CaptureSupervisor` verbindet nach Abbrüchen mit Backoff neu, gibt bei 404/403/HLS
+  sofort auf und beendet auf `stop()` sauber (`STOPPED_BY_USER`, kein `TRUNCATED`).
+
+Noch offen: AAC/ADTS-Remux, HLS-Segmente, Ogg — siehe Lückenliste in
+[`core-capture/README.md`](../core-capture/README.md).

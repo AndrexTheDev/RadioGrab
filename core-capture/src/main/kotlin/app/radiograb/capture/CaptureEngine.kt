@@ -32,6 +32,8 @@ class CaptureEngine(
     private val sessionStartEpochMs: Long = System.currentTimeMillis(),
     private val pcmDecoder: PcmDecoder? = null,
     private val events: (CaptureEvent) -> Unit = {},
+    /** Laufende Nummer des ersten Titels — erlaubt fortlaufende Nummern über Reconnects hinweg. */
+    private val firstTrackIndex: Int = 0,
 ) {
 
     private class BufferedFrame(
@@ -46,7 +48,7 @@ class CaptureEngine(
 
     private var elapsedUs = 0L
     private var trackStartUs = 0L
-    private var trackIndex = 0
+    private var trackIndex = firstTrackIndex
     private var currentFrames = 0
     private var currentFlags = TrackFlags.NONE
     private var currentInfo: TrackInfo? = null
@@ -61,6 +63,24 @@ class CaptureEngine(
     private var scheduledReason: CutReason? = null
 
     private var finished = false
+    private var skippedVbrFrames = 0
+
+    @Volatile
+    private var stopRequested = false
+    private var demuxerRef: IcyDemuxer? = null
+
+    /**
+     * Bittet die Aufnahme zu beenden. Der laufende Track wird abgeschlossen (Flag
+     * [TrackFlags.STOPPED_BY_USER]), [run] kehrt zurück.
+     *
+     * Der Aufruf blockiert nicht. Steckt der Thread gerade in einem lesenden Socket-Aufruf,
+     * wirkt der Stopp, sobald dieser zurückkehrt — deshalb setzt der Aufrufer zusätzlich das
+     * Socket-Read-Timeout (bzw. schließt die Verbindung).
+     */
+    fun stop() {
+        stopRequested = true
+        demuxerRef?.stop()
+    }
     private val zone: ZoneId get() = policy.zone
 
     /** Wie viel Audio zurückgehalten wird, weil der Schnittpunkt noch offen ist. */
@@ -84,16 +104,23 @@ class CaptureEngine(
             }
         })
         val demuxer = IcyDemuxer(audio, head.metaInt)
+        demuxerRef = demuxer
         try {
             demuxer.pump(
                 onAudio = { bytes, offset, length -> assembler.feed(bytes, offset, length) },
                 onMetadata = { meta -> onMetadata(meta) },
             )
         } catch (e: IOException) {
-            error = e.message ?: "I/O error"
+            // Ein selbst ausgelöster Stopp ist kein Fehler — auch wenn der Socket dabei schließt.
+            error = if (stopRequested) null else (e.message ?: "I/O error")
         } finally {
             runCatching { assembler.finish() }
-            finishSession(if (error != null) TrackFlags.TRUNCATED else TrackFlags.NONE)
+            val flags = when {
+                stopRequested -> TrackFlags.STOPPED_BY_USER
+                error != null -> TrackFlags.TRUNCATED
+                else -> TrackFlags.NONE
+            }
+            finishSession(flags)
         }
 
         return SessionSummary(
@@ -104,6 +131,7 @@ class CaptureEngine(
             frameCount = assembler.frameCount,
             durationMs = elapsedUs / 1000,
             error = error,
+            skippedVbrFrames = skippedVbrFrames,
         )
     }
 
@@ -111,6 +139,14 @@ class CaptureEngine(
 
     private fun onFrame(header: Mp3FrameHeader, frame: ByteArray) {
         if (finished) return
+
+        // Der erste Frame eines Streams ist manchmal ein Xing-/Info-Kopfsatz (VBR-Seek-Tabelle)
+        // ohne Audiodaten. Er würde jede Dauerangabe verfälschen → verwerfen, nicht mitschreiben.
+        if (trackIndex == 0 && currentFrames == 0 && Mp3FrameHeader.isVbrInfoFrame(frame)) {
+            skippedVbrFrames++
+            return
+        }
+
         val startUs = elapsedUs
         val endUs = startUs + header.durationUs
         elapsedUs = endUs

@@ -220,6 +220,34 @@ object SplitTests {
             }
         }
 
+        T.test("split: Xing-Kopfsatz am Streamanfang landet nicht in der Datei") {
+            val xing = Fixtures.mp3Frame().copyOf()
+                .also { "Xing".toByteArray(Charsets.ISO_8859_1).copyInto(it, 36) }
+            val audio = xing + Fixtures.concatenate(List(30) { Fixtures.mp3Frame() })
+            val stream = Fixtures.interleaveMetadata(audio, 2_000, listOf(0 to "A - One"))
+
+            val (head, input) = Fixtures.openIcy(stream, 2_000)
+            val factory = InMemoryTrackWriterFactory()
+            val summary = CaptureEngine(
+                audio = input,
+                head = head,
+                station = Fixtures.station(),
+                writerFactory = factory,
+                policy = basePolicy(SplitMode.METADATA, maxTrackMs = 0, splitAtDayBoundary = false),
+                sessionStartEpochMs = SESSION_START,
+            ).run()
+
+            T.eq(summary.skippedVbrFrames, 1, "genau ein Kopfsatz verworfen")
+            T.eq(summary.trackCount, 1, "eine Datei")
+            T.eq(summary.tracks[0].frameCount, 30, "30 echte Frames")
+            T.check(
+                !Mp3FrameHeader.isVbrInfoFrame(factory.tracks[0].frames.first()),
+                "Datei beginnt mit einem echten Frame",
+            )
+            val expectedMs = 30L * 1_152 * 1_000 / 44_100
+            T.nearLong(summary.durationMs, expectedMs, 2, "Dauer zählt nur echte Frames")
+        }
+
         T.test("split: Netzabbruch liefert gültige Teil-Datei und Fehlerstatus") {
             val built = Fixtures.icyMp3Stream(listOf(Fixtures.TrackSpec("A - One", 60)))
             val result = run(

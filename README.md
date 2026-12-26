@@ -34,16 +34,23 @@ Das Dossier ist nicht nur Papier: der riskanteste Teil — **aus einem ICY-Strom
 Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
 ([`core-capture/`](core-capture/README.md)):
 
-* ICY-Kopf + Demuxing (`ICY 200 OK` und `HTTP/1.x`), Resync auf MPEG-1/2/2.5-Frames in beliebig
-  zerschnittenen Chunks, ID3v1/v2-Reste werden übersprungen.
-* Schnitte **nur auf Frame-Grenzen**, erster `StreamTitle` wird übernommen statt zu schneiden,
-  optional Rücksprung in die Stille im ±2-s-Fenster, Sicherheitsgrenzen (45 s … 6 min) und
-  Mitternachtsgrenze.
-* Eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
+* **Netz:** eigener HTTP/ICY-Client über `Socket`/`SSLSocket` (`ICY 200 OK` *und* `HTTP/1.x`,
+  `Icy-MetaData: 1`, Weiterleitungen, Zeitlimits), Wiedergabelisten-Auflöser für
+  `.pls`/`.m3u`/XSPF/ASX (HLS wird erkannt und klar abgelehnt), Stream-Erkennung ohne Byte-Verlust.
+* **Sitzung:** `CaptureSupervisor` verbindet nach Abbrüchen neu (1 s → 60 s Backoff), gibt bei
+  404/403/HLS sofort auf, stoppt auf Wunsch sauber (`STOPPED_BY_USER`) und führt Titel-Nummern
+  über Abschnitte hinweg weiter.
+* **Aufnahme:** Demuxing, Resync auf MPEG-1/2/2.5-Frames in beliebig zerschnittenen Chunks,
+  ID3v1/v2-Reste und Xing-Kopfsätze werden übersprungen; Schnitte **nur auf Frame-Grenzen**, erster
+  `StreamTitle` wird übernommen statt zu schneiden, optional Rücksprung in die Stille im
+  ±2-s-Fenster, Sicherheitsgrenzen (45 s … 6 min) und Mitternachtsgrenze.
+* **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 57 Tests / 184 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`).
-  `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und zeigt Dateien, Tags und Flags.
+* `./tools/run-selftest.sh` — 90 Tests / 291 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+  die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
+  Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
+  zeigt Dateien, Tags und Flags.
 * Gegenprobe mit echten MP3-Dateien (MPEG-1/2/2.5, ID3v1/v2, Xing) und mit **mutagen** als
   unabhängiger ID3-Referenz: Tags und Frame-Struktur werden korrekt gelesen.
 

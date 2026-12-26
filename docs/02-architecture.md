@@ -217,15 +217,18 @@ Android-Abhängigkeit, keine Fremdbibliothek). Die Gradle-Modulnamen aus § 2 bl
 
 | Architektur-Baustein (§ 3) | Umsetzung | Verifikation |
 |---|---|---|
-| `CaptureEngine` | `CaptureEngine.run()` — blockierend, framegenau, Events | 12 End-to-End-Tests gegen deterministische ICY-Fixtures |
-| Splitter | `Mp3FrameAssembler`, `Mp3FrameHeader` | MPEG-1/2/2.5, Padding, Junk/ID3-Resync, 1-Byte-Chunks |
-| ICY-Transport | `IcyResponseHead`, `IcyDemuxer` | exakte Trennung Audio/Metadaten, `metaint=0`, Mojibake |
+| Transport (HTTP/ICY) | `IcyHttpClient` (Socket/SSL, Redirects, Zeitlimits) | lokaler `FakeHttpServer`: `ICY 200 OK`, `HTTP/1.1`, Redirect-Ketten, 404/503 |
+| Sender-URL → Strom | `PlaylistResolver`, `StreamOpener` | PLS/M3U/XSPF/ASX, reine URL-Antworten, HLS-Ablehnung, Byte-Verlustfreiheit |
+| Sitzung/Reconnect | `CaptureSupervisor`, `ReconnectPolicy` | Backoff, Grenzen, `stop()`-Semantik, fortlaufende `TRCK` über Abschnitte |
+| `CaptureEngine` | `CaptureEngine.run()` — blockierend, framegenau, Events, `stop()` | End-to-End-Tests gegen deterministische ICY-Fixtures |
+| Splitter | `Mp3FrameAssembler`, `Mp3FrameHeader` | MPEG-1/2/2.5, Padding, Junk/ID3-Resync, Xing-Kopfsatz, 1-Byte-Chunks |
+| ICY-Demuxing | `IcyResponseHead`, `IcyDemuxer` | exakte Trennung Audio/Metadaten, `metaint=0`, Mojibake |
 | Titel-Erkennung | `StreamTitleParser` | `Artist - Title`, Key-Value, Pipe, Emoji, Confidence |
 | Silence-Suche | `SilenceDetector`, `SilenceRefiner` | RMS-Schwelle, längste Stille, Rückwärtsschnitt im ±2-s-Fenster |
 | Tagger | `Id3v23Writer`/`Id3v23Reader`, `TagMapper` | Roundtrip + Gegenprobe mit `mutagen` |
 | Datei-Senke | `FileTrackWriter`, `TrackNaming`, `FileNameAllocator` | `.part`-Atomik, kein Überschreiben, Tagesordner |
 
-**Noch nicht umgesetzt** (bewusst M1): HTTP-Client/Reconnect, Android-`PcmDecoder` (MediaCodec),
-MediaStore-Export, AAC-/HLS-Pfad, Cover-Lookup. Die vollständige Lückenliste steht in
-[`core-capture/README.md`](../core-capture/README.md); die Konsequenzen für die Zeitplanung in
-[`docs/10-roadmap.md`](10-roadmap.md).
+**Noch nicht umgesetzt** (bewusst M1b/M2): Android-`PcmDecoder` (MediaCodec), MediaStore-Export,
+AAC-/Ogg-/HLS-Pfad, Cover-Lookup, Ringpuffer für den Player, Deduplizierung. Die vollständige
+Lückenliste steht in [`core-capture/README.md`](../core-capture/README.md); die Konsequenzen für die
+Zeitplanung in [`docs/10-roadmap.md`](10-roadmap.md).

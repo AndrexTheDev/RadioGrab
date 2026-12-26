@@ -64,12 +64,25 @@ class IcyResponseHead private constructor(
         @JvmStatic
         @Throws(IOException::class)
         fun read(input: InputStream): IcyResponseHead {
+            val head = readAny(input)
+            if (head.statusCode != 200) throw IOException("server answered ${head.statusCode}: ${head.statusLine}")
+            return head
+        }
+
+        /**
+         * Wie [read], akzeptiert aber **jeden** Statuscode (Weiterleitungen, 4xx, 5xx).
+         *
+         * Der ICY-Client braucht das, weil er 3xx selbst auflösen und 4xx/5xx in eine
+         * aussagekräftige Ausnahme mit Code und URL übersetzen will.
+         */
+        @JvmStatic
+        @Throws(IOException::class)
+        fun readAny(input: InputStream): IcyResponseHead {
             val statusLine = readLine(input) ?: throw IOException("empty response")
             val trimmed = statusLine.trim()
             val parts = trimmed.split(' ').filter { it.isNotEmpty() }
             if (parts.size < 2) throw IOException("malformed status line: $statusLine")
             val code = parts[1].toIntOrNull() ?: throw IOException("malformed status code: $statusLine")
-            if (code != 200) throw IOException("server answered $code: $trimmed")
 
             val headers = LinkedHashMap<String, String>()
             var bytes = statusLine.length

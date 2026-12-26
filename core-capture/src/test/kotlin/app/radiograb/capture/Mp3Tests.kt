@@ -43,6 +43,24 @@ object Mp3Tests {
             T.eq(header.channels, 1, "channels")
         }
 
+        T.test("mp3: Xing-/Info-/VBRI-Kopfsatz wird erkannt") {
+            val plain = Fixtures.mp3Frame()
+            T.check(!Mp3FrameHeader.isVbrInfoFrame(plain), "normaler Frame hat keinen Kopfsatz")
+
+            val xing = plain.copyOf().also { "Xing".toByteArray(Charsets.ISO_8859_1).copyInto(it, 36) }
+            T.check(Mp3FrameHeader.isVbrInfoFrame(xing), "Xing")
+
+            val info = plain.copyOf().also { "Info".toByteArray(Charsets.ISO_8859_1).copyInto(it, 36) }
+            T.check(Mp3FrameHeader.isVbrInfoFrame(info), "Info (CBR mit Xing-Kopf)")
+
+            val vbri = plain.copyOf().also { "VBRI".toByteArray(Charsets.ISO_8859_1).copyInto(it, 36) }
+            T.check(Mp3FrameHeader.isVbrInfoFrame(vbri), "VBRI (Fraunhofer)")
+
+            // Marker mitten im Audiomaterial darf keinen echten Frame kosten.
+            val payload = plain.copyOf().also { "Xing".toByteArray(Charsets.ISO_8859_1).copyInto(it, 200) }
+            T.check(!Mp3FrameHeader.isVbrInfoFrame(payload), "Marker abseits des Kopfbereichs")
+        }
+
         T.test("mp3: ungültige Header werden abgelehnt") {
             T.eq(Mp3FrameHeader.parse(byteArrayOf(0, 0, 0, 0)), null, "kein Sync")
             // Layer II (layerBits = 10) wird nicht unterstützt
