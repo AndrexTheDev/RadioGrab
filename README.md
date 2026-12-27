@@ -124,6 +124,9 @@ Was die App in diesem Schnitt kann:
   möglich. **Mini-Leiste** über der Navigation (Titel, Play/Pause, Stop) und **Sleep-Timer**
   (15/30/60/90 min) — die Uhr läuft im Dienst, nicht in der Oberfläche, und pausiert auch bei
   geschlossener App.
+* **Im WLAN am PC**: Die Bibliothek kann einen kleinen HTTP-Server starten (`LanServer`,
+  Standardport 8080) — Adresse im Browser öffnen, Dateiliste mit `Range`-Support, ohne Kabel,
+  Cloud oder Konto. Läuft nur, solange die App läuft.
 * **Absturz-Rettung**: bleibt nach einem Prozess-Kill oder dem Android-15-Zeitbudget (6 h) eine
   `*.part`-Datei liegen, wird sie beim nächsten Start zu einem abspielbaren Track
   (`RadioGrab/_recovered/…`); die unterbrochene Sitzung erscheint als Karte mit „Fortsetzen“.
@@ -149,7 +152,8 @@ Was die App in diesem Schnitt kann:
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): Verlauf und Bibliotheks-Datenbank (Room),
 `m3u`/`pls`-Import, Bibliotheks-Browsing für Android Auto (`MediaLibraryService`), Tempo-Regler,
-Zeitpläne, LAN-Server, der `UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die Stille-Suche.
+Zeitpläne, QR-Code + ZIP-Download im LAN-Server, der `UIDT`-Aufnahmejob (API 34+),
+MediaCodec-Brücke für die Stille-Suche.
 
 ## Kurzfassung in fünf Sätzen
 

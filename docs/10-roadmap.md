@@ -145,7 +145,9 @@ liefert exakt das alte Verhalten.
   `SCHEDULE_EXACT_ALARM`-Flow + Boot-Rebuild.
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
-  `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server mit QR + ZIP, „Open on computer“ (**offen**).
+  `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,
+  Dateiliste, `docs/07` § 2b; **offen**: QR-Code, ZIP-Download, Zugriffsschutz), „Open on
+  computer“ (implementiert als Adressanzeige in der Bibliothek).
 * AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
 * Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
 
