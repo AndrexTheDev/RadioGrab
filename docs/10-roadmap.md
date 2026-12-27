@@ -209,6 +209,18 @@ Aufnahme starten und stoppen ohne Sicht.
 
 ## M6 — Release-Vorbereitung (1,5 Wochen + Puffer)
 
+* **Lizenz + Metadaten implementiert:** `LICENSE` (Apache-2.0), `NOTICE` (eingebundene
+  Komponenten, radio-browser/MusicBrainz-Attribution, Marken-Hinweis), F-Droid-Metadaten unter
+  `fastlane/metadata/android/{de-DE,en-US}/`.
+* **Signatur implementiert:** `signingConfigs.release` liest `RADIOGRAB_KEYSTORE*` aus der
+  Umgebung; ohne Keystore entsteht ein unsigniertes APK (F-Droid-Weg). CI baut jetzt zusätzlich
+  `:app:assembleRelease`, damit die Release-Konfiguration nicht unbemerkt kaputtgeht.
+* **Dark Mode implementiert:** `values-night/themes.xml` (Fenster-Theme) plus
+  `darkColorScheme()`/`lightColorScheme()` nach Systemeinstellung.
+* **A11y angefangen:** Cover-Bilder haben TalkBack-Beschreibungen („Cover von …“). Offen: kompletter
+  TalkBack-Durchlauf, 200 %-Schrift, Fokus-Reihenfolge, Lizenz-Screen.
+* R8/Minify bleibt aus, bis ein Gerätetest die Regeln belegen kann.
+
 * Perf-Budget-Messung (Kap. 06.7) auf 3 Geräteklassen, Baseline Profile.
 * F-Droid-Metadaten, signierte APK, Release Notes, Datenschutz/Impressum, Lizenz-Screen.
 * Optional Play: FGS-Erklärung + Demo-Video, Data-Safety-Formular.

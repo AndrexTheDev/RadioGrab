@@ -1,0 +1,26 @@
+RadioGrab nimmt Internetradio auf – als einzelne Titel, nicht als einen endlosen Mitschnitt.
+
+Was die App macht:
+
+* Aufnehmen: Sender aus dem Verzeichnis suchen oder eine eigene Stream-Adresse eingeben
+  (Wiedergabelisten wie .pls/.m3u werden vorher aufgelöst). Der Titelwechsel kommt aus den
+  Metadaten des Streams, geschnitten wird frame-genau an MP3-Frames – auf Wunsch verfeinert
+  durch eine Stille-Suche, mit einstellbarem Vor- und Nachlauf.
+* Schneiden: Titel+Stille, nur Titel oder feste Intervalle. DJ-Sets, Mix-Shows und Podcasts
+  bleiben als eine Datei mit Kapitelliste erhalten.
+* Taggen: Titel, Künstler, Sender, Cover im ID3-Tag (ID3v2.3, ohne Fremdbibliothek).
+* Bibliothek: Suche, Sortierung, Gruppierung nach Künstler/Album/Sender, „weiterhören“ an der
+  letzten Stelle, Dubletten-Erkennung mit „beste Kopie behalten“, Kapitel einer Sendung.
+* Zeitpläne: „Mo–Fr 7:30 für 90 Minuten“ oder einmalig an einem Datum – der Wecker weckt die
+  Aufnahme auch aus dem Standby.
+* Am PC: kleiner HTTP-Server im WLAN (Adresse im Browser öffnen, Dateien abspielen oder alles als
+  ZIP herunterladen). Zusätzlich Export in den Musikordner oder einen selbst gewählten Ordner.
+* Im Auto: Aufnahmen über Android Auto durchblättern.
+* Live-Radio mit Sleep-Timer, Tempo-Regler und Android-Auto-fähiger Steuerung.
+
+Was die App nicht macht: keine Konten, keine Cloud, kein Tracking, keine Werbung.
+Aufnahmen bleiben auf dem Gerät, solange Sie sie nicht selbst exportieren.
+
+Hinweis: Das Aufnehmen von Sendungen ist in vielen Ländern für den privaten Gebrauch erlaubt,
+die weitere Verbreitung meist nicht. Bitte prüfen Sie die Regeln Ihres Landes und die Bedingungen
+des jeweiligen Senders.

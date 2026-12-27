@@ -48,13 +48,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
  * dorthin), angereichert um die **Tags** der Datei (`TrackTags`). Sobald Dedup/„Needs review“
  * dazukommen, wird daraus eine Datenbank-Sicht (M5) — die Anzeige bleibt gleich.
  */
-/** Quadratisches Cover; ohne Bild ein neutraler Platzhalter in derselben Größe. */
+/**
+ * Quadratisches Cover; ohne Bild ein neutraler Platzhalter in derselben Größe.
+ *
+ * [label] ist der TalkBack-Text („Cover von …“): Ein Bild ohne Beschreibung wäre für
+ * Screenreader unsichtbar — hier sagt es, wozu es gehört.
+ */
 @Composable
-private fun CoverBox(cover: ImageBitmap?) {
+private fun CoverBox(cover: ImageBitmap?, label: String) {
     if (cover != null) {
         Image(
             bitmap = cover,
-            contentDescription = null,
+            contentDescription = "Cover von $label",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(48.dp)
@@ -293,7 +298,7 @@ fun LibraryScreen(
                         val cover = remember(entry.file.absolutePath, entry.sizeBytes) {
                             CoverEncoder.thumbnail(entry.tags?.cover)?.asImageBitmap()
                         }
-                        CoverBox(cover)
+                        CoverBox(cover, entry.title)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 entry.title,

@@ -1,0 +1,24 @@
+RadioGrab records internet radio – as individual tracks, not as one endless capture.
+
+What it does:
+
+* Record: search the station directory or enter your own stream URL (playlists such as
+  .pls/.m3u are resolved first). Track changes come from the stream metadata, cuts land on MP3
+  frame boundaries – optionally refined by a silence search with adjustable lead/tail.
+* Split: title+silence, titles only or fixed intervals. DJ sets, mix shows and podcasts stay as
+  one file with a chapter list.
+* Tag: title, artist, station and cover in the ID3 tag (ID3v2.3, no third-party library).
+* Library: search, sorting, grouping by artist/album/station, resume where you left off,
+  duplicate detection with “keep best copy”, chapters of a show.
+* Schedules: “Mon–Fri 7:30 for 90 minutes” or a one-off date – the alarm wakes the recording
+  even from standby.
+* On your PC: a small HTTP server over your LAN (open the address in a browser, play files or
+  download everything as ZIP). Plus export to the music folder or a folder you choose.
+* In the car: browse your recordings via Android Auto.
+* Live radio with sleep timer, playback speed and Android Auto control.
+
+What it does not do: no accounts, no cloud, no tracking, no ads. Recordings stay on the device
+until you export them yourself.
+
+Note: recording broadcasts is legal for private use in many countries, redistribution usually is
+not. Please check the rules of your country and the terms of the station.

@@ -17,9 +17,36 @@ android {
         versionName = "0.1.0"
     }
 
+    /**
+     * Signatur für Release-Builds — **nur aus der Umgebung**, nie aus dem Repo.
+     *
+     * Warum so: Ein Keystore samt Passwort im Git wäre der klassische Weg, eine App zu verbrennen
+     * (wer ihn hat, kann „Updates“ veröffentlichen). Deshalb liest der Build die Werte aus
+     * `RADIOGRAB_KEYSTORE`, `RADIOGRAB_KEYSTORE_PASSWORD`, `RADIOGRAB_KEY_ALIAS` und
+     * `RADIOGRAB_KEY_PASSWORD`. Fehlen sie, entsteht ein unsigniertes Release-APK — F-Droid baut
+     * ohnehin selbst.
+     */
+    signingConfigs {
+        create("release") {
+            val storePath = System.getenv("RADIOGRAB_KEYSTORE")
+            if (!storePath.isNullOrBlank()) {
+                storeFile = file(storePath)
+                storePassword = System.getenv("RADIOGRAB_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RADIOGRAB_KEY_ALIAS")
+                keyPassword = System.getenv("RADIOGRAB_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // R8 bewusst noch aus: Ohne Gerätetest wäre ein abgespeckter Build blind geraten
+            // (Room, Media3 und die Compose-Reflexion brauchen Regeln, die man prüfen muss).
             isMinifyEnabled = false
+            isShrinkResources = false
+            if (!System.getenv("RADIOGRAB_KEYSTORE").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
