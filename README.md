@@ -139,7 +139,9 @@ Was die App in diesem Schnitt kann:
   exportieren, löschen, in **Android Auto** durchblättern („Zuletzt gehört“, „Alle Aufnahmen“),
   **weiterhören** an der letzten Stelle („ab 12:30“, Knopf „Von vorn“).
   **Suche** über Titel/Künstler/Sender/Dateiname und **Sortierung** (neueste, älteste, meist
-  gehört, größte).
+  gehört, größte). **Dubletten** werden erkannt (gleicher Titel + Künstler, Versionszusätze zählen
+  nicht) und die schlechtere Kopie markiert — Bitrate und geschätzte Dauer dafür kommen aus dem
+  MPEG-Kopf, nicht aus dem Tag.
 * **Zeitpläne**: „Mo–Fr 7:30 für 90 Minuten Sender X“ oder „einmalig am 31.12. um 22:00“ — Sender
   aus den Favoriten, Wochentage oder Datum, Dauer; der Wecker (`setAlarmClock`) weckt die Aufnahme auch aus dem Standby, nach der geplanten
   Zeit stoppt sie selbst. Alles landet im Verlauf, auch ein von Android blockierter Start.

@@ -79,11 +79,19 @@ class LibraryQueryTest {
     }
 
     @Test
-    fun `nur-pruefen-Filter`() {
+    fun `Filter prüfen und Dubletten`() {
         val needsReview = quiet.copy(needsReview = true)
-        val list = listOf(jazz, show, needsReview)
-        assertEquals(listOf(needsReview), LibraryQuery.apply(list, "", LibrarySort.NEWEST, onlyReview = true))
-        assertEquals(3, LibraryQuery.apply(list, "", LibrarySort.NEWEST, onlyReview = false).size)
+        val duplicate = show.copy(copyStatus = DuplicateScan.Status.DUPLICATE)
+        val list = listOf(jazz, duplicate, needsReview)
+        assertEquals(
+            listOf(needsReview),
+            LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.REVIEW),
+        )
+        assertEquals(
+            listOf(duplicate),
+            LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.DUPLICATES),
+        )
+        assertEquals(3, LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.ALL).size)
     }
 
     @Test

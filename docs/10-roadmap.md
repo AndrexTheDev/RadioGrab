@@ -121,8 +121,15 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   **Suche + Sortierung implementiert** (`LibraryQuery`, `LibraryQueryTest`): Volltext über Titel,
   Künstler, Sender, Sendungstitel und Dateiname (mehrere Wörter = UND), Sortierung Neueste/Älteste/
   Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`. **Offen:**
-  Tagesansicht, Artists/Albums/Genres, Edit-Dialog, „Needs review“ füllen (Confidence), Dedup +
-  „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag.
+  Tagesansicht, Artists/Albums/Genres, Edit-Dialog, „Needs review“ füllen (Confidence), M3U/JSON-
+  Manifest pro Tag.
+* **Dubletten implementiert** (`DuplicateScan` + `Mp3Probe`): Die Regel war fertig (`Dedup` im
+  Kern), es fehlten Bitrate und Dauer — die stehen im MPEG-Frame-Kopf und werden beim Einlesen
+  gelesen (erste 16 kB, ID3v2-Tag wird anhand seiner Größe übersprungen). Ergebnis: Etikett
+  „Duplikat“ in der Zeile und Filter „Dubletten (n)“ mit der Anzahl betroffener Kopien
+  (`DuplicateScanTest`: Bitrate gewinnt, Versionszusatz zählt nicht, abgebrochene Kopie verliert,
+  Gleichstand → ältere Aufnahme). Offen: „keep best copy“ als Sammelaktion (Löschen der Verlierer),
+  Quarantäne, Dedup-Tabelle in Room.
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
   Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
   `MIX`/`SHOW`, Abspielen/Pause/Löschen, Export einzeln und für alle.

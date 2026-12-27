@@ -169,20 +169,45 @@ fun LibraryScreen(
                     }
                 }
             }
-            // „Needs review“: Aufnahmen, bei denen der Tag nichts Brauchbares hergibt.
-            val reviewCount = state.entries.count { it.needsReview }
-            OutlinedButton(
-                onClick = { viewModel.setOnlyReview(!state.onlyReview) },
-                enabled = reviewCount > 0 || state.onlyReview,
-            ) {
-                Text(
-                    when {
-                        state.onlyReview -> "✓ nur prüfen ($reviewCount)"
-                        reviewCount > 0 -> "prüfen ($reviewCount)"
-                        else -> "nichts zu prüfen"
+            // Filterleiste: „prüfen“ (Tag taugt nichts) und „Dubletten“ (gleichnamige Kopien).
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        viewModel.setFilter(
+                            if (state.filter == LibraryFilter.REVIEW) LibraryFilter.ALL
+                            else LibraryFilter.REVIEW,
+                        )
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                    enabled = state.reviewCount > 0 || state.filter == LibraryFilter.REVIEW,
+                ) {
+                    Text(
+                        when {
+                            state.filter == LibraryFilter.REVIEW -> "✓ prüfen (${state.reviewCount})"
+                            state.reviewCount > 0 -> "prüfen (${state.reviewCount})"
+                            else -> "nichts zu prüfen"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        viewModel.setFilter(
+                            if (state.filter == LibraryFilter.DUPLICATES) LibraryFilter.ALL
+                            else LibraryFilter.DUPLICATES,
+                        )
+                    },
+                    enabled = state.duplicateCount > 0 || state.filter == LibraryFilter.DUPLICATES,
+                ) {
+                    Text(
+                        when {
+                            state.filter == LibraryFilter.DUPLICATES ->
+                                "✓ Dubletten (${state.duplicateCount})"
+                            state.duplicateCount > 0 -> "Dubletten (${state.duplicateCount})"
+                            else -> "keine Dubletten"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
             if (state.query.isNotBlank() && state.visible.isEmpty()) {
                 Text("Keine Aufnahme passt zu „${state.query}“.", style = MaterialTheme.typography.bodySmall)
@@ -234,6 +259,8 @@ fun LibraryScreen(
                                     listOfNotNull(
                                         entry.timeLabel,
                                         entry.sizeLabel,
+                                        entry.durationLabel,
+                                        entry.bitrateLabel,
                                         entry.kindLabel,
                                         entry.chapterLabel,
                                     ) + entry.stateLabels

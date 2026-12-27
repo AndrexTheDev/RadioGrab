@@ -8,6 +8,13 @@ package app.radiograb.android
  * SQL-Abfrage, die dieselbe Logik ein zweites Mal formuliert. Wenn es zu viele werden, wandert genau
  * diese Regel in `RecordingDao` — die Anzeige bleibt gleich.
  */
+/** Welche Aufnahmen die Liste zeigt (alle / zu prüfen / Dubletten). */
+enum class LibraryFilter(val label: String) {
+    ALL("Alle"),
+    REVIEW("prüfen"),
+    DUPLICATES("Dubletten"),
+}
+
 enum class LibrarySort(val label: String, val hint: String) {
     NEWEST("Neueste", "zuletzt aufgenommen zuerst"),
     OLDEST("Älteste", "älteste Aufnahme zuerst"),
@@ -25,10 +32,15 @@ object LibraryQuery {
         entries: List<LibraryViewModel.Entry>,
         query: String,
         sort: LibrarySort,
-        onlyReview: Boolean = false,
+        filter: LibraryFilter = LibraryFilter.ALL,
     ): List<LibraryViewModel.Entry> {
         val filtered = filter(entries, query).let { hits ->
-            if (onlyReview) hits.filter { it.needsReview } else hits
+            when (filter) {
+                LibraryFilter.ALL -> hits
+                LibraryFilter.REVIEW -> hits.filter { it.needsReview }
+                LibraryFilter.DUPLICATES ->
+                    hits.filter { it.copyStatus == DuplicateScan.Status.DUPLICATE }
+            }
         }
         val comparator: Comparator<LibraryViewModel.Entry> = when (sort) {
             LibrarySort.NEWEST -> compareByDescending { it.recordedAt }
