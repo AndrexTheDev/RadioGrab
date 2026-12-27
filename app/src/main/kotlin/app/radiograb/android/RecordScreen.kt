@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.radiograb.capture.StationRef
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Eingebaute Sender, damit die App ohne Netz sofort etwas aufnehmen **und hören** kann
@@ -73,6 +77,9 @@ fun RecordScreen(
     val sessionRows by sessions.rows.collectAsState()
     val context = LocalContext.current
     var showCustom by rememberSaveable { mutableStateOf(false) }
+    var customNotice by remember { mutableStateOf<String?>(null) }
+    var resolving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     // Beim ersten Anzeigen beliebte Sender laden; scheitert das, bleiben Favoriten und Beispiele.
     LaunchedEffect(Unit) { viewModel.loadPopular() }
@@ -151,7 +158,11 @@ fun RecordScreen(
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = { showCustom = true }) { Text("Eigene URL") }
+            OutlinedButton(onClick = { showCustom = true; customNotice = null }) { Text("Eigene URL") }
+        }
+
+        customNotice?.let { note ->
+            Text(note, style = MaterialTheme.typography.bodySmall)
         }
 
         if (catalog.loading) {
@@ -217,11 +228,26 @@ fun RecordScreen(
 
     if (showCustom) {
         CustomStationDialog(
+            resolving = resolving,
+            errorText = customNotice,
             onDismiss = { showCustom = false },
             onSubmit = { station, saveAsFavorite ->
-                if (saveAsFavorite) favorites.add(station)
-                CaptureService.start(context, station)
-                showCustom = false
+                resolving = true
+                customNotice = null
+                scope.launch {
+                    // Platten-URLs, Playlist-Dateien, HLS: erst klären, dann aufnehmen.
+                    val outcome = withContext(Dispatchers.IO) { StreamResolver.resolve(station) }
+                    resolving = false
+                    when (outcome) {
+                        is StreamResolver.Outcome.Ready -> {
+                            if (saveAsFavorite) favorites.add(outcome.station)
+                            CaptureService.start(context, outcome.station)
+                            showCustom = false
+                            customNotice = outcome.note
+                        }
+                        is StreamResolver.Outcome.Unsupported -> customNotice = outcome.reason
+                    }
+                }
             },
         )
     }
@@ -235,6 +261,8 @@ fun RecordScreen(
  */
 @Composable
 private fun CustomStationDialog(
+    resolving: Boolean,
+    errorText: String?,
     onDismiss: () -> Unit,
     onSubmit: (StationRef, Boolean) -> Unit,
 ) {
@@ -277,6 +305,10 @@ private fun CustomStationDialog(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                if (resolving) {
+                    Text("Prüfe Adresse (Wiedergabeliste?) …", style = MaterialTheme.typography.bodySmall)
+                }
+                errorText?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
@@ -289,7 +321,7 @@ private fun CustomStationDialog(
                     )
                     onSubmit(station, favorite)
                 },
-                enabled = valid,
+                enabled = valid && !resolving,
             ) { Text("Aufnehmen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
