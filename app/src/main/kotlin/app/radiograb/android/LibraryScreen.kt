@@ -83,6 +83,65 @@ private fun CoverBox(cover: ImageBitmap?, label: String) {
     }
 }
 
+/**
+ * Tag-Edit-Dialog (`docs/10`, M4).
+ *
+ * Drei Felder, keine Auswahllisten: Wer hier etwas ändert, weiß meistens genau, was drinstehen
+ * soll (falscher Künstler, Sendername als Titel). Der Hinweis darunter sagt offen, dass die Datei
+ * umgeschrieben wird — inklusive Erhalt von Cover und Herkunft.
+ */
+@Composable
+private fun TagEditDialog(
+    entry: LibraryViewModel.Entry,
+    onDismiss: () -> Unit,
+    onSave: (title: String, artist: String?, album: String?) -> Unit,
+) {
+    var title by remember(entry.relativePath) { mutableStateOf(entry.title) }
+    var artist by remember(entry.relativePath) { mutableStateOf(entry.artist.orEmpty()) }
+    var album by remember(entry.relativePath) { mutableStateOf(entry.album.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Tag bearbeiten") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Titel") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = artist,
+                    onValueChange = { artist = it },
+                    label = { Text("Künstler") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = album,
+                    onValueChange = { album = it },
+                    label = { Text("Album") },
+                    singleLine = true,
+                )
+                Text(
+                    "Der ID3-Tag der Datei wird neu geschrieben; Cover, Sender und Aufnahmezeit " +
+                        "bleiben erhalten. Die Audiodaten werden nicht angefasst.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = title.isNotBlank(),
+                onClick = { onSave(title, artist, album) },
+            ) { Text("Speichern") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Abbrechen") }
+        },
+    )
+}
+
 @Composable
 fun LibraryScreen(
     modifier: Modifier = Modifier,
@@ -94,6 +153,7 @@ fun LibraryScreen(
     var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var chapterFile by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDeleteDuplicates by rememberSaveable { mutableStateOf(false) }
+    var tagFile by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Beim Öffnen und nach jeder Aufnahme neu einlesen — das Verzeichnis ist klein.
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -343,6 +403,9 @@ fun LibraryScreen(
                                         Text("Von vorn")
                                     }
                                 }
+                                OutlinedButton(onClick = { tagFile = entry.file.absolutePath }) {
+                                    Text("Tag")
+                                }
                                 if (entry.chapters.isNotEmpty()) {
                                     OutlinedButton(onClick = {
                                         chapterFile = entry.file.absolutePath
@@ -397,6 +460,20 @@ fun LibraryScreen(
                 },
                 confirmButton = {
                     TextButton(onClick = { chapterFile = null }) { Text("Schließen") }
+                },
+            )
+        }
+    }
+
+    tagFile?.let { path ->
+        val entry = state.entries.firstOrNull { it.file.absolutePath == path }
+        if (entry != null) {
+            TagEditDialog(
+                entry = entry,
+                onDismiss = { tagFile = null },
+                onSave = { title, artist, album ->
+                    viewModel.updateTags(entry, title, artist, album)
+                    tagFile = null
                 },
             )
         }

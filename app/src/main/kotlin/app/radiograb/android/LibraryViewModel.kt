@@ -9,6 +9,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import app.radiograb.android.data.RadioGrabDatabase
 import app.radiograb.android.data.RecordingEntity
 import app.radiograb.capture.Mp3Probe
+import app.radiograb.capture.TagMetadata
+import app.radiograb.capture.TagRewriter
 import app.radiograb.json.Json
 import app.radiograb.json.JsonValue
 import kotlinx.coroutines.Dispatchers
@@ -346,6 +348,52 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     isPlaying = if (state.playing in gone) false else state.isPlaying,
                 )
             }
+        }
+    }
+
+    /**
+     * Tag bearbeiten (`docs/10`, M4 „Edit-Dialog“): Titel, Künstler, Album neu schreiben.
+     *
+     * Die Datei ist die Wahrheit — deshalb wird zuerst der ID3-Tag in der Datei ersetzt
+     * (`TagRewriter`: temporäre Datei, Prüfung der Audiolänge, atomarer Austausch, alte
+     * Änderungszeit) und erst danach die Datenbankzeile nachgezogen. Geht das Schreiben schief,
+     * bleibt alles wie es war und der Nutzer sieht einen Fehler statt einer kaputten Aufnahme.
+     */
+    fun updateTags(entry: Entry, title: String, artist: String?, album: String?) {
+        val cleanTitle = title.trim().ifBlank { entry.title }
+        val cleanArtist = artist?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
+        viewModelScope.launch {
+            _state.update { it.copy(message = null, error = null) }
+            val meta = TagMetadata(
+                title = cleanTitle,
+                artist = cleanArtist,
+                album = cleanAlbum,
+                albumArtist = cleanArtist,
+                year = entry.tags?.year,
+                genre = entry.tags?.genre,
+                stationName = entry.station ?: entry.tags?.station,
+                streamUrl = entry.tags?.streamUrl,
+                rawTitle = entry.tags?.rawTitle,
+                contentKind = entry.tags?.kind,
+            )
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    TagRewriter.rewriteInPlace(entry.file, meta, entry.tags?.cover)
+                }.getOrDefault(false)
+            }
+            if (!ok) {
+                _state.update { it.copy(error = "Tag konnte nicht geschrieben werden.") }
+                return@launch
+            }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    database.recordings()
+                        .updateTags(entry.relativePath, cleanTitle, cleanArtist, cleanAlbum)
+                }
+            }
+            _state.update { it.copy(message = "Tag gespeichert: $cleanTitle") }
+            refresh()
         }
     }
 

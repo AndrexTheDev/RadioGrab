@@ -123,7 +123,11 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`. **Offen:**
   **Gruppierung implementiert** (`LibraryQuery.groups`): Künstler/Alben/Sender als Übersichtskarten
   mit Anzahl; ein Tipp setzt die Gruppe als Suchbegriff (eine Filterlogik, nicht zwei).
-  **Offen:** Tagesansicht, Genres als eigene Achse, Edit-Dialog, „Needs review“ füllen (Confidence), M3U/JSON-
+  **Tag-Edit implementiert** (`TagRewriter` im Kern + Dialog in der Bibliothek): neuer ID3v2.3-Tag
+  wird in eine temporäre Datei geschrieben, Audiolänge geprüft, atomar ausgetauscht, ursprüngliche
+  Änderungszeit zurückgesetzt (sonst würde die Aufnahme in der Sortierung „neu“); Cover, Sender und
+  Stream-URL bleiben erhalten (`TagRewriter`-Fälle in `WriterTests`, `TrackTags.Tags` um
+  `streamUrl`/`rawTitle` erweitert). **Offen:** Tagesansicht, Genres als eigene Achse, „Needs review“ füllen (Confidence), M3U/JSON-
   Manifest pro Tag.
 * **Dubletten implementiert** (`DuplicateScan` + `Mp3Probe`): Die Regel war fertig (`Dedup` im
   Kern), es fehlten Bitrate und Dauer — die stehen im MPEG-Frame-Kopf und werden beim Einlesen
