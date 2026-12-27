@@ -99,9 +99,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val query: String = "",
         /** Sortierung der Liste. */
         val sort: LibrarySort = LibrarySort.NEWEST,
+        /** Nur Aufnahmen, die einen Blick brauchen („Needs review“). */
+        val onlyReview: Boolean = false,
     ) {
         /** Was die Liste tatsächlich zeigt: gefiltert und sortiert (`LibraryQuery`). */
-        val visible: List<Entry> get() = LibraryQuery.apply(entries, query, sort)
+        val visible: List<Entry> get() = LibraryQuery.apply(entries, query, sort, onlyReview)
     }
 
     private val _state = MutableStateFlow(UiState())
@@ -137,6 +139,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(sort = sort) }
     }
 
+    fun setOnlyReview(onlyReview: Boolean) {
+        _state.update { it.copy(onlyReview = onlyReview) }
+    }
+
     fun refresh() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true) }
@@ -168,7 +174,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private suspend fun syncDatabase(entries: List<Entry>): Map<String, RecordingEntity> {
         val dao = database.recordings()
         val existing = dao.all().associateBy { it.path }
-        dao.prune(entries.map { it.relativePath })
+        val currentPaths = entries.map { it.relativePath }.toSet()
+        existing.keys.filterNot { it in currentPaths }
+            .chunked(PATH_CHUNK)
+            .forEach { stale -> dao.deletePaths(stale) }
         val newRows = entries.filter { it.relativePath !in existing }.map { entry ->
             RecordingEntity(
                 path = entry.relativePath,
@@ -182,6 +191,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         if (newRows.isNotEmpty()) dao.upsertAll(newRows)
+
+        // „Needs review“ ist abgeleitet (Heuristik über den Tag) und muss bei jedem Einlesen
+        // nachgezogen werden — anders als Export-Status und Wiedergaben, die der Nutzer erzeugt hat
+        // und die unangetastet bleiben.
+        entries.forEach { entry ->
+            val row = existing[entry.relativePath]
+            if (row != null && row.needsReview != entry.needsReview) {
+                runCatching { dao.setNeedsReview(entry.relativePath, entry.needsReview) }
+            }
+        }
         return dao.all().associateBy { it.path }
     }
 
@@ -291,6 +310,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     data class Chapter(val offsetMs: Long, val timecode: String, val label: String)
 
     companion object {
+        /** SQLite bindet nur begrenzt viele Platzhalter pro Abfrage. */
+        private const val PATH_CHUNK = 500
+
         /** Alle MP3s unterhalb [dir], neueste zuerst; Ordnerstruktur bleibt egal. */
         fun scan(dir: File): List<Entry> {
             if (!dir.isDirectory) return emptyList()
@@ -311,6 +333,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         tags = tags,
                         showTitle = tracklist?.showTitle,
                         chapters = tracklist?.chapters ?: emptyList(),
+                        needsReview = ReviewHeuristic.assess(tags, tags?.station),
                     )
                 }
                 .sortedByDescending { it.recordedAt }

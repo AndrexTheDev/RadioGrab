@@ -25,8 +25,11 @@ object LibraryQuery {
         entries: List<LibraryViewModel.Entry>,
         query: String,
         sort: LibrarySort,
+        onlyReview: Boolean = false,
     ): List<LibraryViewModel.Entry> {
-        val filtered = filter(entries, query)
+        val filtered = filter(entries, query).let { hits ->
+            if (onlyReview) hits.filter { it.needsReview } else hits
+        }
         val comparator: Comparator<LibraryViewModel.Entry> = when (sort) {
             LibrarySort.NEWEST -> compareByDescending { it.recordedAt }
             LibrarySort.OLDEST -> compareBy { it.recordedAt }

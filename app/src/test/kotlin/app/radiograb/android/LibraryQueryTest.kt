@@ -79,6 +79,14 @@ class LibraryQueryTest {
     }
 
     @Test
+    fun `nur-pruefen-Filter`() {
+        val needsReview = quiet.copy(needsReview = true)
+        val list = listOf(jazz, show, needsReview)
+        assertEquals(listOf(needsReview), LibraryQuery.apply(list, "", LibrarySort.NEWEST, onlyReview = true))
+        assertEquals(3, LibraryQuery.apply(list, "", LibrarySort.NEWEST, onlyReview = false).size)
+    }
+
+    @Test
     fun `Sortierung bleibt innerhalb der Suche`() {
         val hits = LibraryQuery.apply(all, "radio", LibrarySort.NEWEST)
         assertEquals(listOf(show), hits)

@@ -169,6 +169,21 @@ fun LibraryScreen(
                     }
                 }
             }
+            // „Needs review“: Aufnahmen, bei denen der Tag nichts Brauchbares hergibt.
+            val reviewCount = state.entries.count { it.needsReview }
+            OutlinedButton(
+                onClick = { viewModel.setOnlyReview(!state.onlyReview) },
+                enabled = reviewCount > 0 || state.onlyReview,
+            ) {
+                Text(
+                    when {
+                        state.onlyReview -> "✓ nur prüfen ($reviewCount)"
+                        reviewCount > 0 -> "prüfen ($reviewCount)"
+                        else -> "nichts zu prüfen"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             if (state.query.isNotBlank() && state.visible.isEmpty()) {
                 Text("Keine Aufnahme passt zu „${state.query}“.", style = MaterialTheme.typography.bodySmall)
             }

@@ -99,7 +99,11 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   gefährden (`docs/05` § 7.3). **Offen:** MusicBrainz/CAA als zweite Cover-Quelle, Skalieren auf
   600×600 als Standard (heute 500 px wegen der 64-kB-Reserve).
 * Confidence (`Confidence.score`, Formel Kap. 05 § 10) und Dedup/Qualitätswahl (`Dedup`) sind
-  implementiert; das Verdrahten in Room („Needs review“, Quarantäne) folgt mit der Bibliothek.
+  implementiert. **„Needs review“ implementiert** (`ReviewHeuristic`): Die Zahl aus dem Kern landet
+  bewusst nicht im Tag, deshalb bewertet die Bibliothek beim Einlesen das Ergebnis (kein Tag, kein
+  Titel, Titel = Sendername, weder Künstler noch Sender) und schreibt das Urteil in
+  `recordings.needsReview` fort; die Liste hat einen Filter „prüfen (n)“. **Offen:** Quarantäne,
+  Dedup-Sicht und „keep best copy“ in der Oberfläche.
 * ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template
   (implementiert).
 * **Room-Grundgerüst (implementiert):** `RecordingEntity`/`RecordingDao`/`RadioGrabDatabase` —
