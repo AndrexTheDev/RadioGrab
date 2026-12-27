@@ -251,11 +251,13 @@ Duplikaterkennung sind implementiert und getestet; Cache, Favoriten und UI fehle
 `coreSelfTest`-Task aus) und `:app` (Android, Compose, Media3). Gebaut und geprüft wird auf GitHub
 Actions (`.github/workflows/android.yml`), weil dort JDK, Android-SDK und Netzzugang vorhanden sind;
 das Debug-APK liegt als Artefakt am Lauf. In der App: Katalogsuche, `CaptureService` (`dataSync`,
-Benachrichtigung mit Stop, `CaptureSupervisor` im Worker-Thread), Live-Status und eine Bibliothek
-mit ExoPlayer. Noch ohne Einstellungen, Room, MediaStore-Export und Live-Player.
+Benachrichtigung mit Stop, `CaptureSupervisor` im Worker-Thread), Live-Status, eine Bibliothek mit
+ExoPlayer (Titel/Künstler aus dem ID3-Tag, `MIX`/`SHOW`-Etikett), der **MediaStore-Export** nach
+`Music/RadioGrab/<Datum>/` (API 29+ mit `IS_PENDING`, Legacy-Pfad mit `MediaScannerConnection`) und
+Einstellungen für Schnitt/Stations-API/Ablage. Noch ohne Room, Live-Player und MediaCodec-Brücke.
 
-**Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), MediaStore-Export,
-AAC-/Ogg-/HLS-Pfad, Cover-Lookup, Ringpuffer für den Player, Deduplizierung — sowie aus M4b die
+**Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), SAF-Auto-Export,
+AAC-/Ogg-/HLS-Pfad, Cover-Anzeige in der Bibliothek, Ringpuffer für den Player, Deduplizierung — sowie aus M4b die
 die Player-Kapitel und der UI-Umschalter
 „Sendung als eine Datei / in Einzeltitel zerlegen“. Der **Cue-Sheet-/JSON-Export** und die
 **Nachlauf-Trennung** sind umgesetzt (`TracklistExport.kt`, `MixTailSplitter.kt`; beide von

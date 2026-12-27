@@ -63,12 +63,26 @@ fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = v
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
-            OutlinedButton(onClick = viewModel::refresh, enabled = !state.loading) {
-                Text("Aktualisieren")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = viewModel::exportAll,
+                    enabled = state.entries.isNotEmpty() && !state.exporting,
+                ) {
+                    Text(if (state.exporting) "Exportiere …" else "Alle exportieren")
+                }
+                OutlinedButton(onClick = viewModel::refresh, enabled = !state.loading) {
+                    Text("Aktualisieren")
+                }
             }
         }
 
         state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        Text(
+            "Aufnahmen liegen im App-Speicher; „Exportieren“ kopiert sie nach " +
+                "Musik/${MediaStoreExport.FOLDER} und macht sie damit für andere Player sichtbar.",
+            style = MaterialTheme.typography.bodySmall,
+        )
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
@@ -105,6 +119,12 @@ fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = v
                             val isCurrent = state.playing == entry.file
                             OutlinedButton(onClick = { viewModel.toggle(entry) }) {
                                 Text(if (isCurrent && state.isPlaying) "Pause" else "Abspielen")
+                            }
+                            OutlinedButton(
+                                onClick = { viewModel.export(listOf(entry)) },
+                                enabled = !state.exporting,
+                            ) {
+                                Text("Exportieren")
                             }
                             OutlinedButton(onClick = {
                                 pendingDelete = entry.file.absolutePath

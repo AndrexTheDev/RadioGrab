@@ -99,8 +99,23 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        Text("Ablage", style = MaterialTheme.typography.titleMedium)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                ToggleRow(
+                    title = "In den Musikordner kopieren",
+                    hint = "Jede fertige Aufnahme landet zusätzlich in Musik/" +
+                        MediaStoreExport.FOLDER + " — sichtbar für andere Player und am PC. " +
+                        "Die App behält ihre Arbeitsdatei.",
+                    checked = settings.autoExport,
+                    onChange = { value -> repository.update { it.copy(autoExport = value) } },
+                )
+            }
+        }
+
         Text(
-            "Änderungen gelten ab der nächsten Aufnahme.",
+            "Schnitt-Regeln und Stations-API gelten ab der nächsten Aufnahme; der Kopier-Schalter " +
+                "wirkt sofort.",
             style = MaterialTheme.typography.bodySmall,
         )
     }

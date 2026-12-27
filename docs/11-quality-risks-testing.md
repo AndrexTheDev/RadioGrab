@@ -182,8 +182,11 @@ W = Wahrscheinlichkeit, A = Auswirkung.
 
 ## 7. Offene Fragen (vor M1 zu beantworten)
 
-1. Sollen Aufnahmen **standardmäßig** in den MediaStore (sichtbar für andere Apps) oder app-intern
-   bleiben? (Datenschutz vs. Nutzen; Vorschlag: MediaStore an, aber Ordner klar benannt.)
+1. ~~Sollen Aufnahmen **standardmäßig** in den MediaStore (sichtbar für andere Apps) oder
+   app-intern bleiben?~~ **Entschieden (M1b):** beides — die **Arbeitsdatei** bleibt app-intern
+   (robust, keine Rechte-Fehler bei Nacht), und jede fertige Datei wird zusätzlich nach
+   `Music/RadioGrab/<Datum>/` kopiert. Standard **an**, im Ordner gleichen Namens, abschaltbar in
+   den Einstellungen (`docs/07` § 2a).
 2. Wird der „Auto-Recorder“ (Wunschliste) gebraucht? → rechtliche Frage, Kap. 01.6.
 3. Wie viele parallele Streams sind Produktanforderung? (Default 3, Setting max 6?)
 4. Soll ein Sender-Wechsel während einer laufenden Aufnahme erlaubt sein (Crossfade zwischen

@@ -203,11 +203,12 @@ Zwei Tabs, mehr braucht der Beweis der Kette nicht:
 | Tab | Inhalt | Stand |
 |---|---|---|
 | **Aufnehmen** | Statuskarte (läuft/bereit, Sender, Titel, Meldung, Dateien/Bytes), Suchfeld + Ergebnisliste aus dem Katalog, „Aufnehmen“/„Stoppen“ | implementiert |
-| **Bibliothek** | Aufnahmen (neueste zuerst) mit Zeit/Größe, Abspielen/Pause (Media3), Löschen mit Rückfrage | implementiert |
-| **Einstellungen** | Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), „DJ-Sets als eine Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“ | implementiert (wirkt ab der nächsten Aufnahme) |
+| **Bibliothek** | Aufnahmen (neueste zuerst) mit Titel/Künstler **aus dem ID3-Tag**, `MIX`/`SHOW`-Etikett, Zeit/Größe, Abspielen/Pause (Media3), „Exportieren“ (einzeln und alle), Löschen mit Rückfrage | implementiert |
+| **Einstellungen** | Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), „DJ-Sets als eine Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Ablage“: „In den Musikordner kopieren“ | implementiert (Schnitt ab der nächsten Aufnahme, Kopier-Schalter sofort) |
 
 Offen (Reihenfolge in `docs/10`): Player-Tab für **Live**-Radio (MediaSession, Lockscreen,
-Bluetooth), Zielordner/MediaStore-Export, „Cover einbetten“ und Cover in der Bibliothek,
+Bluetooth), SAF-Auto-Export in einen selbstgewählten Ordner, „Cover einbetten“ und Cover in der
+Bibliothek,
 Kapitel-/Cue-Anzeige für Sendungen, Favoriten/Verlauf (Room), „Needs review“, Widgets.
 
 ## 7b. DJ-Mixe und Sendungen in der Oberfläche (English Copy)

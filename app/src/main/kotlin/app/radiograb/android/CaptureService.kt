@@ -25,6 +25,9 @@ import app.radiograb.metadata.NowPlaying
 import app.radiograb.metadata.NowPlayingService
 import java.io.File
 import java.time.ZoneId
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Vordergrunddienst für **eine** laufende Aufnahme (`docs/06`, M1b).
@@ -37,11 +40,28 @@ import java.time.ZoneId
  * Der Dienst ist absichtlich dünn: Er kennt nur Start/Stop, die Benachrichtigung und den
  * Ereignis-Kanal zur UI. Die Arbeit selbst macht der JVM-Kern (`CaptureSupervisor`), der ohne
  * Android testbar bleibt.
+ *
+ * Neu in diesem Schnitt: jede **fertige** Datei wird auf einem eigenen Thread in den Musikordner
+ * kopiert (`MediaStoreExport`), wenn die Einstellung „In den Musikordner kopieren“ an ist.
+ * Absichtlich nicht im Aufnahme-Thread — ein Kopiervorgang darf den Socket nicht blockieren,
+ * sonst verliert der Stream Frames. Beim Beenden wartet der Dienst kurz auf laufende Kopien.
  */
 class CaptureService : Service() {
 
+    /** Momentaufnahme der Einstellung beim Start (gilt für diese Session). */
+    private var autoExport: Boolean = false
+
     private var supervisor: CaptureSupervisor? = null
     private var worker: Thread? = null
+
+    /** Zielordner der laufenden Session (Quelle für den Export). */
+    private var targetDir: File? = null
+
+    /** Kopien laufen hier — getrennt von Aufnahme und UI. */
+    private val exportExecutor: ExecutorService =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "radiograb-export").apply { isDaemon = true }
+        }
 
     /** Ein Registry-Objekt pro Dienst; die Connectoren sind zustandslos. */
     private val nowPlayingRegistry by lazy { ConnectorRegistry.defaults() }
@@ -69,6 +89,8 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         stopCapture(reason = "Dienst beendet")
+        exportExecutor.shutdown()
+        runCatching { exportExecutor.awaitTermination(EXPORT_SHUTDOWN_SECONDS, TimeUnit.SECONDS) }
         super.onDestroy()
     }
 
@@ -81,6 +103,8 @@ class CaptureService : Service() {
 
         val settings = SettingsRepository(this)
         val target = File(filesDir, "RadioGrab")
+        targetDir = target
+        autoExport = settings.state.value.autoExport
 
         // Stations-API nur, wenn der Nutzer sie will — und nur für *diesen* Sender.
         val nowPlaying: ((TrackInfo) -> NowPlaying?)? = if (settings.state.value.useStationApi) {
@@ -131,9 +155,34 @@ class CaptureService : Service() {
 
     private fun onCaptureEvent(event: CaptureEvent) {
         CaptureStatus.onEvent(event)
+        if (event is CaptureEvent.TrackFinished) exportWhenWanted(event)
         // Titel in die Benachrichtigung spiegeln — der Nutzer sieht, was gerade läuft.
         val line = CaptureStatus.describe(event) ?: return
         updateNotification(line)
+    }
+
+    // ---------------------------------------------------------------- Export
+
+    /**
+     * Kopiert die eben fertiggestellten Dateien (auch einen abgetrennten Nachlauf) in den
+     * Musikordner. Fehler bleiben hier: eine misslungene Kopie darf die Aufnahme nicht stören,
+     * und der Nutzer kann sie in der Bibliothek jederzeit nachholen.
+     */
+    private fun exportWhenWanted(event: CaptureEvent.TrackFinished) {
+        if (!autoExport) return
+        val dir = targetDir ?: return
+        val names = listOfNotNull(event.result.fileName) + event.result.extraFiles
+        val files = names.mapNotNull { name -> name.takeIf { it.isNotBlank() }?.let { File(dir, it) } }
+            .filter { it.isFile }
+        if (files.isEmpty()) return
+        runCatching {
+            exportExecutor.execute {
+                val context = applicationContext
+                files.forEach { file ->
+                    runCatching { MediaStoreExport.export(context, file, TrackTags.read(file)) }
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- Benachrichtigung
@@ -190,6 +239,9 @@ class CaptureService : Service() {
     companion object {
         private const val CHANNEL_ID = "capture"
         private const val NOTIFICATION_ID = 42
+
+        /** Wie lange der Dienst beim Beenden auf laufende Kopien wartet. */
+        private const val EXPORT_SHUTDOWN_SECONDS = 3L
         const val ACTION_STOP = "app.radiograb.action.STOP"
         const val EXTRA_URL = "app.radiograb.extra.URL"
         const val EXTRA_NAME = "app.radiograb.extra.NAME"

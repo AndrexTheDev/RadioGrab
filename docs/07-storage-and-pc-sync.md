@@ -52,6 +52,32 @@ Regeln:
   verbindlich sind die Werte im ID3-Tag der Datei. Der MediaStore-Eintrag ist Komfort
   (Sortierung/Anzeige), nicht die Quelle der Wahrheit.
 
+### 2a. Umsetzung in der App (Stand M1b/M4)
+
+`app/…/MediaStoreExport.kt` setzt § 2 um — bewusst **nach** dem Schließen der Datei, nie während
+der Aufnahme:
+
+* **API 29+:** `resolver.insert(Audio.Media.EXTERNAL_CONTENT_URI)` mit `RELATIVE_PATH =
+  Music/RadioGrab/<yyyy-MM-dd>`, `IS_PENDING=1`, Kopie in 64-kB-Blöcken, dann `IS_PENDING=0`.
+  Schlägt etwas fehl, wird der Eintrag wieder gelöscht (keine ewig „pending“ Datei).
+* **API 26–28:** weder `RELATIVE_PATH` noch `IS_PENDING` — deshalb Kopie nach
+  `getExternalFilesDir(DIRECTORY_MUSIC)/RadioGrab/<Tag>/` plus `MediaScannerConnection.scanFile()`.
+  Kein `WRITE_EXTERNAL_STORAGE`, kein Dialog (der in § 2 empfohlene Legacy-Weg).
+* **Idempotent:** vor dem Kopieren wird per `DISPLAY_NAME` + `RELATIVE_PATH` gesucht; existiert der
+  Eintrag, gilt er als „schon vorhanden“. „Alle exportieren“ in der Bibliothek darf also beliebig
+  oft laufen.
+* **Metadaten:** `TITLE`/`ARTIST`/`ALBUM`/`YEAR` kommen aus den ID3-Frames der Datei
+  (`TrackTags` liest den Block, den der Kern geschrieben hat); `ALBUM` fällt auf den Sender zurück
+  (§ 7.4 in `docs/05`). Verbindlich bleibt der Tag **in** der Datei.
+* **Woher der Tag-Ordner kommt:** aus dem Dateidatum, nicht aus „jetzt“ — ein Nachtexport nach
+  Mitternacht landet sonst im falschen Tag.
+* **Auslöser:** Einstellung „In den Musikordner kopieren“ (Default **an**, Antwort auf die offene
+  Frage in `docs/11` § 7); der Dienst exportiert jede fertige Datei auf einem eigenen Thread
+  (`radiograb-export`), die Bibliothek bietet „Exportieren“ je Datei und für alle.
+* **Offen:** SAF-Baum (§ 3) und eine persistente Export-Queue in Room (`exported_at`,
+  Wiederholung nach Fehlern) — heute ist der Export best-effort und wird beim nächsten Lauf
+  erneut versucht.
+
 ## 3. SAF-Auto-Export (der „Cloud ohne Cloud“-Trick)
 
 Der Nutzer wählt **einmal** einen Ordner (z. B. `Syncthing/RadioGrab` oder

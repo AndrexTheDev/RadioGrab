@@ -64,6 +64,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val playing: File? = null,
         val isPlaying: Boolean = false,
         val error: String? = null,
+        /** Läuft gerade ein Export? (Kopieren kann bei vielen Dateien dauern.) */
+        val exporting: Boolean = false,
+        /** Ergebniszeile nach einem Export, sonst `null`. */
+        val message: String? = null,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -129,6 +133,44 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 entries = if (deleted) it.entries.filterNot { e -> e.file == entry.file } else it.entries,
                 error = if (deleted) null else "Datei konnte nicht gelöscht werden.",
             )
+        }
+    }
+
+    // ---------------------------------------------------------------- Export (Musikordner)
+
+    /** Exportiert einzelne Einträge — oder mit `exportAll()` die ganze Bibliothek. */
+    fun export(entries: List<Entry>) {
+        if (entries.isEmpty() || _state.value.exporting) return
+        viewModelScope.launch {
+            _state.update { it.copy(exporting = true, message = null) }
+            val summary = withContext(Dispatchers.IO) { exportNow(entries) }
+            _state.update { it.copy(exporting = false, message = summary) }
+        }
+    }
+
+    fun exportAll() = export(_state.value.entries)
+
+    /** Blockiert nur den IO-Thread; idempotent, also beliebig oft ausführbar. */
+    private fun exportNow(entries: List<Entry>): String {
+        val context = getApplication<Application>()
+        var copied = 0
+        var skipped = 0
+        var failed = 0
+        for (entry in entries) {
+            runCatching { MediaStoreExport.export(context, entry.file, entry.tags) }
+                .onSuccess { if (it.skipped) skipped++ else copied++ }
+                .onFailure { failed++ }
+        }
+        return buildString {
+            append(
+                when {
+                    copied > 0 && skipped > 0 -> "$copied exportiert, $skipped schon vorhanden"
+                    copied > 0 -> "$copied exportiert (Musik/${MediaStoreExport.FOLDER})"
+                    skipped == entries.size -> "Alles lag schon in Musik/${MediaStoreExport.FOLDER}"
+                    else -> "Nichts exportiert"
+                },
+            )
+            if (failed > 0) append(" · $failed fehlgeschlagen")
         }
     }
 

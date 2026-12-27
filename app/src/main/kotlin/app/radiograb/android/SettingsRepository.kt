@@ -30,6 +30,12 @@ class SettingsRepository(context: Context) {
         val useStationApi: Boolean = true,
         /** Feste Intervalllänge für Sender ohne Metadaten. */
         val fixedIntervalMinutes: Int = 15,
+        /**
+         * Jede fertige Datei zusätzlich in den Musikordner kopieren (`MediaStoreExport`).
+         * Standard **an**: sonst findet der Nutzer seine Aufnahmen in keiner Musik-App und die
+         * App wirkt „leer“ (Antwort auf die offene Frage in `docs/11` § 7).
+         */
+        val autoExport: Boolean = true,
     )
 
     private val _state = MutableStateFlow(load())
@@ -43,6 +49,7 @@ class SettingsRepository(context: Context) {
         splitShowTail = prefs.getBoolean(KEY_SPLIT_SHOW_TAIL, true),
         useStationApi = prefs.getBoolean(KEY_STATION_API, true),
         fixedIntervalMinutes = prefs.getInt(KEY_FIXED_INTERVAL, 15).coerceIn(1, 180),
+        autoExport = prefs.getBoolean(KEY_AUTO_EXPORT, true),
     )
 
     fun update(transform: (Settings) -> Settings) {
@@ -53,6 +60,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_SPLIT_SHOW_TAIL, next.splitShowTail)
             .putBoolean(KEY_STATION_API, next.useStationApi)
             .putInt(KEY_FIXED_INTERVAL, next.fixedIntervalMinutes.coerceIn(1, 180))
+            .putBoolean(KEY_AUTO_EXPORT, next.autoExport)
             .apply()
         _state.value = next
     }
@@ -73,5 +81,6 @@ class SettingsRepository(context: Context) {
         private const val KEY_SPLIT_SHOW_TAIL = "split_show_tail"
         private const val KEY_STATION_API = "station_api"
         private const val KEY_FIXED_INTERVAL = "fixed_interval_minutes"
+        private const val KEY_AUTO_EXPORT = "auto_export"
     }
 }

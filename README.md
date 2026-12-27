@@ -113,13 +113,21 @@ Was die App in diesem Schnitt kann:
   (Stop-Aktion) — die Arbeit macht `CaptureSupervisor` im Worker-Thread, also derselbe Code, der
   im Kern getestet ist.
 * **Status live**: Verbindung, aktueller Titel, erkannte Sendung, fertige Dateien/Bytes.
-* **Bibliothek**: Aufnahmen auflisten, abspielen/pausieren (Media3/ExoPlayer), löschen.
+* **Bibliothek**: Aufnahmen auflisten — Titel und Künstler aus dem **ID3-Tag** (nicht aus dem
+  Dateinamen), Etikett `MIX`/`SHOW` bei Sendungen — abspielen/pausieren (Media3/ExoPlayer),
+  exportieren, löschen.
+* **Export in den Musikordner**: jede fertige Datei wird (abschaltbar) nach
+  `Music/RadioGrab/<Datum>/` kopiert — auf API 29+ über `MediaStore` mit `IS_PENDING`-Trick, auf
+  API 26–28 in den app-eigenen Musikordner plus `MediaScannerConnection`. Idempotent: was schon
+  dort liegt, wird nicht erneut kopiert. Die Arbeitsdatei bleibt app-intern.
 * **Einstellungen**: Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), „DJ-Sets als eine
-  Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“ — wirksam ab der nächsten Aufnahme.
+  Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „In den Musikordner kopieren“ — die
+  Schnittregeln wirken ab der nächsten Aufnahme.
 
-Noch nicht drin (Reihenfolge siehe `docs/10`): Zielordner/MediaStore-Export, Favoriten und Verlauf
-(Room), Player für **Live**-Radio (MediaSession/Lockscreen/Auto), Cover in der Bibliothek,
-Kapitel-Anzeige für Sendungen, Zuverlässigkeits-Feinheiten des Dienstes (UIDT, `onTimeout`).
+Noch nicht drin (Reihenfolge siehe `docs/10`): SAF-Auto-Export in einen selbstgewählten Ordner,
+Favoriten und Verlauf (Room), Player für **Live**-Radio (MediaSession/Lockscreen/Auto), Cover in der
+Bibliothek, Kapitel-Anzeige für Sendungen, Zuverlässigkeits-Feinheiten des Dienstes (UIDT,
+`onTimeout`).
 
 ## Kurzfassung in fünf Sätzen
 

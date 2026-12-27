@@ -77,6 +77,9 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   (implementiert).
 * Room-Schema, Tagesansicht, Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“,
   Dedup + „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag (offen).
+* Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
+  Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
+  `MIX`/`SHOW`, Abspielen/Pause/Löschen, Export einzeln und für alle.
 
 **Akzeptanz:** 30 zufällige Sender → ≥ 80 % der Tracks haben Artist **und** Title, ≥ 50 % ein
 Album; Cover-Rate ≥ 60 % bei Musiksendern; kein Track bricht wegen eines Lookup-Fehlers ab;
@@ -116,7 +119,9 @@ liefert exakt das alte Verhalten.
 
 * Schedules (einmalig/wöchentlich, über Mitternacht, mehrere Sender), `setAlarmClock` +
   `SCHEDULE_EXACT_ALARM`-Flow + Boot-Rebuild.
-* MediaStore-Export, SAF-Auto-Export, LAN-HTTP-Server mit QR + ZIP, „Open on computer“.
+* MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
+  für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export, LAN-HTTP-Server mit QR + ZIP,
+  „Open on computer“.
 * AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
 * Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
 
