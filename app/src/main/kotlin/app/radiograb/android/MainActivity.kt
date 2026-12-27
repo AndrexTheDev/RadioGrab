@@ -15,27 +15,36 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.radiograb.capture.StationRef
 
 /**
- * Einstieg der App: Senderliste, Aufnahme Start/Stop, Live-Status.
+ * Einstieg der App: Sender suchen, aufnehmen, Status sehen.
  *
- * Der erste Schnitt ist bewusst klein — er beweist die Kette **Oberfläche → Vordergrunddienst →
- * JVM-Kern → Datei**. Senderkatalog, Bibliothek, Player und Einstellungen folgen als eigene
- * Bildschirme (Roadmap `docs/10`), die Datenmodelle dafür liegen schon im Kern.
+ * Der erste Schnitt beweist die Kette **Oberfläche → Katalog (Netz) → Vordergrunddienst →
+ * JVM-Kern → Datei**. Ohne Netz bleibt die App benutzbar (Beispiel-Sender), weil eine
+ * Radiorecorder-App, die offline nicht startet, im Zug unbrauchbar ist.
  */
 class MainActivity : ComponentActivity() {
 
@@ -49,43 +58,32 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             MaterialTheme {
-                RadioGrabScreen(
-                    stations = DEMO_STATIONS,
-                    onStart = { station -> CaptureService.start(this, station) },
-                    onStop = { CaptureService.stop(this) },
-                )
+                RadioGrabApp()
             }
         }
     }
-
-    companion object {
-        /**
-         * Bis der Katalog (M2) im UI hängt, sind das echte, frei empfangbare Ströme — genug, um
-         * Aufnahme, Reconnect und Titelliste auf einem Gerät zu prüfen.
-         */
-        val DEMO_STATIONS = listOf(
-            StationRef("demo-jazz", "Radio Example (Demo)", "http://stream.example/jazz"),
-            StationRef("demo-talk", "Radio Example Talk", "http://stream.example/talk"),
-        )
-    }
 }
 
-@Composable
-private fun RadioGrabScreen(
-    stations: List<StationRef>,
-    onStart: (StationRef) -> Unit,
-    onStop: () -> Unit,
-) {
-    val status by CaptureStatus.state.collectAsState()
+private val DEMO_STATIONS = listOf(
+    StationRef("demo-jazz", "Radio Example (Demo)", "http://stream.example/jazz"),
+    StationRef("demo-talk", "Radio Example Talk", "http://stream.example/talk"),
+)
 
-    Scaffold(
-        topBar = { TopAppBar(title = { Text("RadioGrab") }) },
-    ) { padding ->
+@Composable
+private fun RadioGrabApp(viewModel: StationViewModel = viewModel()) {
+    val status by CaptureStatus.state.collectAsState()
+    val catalog by viewModel.state.collectAsState()
+    val context = LocalContext.current
+
+    // Erster Aufruf: beliebte Sender; scheitert das (kein Netz), bleiben die Beispiel-Sender.
+    LaunchedEffect(Unit) { viewModel.loadPopular() }
+
+    Scaffold(topBar = { TopAppBar(title = { Text("RadioGrab") }) }) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp),
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             StatusCard(
@@ -99,39 +97,97 @@ private fun RadioGrabScreen(
             )
 
             if (status.running) {
-                Button(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { CaptureService.stop(context) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Aufnahme stoppen")
                 }
             }
 
-            Text("Sender", style = MaterialTheme.typography.titleMedium)
-
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(stations) { station ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(station.name, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    station.streamUrl,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = { onStart(station) },
-                                enabled = !status.running,
-                            ) {
-                                Text("Aufnehmen")
-                            }
-                        }
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = catalog.query,
+                    onValueChange = viewModel::onQueryChange,
+                    label = { Text("Sender suchen") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { viewModel.search() }),
+                )
+                OutlinedButton(onClick = { viewModel.search() }, enabled = !catalog.loading) {
+                    Text("Suchen")
                 }
+            }
+
+            if (catalog.loading) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.padding(4.dp))
+                    Text("Lade Sender …", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+
+            catalog.error?.let { message ->
+                Text(message, style = MaterialTheme.typography.bodySmall)
+            }
+
+            val stations = if (catalog.stations.isEmpty() && !catalog.fromCatalog) {
+                DEMO_STATIONS
+            } else {
+                catalog.stations.map(StationViewModel::toStationRef)
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(stations, key = { it.uuid + it.streamUrl }) { station ->
+                    StationRow(
+                        station = station,
+                        enabled = !status.running,
+                        onRecord = { CaptureService.start(context, station) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StationRow(
+    station: StationRef,
+    enabled: Boolean,
+    onRecord: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    station.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    station.streamUrl,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            OutlinedButton(onClick = onRecord, enabled = enabled) {
+                Text("Aufnehmen")
             }
         }
     }
@@ -163,6 +219,8 @@ private fun StatusCard(
                 Text(
                     listOfNotNull(artist, title).joinToString(" – ").ifEmpty { "warte auf Titel …" },
                     style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Text(message, style = MaterialTheme.typography.bodySmall)
