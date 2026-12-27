@@ -98,7 +98,10 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   (implementiert).
 * **Room-Grundgerüst (implementiert):** `RecordingEntity`/`RecordingDao`/`RadioGrabDatabase` —
   Metadaten-Cache plus `exportedAtMs`, `playCount`, `lastPlayedAtMs`, `needsReview`; Abgleich mit
-  dem Dateisystem bei jedem `refresh()` (`docs/07` § 1a). **Offen:** Tagesansicht,
+  dem Dateisystem bei jedem `refresh()` (`docs/07` § 1a). **Verlauf implementiert:**
+  `SessionEntity`/`SessionDao` (Version 2), geschrieben vom Dienst beim Beenden, angezeigt als
+  „Letzte Sitzungen“ im Aufnahme-Tab (`SessionsViewModel`, `prune` bei 200 Zeilen). **Offen:**
+  Tagesansicht,
   Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“ füllen (Confidence), Dedup +
   „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag.
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
