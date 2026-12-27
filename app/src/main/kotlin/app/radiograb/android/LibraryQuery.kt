@@ -1,5 +1,6 @@
 package app.radiograb.android
 
+import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -33,10 +34,6 @@ data class LibraryGroupRow(val label: String, val count: Int)
 
 private val DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN)
 
-/** „26.12.2026“ — dieselbe Tagesbeschriftung wie im Ordnernamen (`docs/07`). */
-internal fun dayLabel(instant: java.time.Instant): String =
-    DAY_FORMAT.format(instant.atZone(ZoneId.systemDefault()))
-
 enum class LibrarySort(val label: String, val hint: String) {
     NEWEST("Neueste", "zuletzt aufgenommen zuerst"),
     OLDEST("Älteste", "älteste Aufnahme zuerst"),
@@ -45,6 +42,10 @@ enum class LibrarySort(val label: String, val hint: String) {
 }
 
 object LibraryQuery {
+
+    /** „26.12.2026“ — dieselbe Tagesbeschriftung wie im Ordnernamen (`docs/07`). */
+    fun dayLabel(instant: Instant): String =
+        DAY_FORMAT.format(instant.atZone(ZoneId.systemDefault()))
 
     /**
      * Filtert nach [query] (Titel, Künstler, Sender, Sendungstitel, Dateiname — Groß-/Kleinschreibung
