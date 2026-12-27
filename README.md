@@ -114,10 +114,12 @@ Was die App in diesem Schnitt kann:
   im Kern getestet ist.
 * **Status live**: Verbindung, aktueller Titel, erkannte Sendung, fertige Dateien/Bytes.
 * **Bibliothek**: Aufnahmen auflisten, abspielen/pausieren (Media3/ExoPlayer), löschen.
+* **Einstellungen**: Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), „DJ-Sets als eine
+  Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“ — wirksam ab der nächsten Aufnahme.
 
-Noch nicht drin (Reihenfolge siehe `docs/10`): Einstellungen (Ordner/Schnittmodus/Show-Schalter),
-MediaStore-Export, Favoriten (Room), Player für **Live**-Radio, Now-Playing-Polling im Dienst,
-Cover in der Bibliothek.
+Noch nicht drin (Reihenfolge siehe `docs/10`): Zielordner/MediaStore-Export, Favoriten und Verlauf
+(Room), Player für **Live**-Radio (MediaSession/Lockscreen/Auto), Cover in der Bibliothek,
+Kapitel-Anzeige für Sendungen, Zuverlässigkeits-Feinheiten des Dienstes (UIDT, `onTimeout`).
 
 ## Kurzfassung in fünf Sätzen
 

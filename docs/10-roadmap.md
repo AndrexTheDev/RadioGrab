@@ -101,8 +101,9 @@ behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Sc
   mit korrigierter Dauer und Kapitelzahl; aus per `splitShowTail = false` (`TailSplitTests`).
 * **Sonderfälle**: Sendung endet am Tagesende; Sender liefert keine Metadaten (bleibt
   `FIXED_INTERVAL` + Hinweis im UI); Sendername wechselt mitten im Set.
-* UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“, Anzeige der
-  erkannten Signale („Why is this one file?“), Badge `MIX`/`SHOW` in der Bibliothek.
+* UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“
+  (**implementiert** in den Einstellungen, samt „Nachlauf abtrennen“), Anzeige der erkannten
+  Signale („Why is this one file?“) und Badge `MIX`/`SHOW` in der Bibliothek (**offen**).
 * Akzeptanz-Messung: 10 echte Mix-Sendungen aufnehmen → ≥ 8 als **eine** Datei erkannt, keine
   Sendung zerlegt, ≤ 1 Fehlalarm bei einem normalen Musiksender über 6 h; Titelliste enthält
   ≥ 90 % der angesagten Titel mit Zeitmarke ±2 s.
