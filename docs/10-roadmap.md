@@ -58,11 +58,14 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
 
 * `PlaybackService` (Media3, LoadControl, WakeMode) **implementiert** (`app/…/PlaybackService.kt`,
   `mediaPlayback` + `MediaSession` + `ExoPlayer`, Default-Notification, `onTaskRemoved`-Regel;
-  vgl. `docs/06` § 2.1). Mini-Player über den Tabs und Vollbild-Player: **offen**.
+  vgl. `docs/06` § 2.1). **Mini-Leiste** über den Tabs **implementiert** (`MiniPlayer` in
+  `MainActivity`, geteilter `LivePlayerViewModel`). Vollbild-Player mit Slider: **offen**.
 * MediaSession-Integration **implementiert** (Lockscreen, Kopfhörer-/Bluetooth-Tasten kommen von
   Media3 mit), Android Auto (`automotive_app_desc.xml`) **offen**.
-* Sleep-Timer, „Play recordings“, Speed für Talk **offen**; Audio-Fokus und Noisy-Handling
-  (Kopfhörer raus → Pause) **implementiert**.
+* **Sleep-Timer implementiert** (15/30/60/90 min): die Uhr läuft im `PlaybackService`
+  (`Handler.postDelayed` → `player.pause()`), damit sie auch bei geschlossener App greift; die
+  Oberfläche setzt sie per Intent. „Play recordings“ und Speed für Talk **offen**. Audio-Fokus und
+  Noisy-Handling (Kopfhörer raus → Pause) **implementiert**.
 * Record-and-Listen über einen Socket (Ringpuffer + `RelayDataSource`) **optional**, sonst zwei
   Verbindungen (dokumentiert).
 

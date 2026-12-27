@@ -119,7 +119,9 @@ Was die App in diesem Schnitt kann:
 * **Live hören** (`mediaPlayback`-Dienst, Media3 `MediaSessionService`): Sender aus dem Katalog
   antippen und zuhören — mit Benachrichtigung, Lockscreen- und Kopfhörertasten; läuft weiter, wenn
   die App im Hintergrund ist. Aufnehmen und Mithören sind getrennte Dienste, also gleichzeitig
-  möglich.
+  möglich. **Mini-Leiste** über der Navigation (Titel, Play/Pause, Stop) und **Sleep-Timer**
+  (15/30/60/90 min) — die Uhr läuft im Dienst, nicht in der Oberfläche, und pausiert auch bei
+  geschlossener App.
 * **Absturz-Rettung**: bleibt nach einem Prozess-Kill oder dem Android-15-Zeitbudget (6 h) eine
   `*.part`-Datei liegen, wird sie beim nächsten Start zu einem abspielbaren Track
   (`RadioGrab/_recovered/…`); die unterbrochene Sitzung erscheint als Karte mit „Fortsetzen“.

@@ -4,7 +4,10 @@
 
 package app.radiograb.android
 
+import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
@@ -24,10 +27,17 @@ import androidx.media3.session.MediaSessionService
  *
  * Die `MediaSession` ist absichtlich ohne eigene Activity-Kopplung: `MediaSessionService` baut die
  * Benachrichtigung selbst (`DefaultMediaNotificationProvider`).
+ *
+ * Der **Sleep-Timer** läuft hier und nicht in der Oberfläche: Wer einschläft, hat die App längst
+ * zu — ein Timer im ViewModel würde mit der Activity sterben. Die Oberfläche schickt nur einen
+ * Intent (`ACTION_SLEEP_TIMER`, Minuten; `0` = aus), der Dienst stoppt die Wiedergabe selbst.
  */
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var sleepRunnable: Runnable? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -46,6 +56,27 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SLEEP_TIMER) {
+            scheduleSleepTimer(intent.getIntExtra(EXTRA_SLEEP_MINUTES, 0))
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    /** `0` oder negativ = Timer aus. */
+    private fun scheduleSleepTimer(minutes: Int) {
+        sleepRunnable?.let(handler::removeCallbacks)
+        sleepRunnable = null
+        if (minutes <= 0) return
+        val task = Runnable {
+            sleepRunnable = null
+            // Nur pausieren, nicht beenden: der Nutzer will morgens weiterspielen können.
+            mediaSession?.player?.pause()
+        }
+        sleepRunnable = task
+        handler.postDelayed(task, minutes * 60_000L)
+    }
+
     /**
      * „App aus dem Letzten entfernt“: läuft nichts, beendet sich der Dienst; läuft etwas, bleibt
      * er (der Nutzer hört ja zu). Kein `stopSelf()` bei laufender Wiedergabe — das ist der häufigste
@@ -59,11 +90,26 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        sleepRunnable?.let(handler::removeCallbacks)
+        sleepRunnable = null
         mediaSession?.run {
             player.release()
             release()
         }
         mediaSession = null
         super.onDestroy()
+    }
+
+    companion object {
+        const val ACTION_SLEEP_TIMER = "app.radiograb.action.SLEEP_TIMER"
+        const val EXTRA_SLEEP_MINUTES = "app.radiograb.extra.SLEEP_MINUTES"
+
+        /** Sleep-Timer setzen (Minuten, `0` = aus). Die Wiedergabe stoppt der Dienst selbst. */
+        fun setSleepTimer(context: Context, minutes: Int) {
+            val intent = Intent(context, PlaybackService::class.java)
+                .setAction(ACTION_SLEEP_TIMER)
+                .putExtra(EXTRA_SLEEP_MINUTES, minutes)
+            context.startService(intent)
+        }
     }
 }

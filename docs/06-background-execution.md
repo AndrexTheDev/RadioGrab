@@ -43,7 +43,9 @@ ist die Android-17-Härtung **strukturell erfüllt** (Google empfiehlt genau das
 (Audio-Fokus an, „Kopfhörer raus → Pause“), `MediaSession` ohne eigene Activity, Standard-
 Benachrichtigung von Media3. `onTaskRemoved` beendet den Dienst **nur**, wenn nichts läuft (der
 häufigste Fehler an dieser Stelle). Die Oberfläche hält keinen Player, sondern einen
-`MediaController` (`LivePlayerViewModel`) — deshalb überlebt die Wiedergabe den Activity-Tod.
+`MediaController` (`LivePlayerViewModel`) — deshalb überlebt die Wiedergabe den Activity-Tod. Der
+**Sleep-Timer** liegt aus demselben Grund im Dienst (`onStartCommand` → `Handler.postDelayed` →
+`player.pause()`): ein Timer im ViewModel würde mit der Activity sterben.
 Abweichung zur Skizze oben: die Klasse heißt `PlaybackService` (ohne `.playback.`-Paket), damit
 Dienst, Session und UI in einem Paket liegen.
 

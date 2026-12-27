@@ -37,6 +37,8 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
         val playing: Boolean = false,
         val buffering: Boolean = false,
         val error: String? = null,
+        /** Gesetzter Sleep-Timer in Minuten (`null` = aus). Die Uhr läuft im Dienst. */
+        val sleepMinutes: Int? = null,
     ) {
         val statusLabel: String
             get() = when {
@@ -49,6 +51,8 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
             }
 
         val hasStation: Boolean get() = station != null
+
+        val sleepLabel: String? get() = sleepMinutes?.let { "Sleep-Timer: $it min" }
     }
 
     private val _state = MutableStateFlow(UiState())
@@ -146,6 +150,16 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
             }
             else -> player.play()
         }
+    }
+
+    /**
+     * Sleep-Timer setzen (`0` = aus). Der Timer läuft im [PlaybackService] — die Wiedergabe stoppt
+     * also auch dann, wenn die App längst geschlossen ist.
+     */
+    fun setSleepTimer(minutes: Int) {
+        if (!_state.value.hasStation && minutes > 0) return
+        PlaybackService.setSleepTimer(getApplication(), minutes)
+        _state.update { it.copy(sleepMinutes = minutes.takeIf { value -> value > 0 }) }
     }
 
     fun stop() {

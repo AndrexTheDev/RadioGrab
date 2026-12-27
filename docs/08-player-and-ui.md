@@ -199,16 +199,18 @@ Alles andere (Genre, Station, Roh-Titel) unter „Advanced“.
 ## 7a. Umsetzungsstand des ersten UI-Schnitts
 
 Vier Tabs; jeder ist ein eigener Bildschirm (`LivePlayerScreen`, `RecordScreen`, `LibraryScreen`,
-`SettingsScreen`), die Navigation ist eine `NavigationBar` über einem `Scaffold`.
+`SettingsScreen`), die Navigation ist eine `NavigationBar` über einem `Scaffold` — darüber eine
+**Mini-Leiste** (`MiniPlayer`), die erscheint, sobald ein Sender live läuft und man einen anderen
+Tab ansieht.
 
 | Tab | Inhalt | Stand |
 |---|---|---|
-| **Live** | Sender suchen/antippen, Favoriten oben, „Live hören“ (MediaController → `PlaybackService`), Statuszeile (verbindet/puffert/läuft/pausiert), Abspielen/Pause und Stop | implementiert (MediaSession: Benachrichtigung, Lockscreen, Kopfhörertasten) |
+| **Live** | Sender suchen/antippen, Favoriten oben, „Live hören“ (MediaController → `PlaybackService`), Statuszeile (verbindet/puffert/läuft/pausiert), Abspielen/Pause, Stop, **Sleep-Timer** 15/30/60/90 min | implementiert (MediaSession: Benachrichtigung, Lockscreen, Kopfhörertasten) |
 | **Aufnehmen** | Statuskarte (läuft/bereit, Sender, Titel, Meldung, Dateien/Bytes), Suchfeld + Ergebnisliste aus dem Katalog (mit „☆/★“ für Favoriten), Favoriten ganz oben, „Aufnehmen“/„Stoppen“ | implementiert |
 | **Bibliothek** | Aufnahmen (neueste zuerst) mit **Cover** und Titel/Künstler **aus dem ID3-Tag**, `MIX`/`SHOW`-Etikett, Zeit/Größe/Kapitelzahl, Abspielen/Pause (Media3), „Kapitel“ (Dialog, Tipp springt an die Stelle), „Exportieren“ (einzeln und alle), Löschen mit Rückfrage | implementiert |
 | **Einstellungen** | Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), „DJ-Sets als eine Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“: Musikordner + eigener SAF-Ordner (mit „Ordner wählen“/„Entfernen“) | implementiert (Schnitt ab der nächsten Aufnahme, Kopier-Schalter sofort) |
 
-Offen (Reihenfolge in `docs/10`): Mini-Player über den Tabs, Sleep-Timer/Tempo, Android Auto,
+Offen (Reihenfolge in `docs/10`): Vollbild-Player mit Slider, Tempo-Regler für Talk, Android Auto,
 Cover aus MusicBrainz/CAA (zweite Quelle),
 eigene Sendungs-Detailseite, Verlauf und Bibliotheks-DB (Room), „Needs review“, Widgets.
 

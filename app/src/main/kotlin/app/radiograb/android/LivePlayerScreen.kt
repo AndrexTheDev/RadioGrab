@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.radiograb.capture.StationRef
 
+/** Auswahl für den Sleep-Timer (Minuten). */
+private val SLEEP_CHOICES = listOf(15, 30, 60, 90)
+
 /**
  * Live-Radio (M3): Sender wählen und **ohne** Aufnahme zuhören.
  *
@@ -81,6 +84,27 @@ fun LivePlayerScreen(
                         enabled = state.hasStation && !state.connecting,
                     ) {
                         Text("Stop")
+                    }
+                }
+                // Sleep-Timer: stoppt die Wiedergabe im Dienst, auch wenn die App zu ist.
+                Text(
+                    state.sleepLabel ?: "Sleep-Timer",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SLEEP_CHOICES.forEach { minutes ->
+                        OutlinedButton(
+                            onClick = { player.setSleepTimer(minutes) },
+                            enabled = state.hasStation,
+                        ) {
+                            Text("$minutes min")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { player.setSleepTimer(0) },
+                        enabled = state.sleepMinutes != null,
+                    ) {
+                        Text("Aus")
                     }
                 }
             }
