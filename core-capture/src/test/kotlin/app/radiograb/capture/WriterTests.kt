@@ -211,6 +211,62 @@ object WriterTests {
             T.check(File(dir, first).exists() && File(dir, second).exists(), "beide Dateien existieren")
         }
 
+        T.test("file: zu großes Cover kostet die Aufnahme nicht (Tag ohne Bild)") {
+            val dir = tempDir()
+            val built = Fixtures.icyMp3Stream(listOf(Fixtures.TrackSpec("Miles Davis - So What", 30)))
+            val (head, stream) = Fixtures.openIcy(built.bytes, 2_000)
+            // 200 kB „JPEG“ passen nie in die 64-kB-Reserve — der Writer muss das Bild weglassen,
+            // die Datei aber vollständig schreiben.
+            val hugeCover = ByteArray(200_000) { (it % 251).toByte() }
+            val engine = CaptureEngine(
+                audio = stream,
+                head = head,
+                station = Fixtures.station(),
+                writerFactory = FileTrackWriterFactory(
+                    directory = dir,
+                    naming = TrackNaming(zone = BERLIN),
+                    coverProvider = { hugeCover },
+                ),
+                policy = SplitPolicy(mode = SplitMode.METADATA, maxTrackMs = 0, splitAtDayBoundary = false, zone = BERLIN),
+                sessionStartEpochMs = SESSION_START,
+            )
+
+            val summary = engine.run()
+            T.eq(summary.trackCount, 1, "Aufnahme trotz zu großem Cover")
+            val file = File(dir, requireNotNull(summary.tracks[0].fileName))
+            val bytes = file.readBytes()
+            val tag = requireNotNull(Id3v23Reader.read(bytes))
+            T.eq(tag.sizeBytes, Id3v23Writer.DEFAULT_RESERVE_BYTES - 10, "Tag bleibt in der Reserve")
+            T.check(tag.cover == null, "kein Cover im Tag")
+            T.eq(tag.frames["TIT2"], "So What", "Titel trotzdem gesetzt")
+            val audioPart = bytes.copyOfRange(Id3v23Writer.DEFAULT_RESERVE_BYTES, bytes.size)
+            T.bytesEq(audioPart, built.audioBytes, "Audio komplett")
+        }
+
+        T.test("file: passendes Cover wird eingebettet") {
+            val dir = tempDir()
+            val built = Fixtures.icyMp3Stream(listOf(Fixtures.TrackSpec("Miles Davis - So What", 20)))
+            val (head, stream) = Fixtures.openIcy(built.bytes, 2_000)
+            val cover = ByteArray(4_000) { (it % 97).toByte() }
+            val engine = CaptureEngine(
+                audio = stream,
+                head = head,
+                station = Fixtures.station(),
+                writerFactory = FileTrackWriterFactory(
+                    directory = dir,
+                    naming = TrackNaming(zone = BERLIN),
+                    coverProvider = { cover },
+                ),
+                policy = SplitPolicy(mode = SplitMode.METADATA, maxTrackMs = 0, splitAtDayBoundary = false, zone = BERLIN),
+                sessionStartEpochMs = SESSION_START,
+            )
+
+            val summary = engine.run()
+            val file = File(dir, requireNotNull(summary.tracks[0].fileName))
+            val tag = requireNotNull(Id3v23Reader.read(file.readBytes()))
+            T.bytesEq(requireNotNull(tag.cover), cover, "Cover-Bytes im Tag")
+        }
+
         T.test("file: leerer Stream hinterlässt keine Dateien") {
             val dir = tempDir()
             val (head, stream) = Fixtures.openIcy(ByteArray(0), 2_000)

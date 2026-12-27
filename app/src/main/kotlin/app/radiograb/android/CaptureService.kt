@@ -21,6 +21,7 @@ import app.radiograb.capture.StreamOpener
 import app.radiograb.capture.TrackInfo
 import app.radiograb.capture.TrackNaming
 import app.radiograb.metadata.ConnectorRegistry
+import app.radiograb.metadata.CoverStore
 import app.radiograb.metadata.NowPlaying
 import app.radiograb.metadata.NowPlayingService
 import java.io.File
@@ -41,26 +42,41 @@ import java.util.concurrent.TimeUnit
  * Ereignis-Kanal zur UI. Die Arbeit selbst macht der JVM-Kern (`CaptureSupervisor`), der ohne
  * Android testbar bleibt.
  *
- * Neu in diesem Schnitt: jede **fertige** Datei wird auf einem eigenen Thread in den Musikordner
- * kopiert (`MediaStoreExport`), wenn die Einstellung „In den Musikordner kopieren“ an ist.
- * Absichtlich nicht im Aufnahme-Thread — ein Kopiervorgang darf den Socket nicht blockieren,
- * sonst verliert der Stream Frames. Beim Beenden wartet der Dienst kurz auf laufende Kopien.
+ * Zwei Nebenaufgaben laufen auf einem eigenen Thread, **nie** im Aufnahme-Thread (ein Netz- oder
+ * Kopiervorgang dort würde den Socket stehen lassen und Frames kosten):
+ *  * **Cover vorladen** — beim Titelwechsel wird das Stations-Cover geholt, verkleinert und in den
+ *    `CoverStore` gelegt. Beim Schließen der Datei liegt es damit schon auf der Platte.
+ *  * **Export** — jede fertige Datei wird in den Musikordner kopiert (`MediaStoreExport`), wenn die
+ *    Einstellung „In den Musikordner kopieren“ an ist.
+ *
+ * Beim Beenden wartet der Dienst kurz auf laufende Kopien, damit die letzte Datei nicht verloren
+ * geht.
  */
 class CaptureService : Service() {
 
-    /** Momentaufnahme der Einstellung beim Start (gilt für diese Session). */
+    /** Momentaufnahme der Einstellungen beim Start (gilt für diese Session). */
     private var autoExport: Boolean = false
+    private var embedCover: Boolean = false
 
     private var supervisor: CaptureSupervisor? = null
     private var worker: Thread? = null
 
-    /** Zielordner der laufenden Session (Quelle für den Export). */
+    /** Sender und Zielordner der laufenden Session. */
+    private var station: StationRef? = null
     private var targetDir: File? = null
 
-    /** Kopien laufen hier — getrennt von Aufnahme und UI. */
-    private val exportExecutor: ExecutorService =
+    /** Stations-API (nur wenn eingeschaltet) und Cover-Cache. */
+    private var stationApi: NowPlayingService? = null
+    private var coverStore: CoverStore? = null
+
+    /** Vom Vorladen gemerkte Cover-URL — beim Schließen der Datei wird nur noch die Platte gelesen. */
+    @Volatile
+    private var currentCoverUrl: String? = null
+
+    /** Cover-Vorladen und Export laufen hier — getrennt von Aufnahme und UI. */
+    private val backgroundExecutor: ExecutorService =
         Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "radiograb-export").apply { isDaemon = true }
+            Thread(runnable, "radiograb-cover-export").apply { isDaemon = true }
         }
 
     /** Ein Registry-Objekt pro Dienst; die Connectoren sind zustandslos. */
@@ -89,27 +105,42 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         stopCapture(reason = "Dienst beendet")
-        exportExecutor.shutdown()
-        runCatching { exportExecutor.awaitTermination(EXPORT_SHUTDOWN_SECONDS, TimeUnit.SECONDS) }
+        backgroundExecutor.shutdown()
+        runCatching { backgroundExecutor.awaitTermination(BACKGROUND_SHUTDOWN_SECONDS, TimeUnit.SECONDS) }
         super.onDestroy()
     }
 
     // ---------------------------------------------------------------- Aufnahme
 
-    private fun startCapture(station: StationRef) {
+    private fun startCapture(target: StationRef) {
         if (supervisor != null) return
-        startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.capture_running), station.name))
-        CaptureStatus.markStarted(station)
+        startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.capture_running), target.name))
+        CaptureStatus.markStarted(target)
 
         val settings = SettingsRepository(this)
-        val target = File(filesDir, "RadioGrab")
-        targetDir = target
+        val dir = File(filesDir, "RadioGrab")
+        station = target
+        targetDir = dir
         autoExport = settings.state.value.autoExport
+        embedCover = settings.state.value.embedCover
+        coverStore = CoverStore(File(filesDir, "covers"))
+        currentCoverUrl = null
 
         // Stations-API nur, wenn der Nutzer sie will — und nur für *diesen* Sender.
-        val nowPlaying: ((TrackInfo) -> NowPlaying?)? = if (settings.state.value.useStationApi) {
-            val service = NowPlayingService(nowPlayingRegistry)
-            val provider: (TrackInfo) -> NowPlaying? = { _ -> service.fetch(station) }
+        val api: NowPlayingService? =
+            if (settings.state.value.useStationApi) NowPlayingService(nowPlayingRegistry) else null
+        stationApi = api
+
+        val nowPlaying: ((TrackInfo) -> NowPlaying?)? = if (api != null) {
+            val provider: (TrackInfo) -> NowPlaying? = { _ -> api.fetch(target) }
+            provider
+        } else {
+            null
+        }
+
+        // Cover kommen heute aus der Stations-API; ohne sie gibt es keine Bild-URL.
+        val coverProvider: ((TrackInfo) -> ByteArray?)? = if (api != null && embedCover) {
+            val provider: (TrackInfo) -> ByteArray? = { _ -> cachedCover() }
             provider
         } else {
             null
@@ -118,8 +149,9 @@ class CaptureService : Service() {
         val running = CaptureSupervisor(
             opener = StreamOpener(IcyHttpClient(readTimeoutMs = 30_000)),
             writerFactory = FileTrackWriterFactory(
-                directory = target,
+                directory = dir,
                 naming = TrackNaming(zone = ZoneId.systemDefault()),
+                coverProvider = coverProvider,
                 nowPlaying = nowPlaying,
                 splitShowTail = settings.state.value.splitShowTail,
             ),
@@ -131,7 +163,7 @@ class CaptureService : Service() {
         supervisor = running
 
         worker = Thread({
-            val outcome = runCatching { running.run(station.streamUrl, station) }
+            val outcome = runCatching { running.run(target.streamUrl, target) }
             supervisor = null
             val message = when {
                 outcome.isFailure -> "Fehler: ${outcome.exceptionOrNull()?.message}"
@@ -155,11 +187,49 @@ class CaptureService : Service() {
 
     private fun onCaptureEvent(event: CaptureEvent) {
         CaptureStatus.onEvent(event)
-        if (event is CaptureEvent.TrackFinished) exportWhenWanted(event)
+        when (event) {
+            is CaptureEvent.SessionStarted -> prefetchCover()
+            is CaptureEvent.TrackStarted -> prefetchCover()
+            is CaptureEvent.TrackFinished -> exportWhenWanted(event)
+            else -> Unit
+        }
         // Titel in die Benachrichtigung spiegeln — der Nutzer sieht, was gerade läuft.
         val line = CaptureStatus.describe(event) ?: return
         updateNotification(line)
     }
+
+    // ---------------------------------------------------------------- Cover
+
+    /**
+     * Lädt das Cover des laufenden Titels **bevor** die Datei geschlossen wird. Der Puffer ist
+     * großzügig: Tracks dauern Minuten, der Download Sekunden. Schlägt es fehl, bleibt die Datei
+     * ohne Bild — kein Grund, die Aufnahme zu stören.
+     */
+    private fun prefetchCover() {
+        if (!embedCover) return
+        val api = stationApi ?: return
+        val current = station ?: return
+        val store = coverStore ?: return
+        runCatching {
+            backgroundExecutor.execute {
+                val nowPlaying = runCatching { api.fetch(current) }.getOrNull() ?: return@execute
+                val url = nowPlaying.coverUrl?.takeIf { it.isNotBlank() } ?: return@execute
+                currentCoverUrl = url
+                // Zweiter Aufruf trifft den Cache — pro Cover also genau ein Download.
+                val raw = runCatching { store.fetch(url) }.getOrNull() ?: return@execute
+                // Gleich klein ablegen: dann muss beim Tag-Schreiben nicht erneut komprimiert werden.
+                val small = CoverEncoder.shrink(raw)
+                if (small != null && small.size < raw.size) store.store(url, small)
+            }
+        }
+    }
+
+    /** Nur aus dem Cache — hier darf **kein** Netzverkehr entstehen (läuft im Aufnahme-Thread). */
+    private fun cachedCover(): ByteArray? = runCatching {
+        val url = currentCoverUrl ?: return null
+        val bytes = coverStore?.get(url) ?: return null
+        CoverEncoder.shrink(bytes) ?: bytes.takeIf { it.size <= CoverEncoder.MAX_EMBED_BYTES }
+    }.getOrNull()
 
     // ---------------------------------------------------------------- Export
 
@@ -176,7 +246,7 @@ class CaptureService : Service() {
             .filter { it.isFile }
         if (files.isEmpty()) return
         runCatching {
-            exportExecutor.execute {
+            backgroundExecutor.execute {
                 val context = applicationContext
                 files.forEach { file ->
                     runCatching { MediaStoreExport.export(context, file, TrackTags.read(file)) }
@@ -240,8 +310,8 @@ class CaptureService : Service() {
         private const val CHANNEL_ID = "capture"
         private const val NOTIFICATION_ID = 42
 
-        /** Wie lange der Dienst beim Beenden auf laufende Kopien wartet. */
-        private const val EXPORT_SHUTDOWN_SECONDS = 3L
+        /** Wie lange der Dienst beim Beenden auf laufende Cover-/Kopierarbeiten wartet. */
+        private const val BACKGROUND_SHUTDOWN_SECONDS = 3L
         const val ACTION_STOP = "app.radiograb.action.STOP"
         const val EXTRA_URL = "app.radiograb.extra.URL"
         const val EXTRA_NAME = "app.radiograb.extra.NAME"

@@ -28,6 +28,11 @@ class SettingsRepository(context: Context) {
         val splitShowTail: Boolean = true,
         /** Stations-API abfragen (Album/Cover, `docs/05` § 3). */
         val useStationApi: Boolean = true,
+        /**
+         * Cover aus der Stations-API in den ID3-Tag einbetten (`docs/05` § 7).
+         * Wirkt nur zusammen mit [useStationApi] — ohne sie gibt es keine Bild-URL.
+         */
+        val embedCover: Boolean = true,
         /** Feste Intervalllänge für Sender ohne Metadaten. */
         val fixedIntervalMinutes: Int = 15,
         /**
@@ -48,6 +53,7 @@ class SettingsRepository(context: Context) {
         detectShows = prefs.getBoolean(KEY_DETECT_SHOWS, true),
         splitShowTail = prefs.getBoolean(KEY_SPLIT_SHOW_TAIL, true),
         useStationApi = prefs.getBoolean(KEY_STATION_API, true),
+        embedCover = prefs.getBoolean(KEY_EMBED_COVER, true),
         fixedIntervalMinutes = prefs.getInt(KEY_FIXED_INTERVAL, 15).coerceIn(1, 180),
         autoExport = prefs.getBoolean(KEY_AUTO_EXPORT, true),
     )
@@ -59,6 +65,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_DETECT_SHOWS, next.detectShows)
             .putBoolean(KEY_SPLIT_SHOW_TAIL, next.splitShowTail)
             .putBoolean(KEY_STATION_API, next.useStationApi)
+            .putBoolean(KEY_EMBED_COVER, next.embedCover)
             .putInt(KEY_FIXED_INTERVAL, next.fixedIntervalMinutes.coerceIn(1, 180))
             .putBoolean(KEY_AUTO_EXPORT, next.autoExport)
             .apply()
@@ -80,6 +87,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_DETECT_SHOWS = "detect_shows"
         private const val KEY_SPLIT_SHOW_TAIL = "split_show_tail"
         private const val KEY_STATION_API = "station_api"
+        private const val KEY_EMBED_COVER = "embed_cover"
         private const val KEY_FIXED_INTERVAL = "fixed_interval_minutes"
         private const val KEY_AUTO_EXPORT = "auto_export"
     }

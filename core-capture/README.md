@@ -249,11 +249,11 @@ Unabhängig gegengeprüft (nicht Teil des Repos, nur zur Validierung gelaufen):
 | Kein AAC-/Ogg-/HLS-Pfad | AAC-Sender werden erkannt, aber nicht aufgezeichnet | `AdtsSplitter` (ADTS-Remux), HLS-Segmente (docs/03) |
 | `IcyHttpClient` ohne Proxy/HTTP-2/Cookies | reicht für Radioströme, nicht für Exoten | bei Bedarf nachrüsten |
 | Stille-Suche braucht `PcmDecoder` | Android: MediaCodec-Brücke fehlt (M1b) | `MediaCodecPcmDecoder` |
-| Kein Cover-Lookup | `APIC` bleibt leer, solange keiner einsetzt | `coverProvider` + Deezer/CAA (docs/05) |
+| Kein Cover-Lookup im Kern | `APIC` bleibt leer, solange der Aufrufer keinen `coverProvider` setzt (die App tut es, sobald die Stations-API eine Bild-URL liefert) | Cover aus MusicBrainz/CAA als zweite Quelle (docs/05 § 7.3) |
 | Ein Track = eine Datei, keine Deduplizierung | Wiederholungen erzeugen mehrere Dateien | Hash + `title/artist`-Vergleich (M2) |
 | Kein Ringpuffer für den Player | Player und Recorder teilen (noch) keinen Strom | `RingBufferDataSource` (M2) |
 | Reconnect verwirft den Rest des laufenden Titels | Der Titel endet beim Abbruch (`TRUNCATED`), der nächste startet neu | Pufferung der letzten 2 s + Zusammenführung (optional) |
-| Kein Cover-Download | Die API liefert `art`, die Datei bekommt (noch) kein `APIC` — der `coverProvider`-Haken existiert | `BitmapFactory` + Cache (M1b/M4) |
+| Zu großes Cover | Der Writer baut den Tag dann **ohne** Bild, die Aufnahme bleibt vollständig (Test in `WriterTests`) | Reserve erhöhen (kostet Platz je Datei) oder Bild kleiner skalieren (App: 48 kB) |
 | Spinitron/NPR/BBC/XML fehlen | Diese Sender fallen auf ICY bzw. den Custom-Connector zurück | XML-Pull-Parser + Token-Flow (M4) |
 | 15-s-Polling nicht im Kern | Der Kern hat den Abfragepunkt (`nowPlaying`), die Schleife fehlt | im Android-Dienst (M1b) |
 | Katalog ohne Cache | Jede Suche fragt das Netz (Rate-Limit 1/s) | 10-Minuten-Cache + Favoriten in Room (M2) |

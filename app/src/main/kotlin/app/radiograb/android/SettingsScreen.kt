@@ -96,6 +96,14 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     checked = settings.useStationApi,
                     onChange = { value -> repository.update { it.copy(useStationApi = value) } },
                 )
+                ToggleRow(
+                    title = "Cover einbetten",
+                    hint = "Holt das Sender-Cover (nur mit Stations-API), verkleinert es auf " +
+                        "${CoverEncoder.MAX_SIDE} px und schreibt es in die Datei. Ohne Cover " +
+                        "bleibt die Aufnahme trotzdem vollständig.",
+                    checked = settings.embedCover,
+                    onChange = { value -> repository.update { it.copy(embedCover = value) } },
+                )
             }
         }
 

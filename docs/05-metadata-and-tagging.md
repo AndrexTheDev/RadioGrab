@@ -242,8 +242,22 @@ Rest als Padding belassen. Kein zweiter Dateidurchlauf.
 **Umsetzungsstand (JVM-Kern):** `CoverStore` — Dateiname = SHA-1 der URL (`covers/<hash>.jpg`),
 Download über den vorhandenen HTTP-Client mit `User-Agent` (max. 3 MB), **nur JPEG** (`FF D8`, eine
 HTML-Fehlerseite wird verworfen), atomar über `.tmp` + Umbenennen, LRU-Ausbau bei 300 MB
-(`lastModified`), `get()` bedient die Bibliothek auch offline. Offen (Gerät): Skalieren auf 600×600
-mit `BitmapFactory` und das optionale Einbetten in `APIC` (Haken `coverProvider` existiert).
+(`lastModified`), `get()` bedient die Bibliothek auch offline.
+
+**Umsetzungsstand (App, M4):** Die Kette läuft jetzt durch —
+1. `CaptureService` lädt beim `SessionStarted`/`TrackStarted` das `NowPlaying` der Station und damit
+   die Cover-URL **im Voraus** (`backgroundExecutor`, nie im Aufnahme-Thread) in den `CoverStore`.
+2. `CoverEncoder` skaliert mit `BitmapFactory` (`inSampleSize`) auf max. **500 px** und senkt die
+   JPEG-Qualität (85→45), bis das Bild ≤ **48 kB** ist — verkleinert wird schon beim Vorladen
+   abgelegt, damit der Tag-Writer nichts rechnen muss.
+3. Beim Schließen der Datei liest der `coverProvider` **nur aus dem Cache** (kein Netzverkehr im
+   Aufnahme-Thread) und der Kern schreibt `APIC`. Passt das Bild nicht in die 64-kB-Reserve, wird
+   der Tag **ohne** Bild gebaut — die Aufnahme geht nie verloren (`FileTrackWriter`, Test
+   „zu großes Cover kostet die Aufnahme nicht“).
+4. Schalter: „Cover einbetten“ (Default an) + „Stations-API abfragen“; ohne Stations-API gibt es
+   keine Bild-URL (MusicBrainz/CAA als zweite Quelle bleibt offen).
+5. Bibliothek: das Cover kommt aus dem `APIC`-Frame der Datei (`TrackTags`) und wird als
+   Thumbnail (≤ 160 px) neben dem Titel angezeigt.
 
 ### 7.4 Wenn nichts gefunden wird
 

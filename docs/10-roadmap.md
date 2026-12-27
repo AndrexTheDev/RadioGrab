@@ -74,7 +74,12 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
 * MusicBrainz + CAA (implementiert, JVM): `MusicBrainzClient.search()` (Score ≥ 80, Artist-Ähnlichkeit,
   Dauer ±10 s, Release-Wahl) und `coverUrl()` (CAA, 404 = kein Cover), 1 Anfrage/s über
   `HostRateLimiter`; Cover-Download/-Cache als `CoverStore` (SHA-1-Dateiname, JPEG-Prüfung,
-  3-MB-Grenze, LRU 300 MB). **Offen:** Skalieren auf 600×600 mit `BitmapFactory` (Gerät).
+  3-MB-Grenze, LRU 300 MB).
+* **Cover-Kette in der App (implementiert):** Vorladen beim Titelwechsel, `CoverEncoder`
+  (500 px / ≤ 48 kB, JPEG-Qualität stufenweise), Einbetten als `APIC` aus dem Cache, Anzeige als
+  Thumbnail in der Bibliothek; zu große Bilder werden weggelassen statt die Aufnahme zu
+  gefährden (`docs/05` § 7.3). **Offen:** MusicBrainz/CAA als zweite Cover-Quelle, Skalieren auf
+  600×600 als Standard (heute 500 px wegen der 64-kB-Reserve).
 * Confidence (`Confidence.score`, Formel Kap. 05 § 10) und Dedup/Qualitätswahl (`Dedup`) sind
   implementiert; das Verdrahten in Room („Needs review“, Quarantäne) folgt mit der Bibliothek.
 * ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template

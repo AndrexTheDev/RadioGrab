@@ -258,7 +258,8 @@ ExoPlayer (Titel/Künstler aus dem ID3-Tag, `MIX`/`SHOW`-Etikett), der **MediaSt
 Einstellungen für Schnitt/Stations-API/Ablage. Noch ohne Room, Live-Player und MediaCodec-Brücke.
 
 **Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), SAF-Auto-Export,
-AAC-/Ogg-/HLS-Pfad, Cover-Anzeige in der Bibliothek, Ringpuffer für den Player, Deduplizierung — sowie aus M4b die
+AAC-/Ogg-/HLS-Pfad, Cover aus MusicBrainz/CAA (zweite Quelle), Ringpuffer für den Player,
+Deduplizierung — sowie aus M4b die
 die Player-Kapitel und der UI-Umschalter
 „Sendung als eine Datei / in Einzeltitel zerlegen“. Der **Cue-Sheet-/JSON-Export** und die
 **Nachlauf-Trennung** sind umgesetzt (`TracklistExport.kt`, `MixTailSplitter.kt`; beide von

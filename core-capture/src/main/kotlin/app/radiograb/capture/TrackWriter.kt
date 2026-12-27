@@ -194,9 +194,16 @@ class FileTrackWriter(
             apiArtist = apiMeta?.artist,
             apiTitle = apiMeta?.title,
         )
-        val tag = Id3v23Writer.buildTag(meta, coverProvider?.invoke(info), reservedTagBytes)
+        val cover = coverProvider?.invoke(info)
+        var tag = Id3v23Writer.buildTag(meta, cover, reservedTagBytes)
+        if (tag.size > reservedTagBytes) {
+            // Ein zu großes Cover darf niemals eine Aufnahme kosten: Der Tag wird dann ohne Bild
+            // gebaut. (Der Platz ist beim Anlegen der Datei reserviert — nachträglich wachsen kann
+            // er nicht, ohne die gesamte Datei zu verschieben.)
+            tag = Id3v23Writer.buildTag(meta, null, reservedTagBytes)
+        }
         require(tag.size <= reservedTagBytes) {
-            "ID3 tag (${tag.size} B) exceeds reserved space ($reservedTagBytes B) — Cover zu groß?"
+            "ID3 tag (${tag.size} B) exceeds reserved space ($reservedTagBytes B)"
         }
         RandomAccessFile(part, "rw").use { raf ->
             raf.seek(0)
