@@ -121,7 +121,8 @@ fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = v
         state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         Text(
             "Aufnahmen liegen im App-Speicher; „Exportieren“ kopiert sie nach " +
-                "Musik/${MediaStoreExport.FOLDER} und macht sie damit für andere Player sichtbar.",
+                "Musik/${MediaStoreExport.FOLDER} und/oder in den in den Einstellungen gewählten " +
+                "Ordner — damit sind sie für andere Player und am PC sichtbar.",
             style = MaterialTheme.typography.bodySmall,
         )
 

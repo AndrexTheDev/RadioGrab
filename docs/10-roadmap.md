@@ -138,8 +138,8 @@ liefert exakt das alte Verhalten.
 * Schedules (einmalig/wöchentlich, über Mitternacht, mehrere Sender), `setAlarmClock` +
   `SCHEDULE_EXACT_ALARM`-Flow + Boot-Rebuild.
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
-  für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export, LAN-HTTP-Server mit QR + ZIP,
-  „Open on computer“.
+  für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
+  `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server mit QR + ZIP, „Open on computer“ (**offen**).
 * AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
 * Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
 

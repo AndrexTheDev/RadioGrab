@@ -10,13 +10,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +41,16 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         SettingsRepository(context.applicationContext)
     }
     val settings by repository.state.collectAsState()
+
+    // SAF-Ordner: Auswahl über den Systemdialog, Freigabe wird persistent gespeichert.
+    var folderName by remember { mutableStateOf(SafExport.folderLabel(context)) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            SafExport.remember(context, uri)
+            folderName = SafExport.folderLabel(context)
+            repository.update { it.copy(exportToSaf = true) }
+        }
+    }
 
     Column(
         modifier = modifier
@@ -109,15 +125,45 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 
         Text("Ablage", style = MaterialTheme.typography.titleMedium)
         Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ToggleRow(
                     title = "In den Musikordner kopieren",
                     hint = "Jede fertige Aufnahme landet zusätzlich in Musik/" +
                         MediaStoreExport.FOLDER + " — sichtbar für andere Player und am PC. " +
                         "Die App behält ihre Arbeitsdatei.",
-                    checked = settings.autoExport,
-                    onChange = { value -> repository.update { it.copy(autoExport = value) } },
+                    checked = settings.exportToMediaStore,
+                    onChange = { value -> repository.update { it.copy(exportToMediaStore = value) } },
                 )
+                ToggleRow(
+                    title = "In einen eigenen Ordner kopieren",
+                    hint = "Für Syncthing/Nextcloud/SD-Karte: einmal Ordner wählen, danach legt " +
+                        "die App dort Tagesordner an. Läuft ohne Konto und ohne Cloud-SDK.",
+                    checked = settings.exportToSaf && folderName != null,
+                    onChange = { value -> repository.update { it.copy(exportToSaf = value) } },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        folderName?.let { "Ordner: $it" } ?: "Kein Ordner gewählt",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedButton(onClick = { pickFolder.launch(null) }) {
+                        Text(if (folderName == null) "Ordner wählen" else "Ändern")
+                    }
+                    if (folderName != null) {
+                        OutlinedButton(onClick = {
+                            SafExport.forget(context)
+                            folderName = null
+                            repository.update { it.copy(exportToSaf = false) }
+                        }) {
+                            Text("Entfernen")
+                        }
+                    }
+                }
             }
         }
 

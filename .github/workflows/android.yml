@@ -49,6 +49,11 @@ jobs:
           set -o pipefail
           gradle :core-capture:coreSelfTest --stacktrace --console=plain 2>&1 | tee gradle-core.log
 
+      - name: App-Unit-Tests (JVM, ohne Gerät)
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-test.log
+
       - name: App bauen (Debug)
         run: |
           set -o pipefail
@@ -65,7 +70,7 @@ jobs:
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
-          for log in gradle-core.log gradle-app.log; do
+          for log in gradle-core.log gradle-test.log gradle-app.log; do
             [ -f "$log" ] || continue
             echo "::group::$log"
             grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed)" -A3 "$log" \
@@ -82,6 +87,7 @@ jobs:
           name: reports
           path: |
             gradle-core.log
+            gradle-test.log
             gradle-app.log
             **/build/reports/**
             **/build/test-results/**

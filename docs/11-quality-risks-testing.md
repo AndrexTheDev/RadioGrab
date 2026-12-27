@@ -6,6 +6,7 @@
 |---|---|---|---|
 | **Unit (JVM)** | `StreamTitleParser`, `Mp3Header`, JunkFilter, ID3-Writer, Dateinamen-Sanitizer, Dedup-Logik, `HttpHeaderParser`, Ringpuffer | JUnit 5, Kotest, Property-Tests | ~55 % |
 | **Fixture/Integration (JVM)** | kompletter Capture-Lauf gegen `testdata/*.bin`, Golden-Files | JUnit + temporäre Ordner | ~15 % |
+| **App-Unit (JVM)** | JSON-Ablage (Favoriten/Sitzungs-Marker), Tag-Lesen (`TrackTags`), Export-Ziele und Tagesordner (`RecordingExport`, `MediaStoreExport.dayFolder`) | JUnit 4, `gradle :app:testDebugUnitTest` (in der CI) | wachsend |
 | **Instrumentiert (Gerät)** | MediaStore-Export, SAF, MediaCodec/MediaMuxer, Room-Migrationen, Service-Lifecycle | AndroidX Test, Robolectric für Teile | ~20 % |
 | **E2E / manuell** | echte Sender, Hintergrund, Doze, OEMs, Auto | Checkliste (Abschnitt 4) | ~10 % |
 

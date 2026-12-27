@@ -166,25 +166,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** Blockiert nur den IO-Thread; idempotent, also beliebig oft ausführbar. */
     private fun exportNow(entries: List<Entry>): String {
         val context = getApplication<Application>()
-        var copied = 0
-        var skipped = 0
-        var failed = 0
-        for (entry in entries) {
-            runCatching { MediaStoreExport.export(context, entry.file, entry.tags) }
-                .onSuccess { if (it.skipped) skipped++ else copied++ }
-                .onFailure { failed++ }
+        val settings = SettingsRepository(context).state.value
+        val targets = RecordingExport.Targets.of(context, settings)
+        if (!targets.any) {
+            return "Kein Exportziel aktiv — in den Einstellungen unter „Ablage“ einschalten."
         }
-        return buildString {
-            append(
-                when {
-                    copied > 0 && skipped > 0 -> "$copied exportiert, $skipped schon vorhanden"
-                    copied > 0 -> "$copied exportiert (Musik/${MediaStoreExport.FOLDER})"
-                    skipped == entries.size -> "Alles lag schon in Musik/${MediaStoreExport.FOLDER}"
-                    else -> "Nichts exportiert"
-                },
-            )
-            if (failed > 0) append(" · $failed fehlgeschlagen")
+        val summary = RecordingExport.run(context, entries.map { it.file }, targets) { file ->
+            TrackTags.read(file)
         }
+        val where = when {
+            targets.mediaStore && targets.saf -> "Musik/${MediaStoreExport.FOLDER} + eigener Ordner"
+            targets.mediaStore -> "Musik/${MediaStoreExport.FOLDER}"
+            else -> "eigener Ordner"
+        }
+        return summary.message(where) ?: "Nichts exportiert"
     }
 
     override fun onCleared() {

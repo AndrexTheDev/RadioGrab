@@ -80,6 +80,14 @@ der Aufnahme:
 
 ## 3. SAF-Auto-Export (der „Cloud ohne Cloud“-Trick)
 
+**Umsetzungsstand (App):** `app/…/SafExport.kt` — `ActivityResultContracts.OpenDocumentTree` in den
+Einstellungen, `takePersistableUriPermission` (Freigabe überlebt den Neustart), Schreiben über
+`DocumentsContract` (kein `DocumentFile`-Paket): Tagesordner wird gesucht oder angelegt
+(`<Tag>/<Dateiname>`), vorhandene Dateien werden **nicht** überschrieben (idempotent), eine
+entzogene Freigabe räumt sich selbst ab. Beide Ziele (MediaStore, SAF) laufen über
+`RecordingExport` — ein Ziel kann scheitern, ohne das andere zu verhindern. Kein SAF-SDK, kein
+OAuth, kein Konto.
+
 Der Nutzer wählt **einmal** einen Ordner (z. B. `Syncthing/RadioGrab` oder
 `Nextcloud/auto-upload`). Danach schreibt die App jede Datei dorthin; die Sync-App des Nutzers
 erledigt den Rest — kein OAuth, keine Server-Integration, keine Datenschutzfrage.

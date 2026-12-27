@@ -40,7 +40,13 @@ class SettingsRepository(context: Context) {
          * Standard **an**: sonst findet der Nutzer seine Aufnahmen in keiner Musik-App und die
          * App wirkt „leer“ (Antwort auf die offene Frage in `docs/11` § 7).
          */
-        val autoExport: Boolean = true,
+        val exportToMediaStore: Boolean = true,
+        /**
+         * Jede fertige Datei zusätzlich in den vom Nutzer gewählten SAF-Ordner kopieren
+         * (`SafExport`, `docs/07` § 3). Standard **aus**: ohne gewählten Ordner wäre es wirkungslos,
+         * und niemand soll ungefragt in einen fremden Baum schreiben.
+         */
+        val exportToSaf: Boolean = false,
     )
 
     private val _state = MutableStateFlow(load())
@@ -55,7 +61,8 @@ class SettingsRepository(context: Context) {
         useStationApi = prefs.getBoolean(KEY_STATION_API, true),
         embedCover = prefs.getBoolean(KEY_EMBED_COVER, true),
         fixedIntervalMinutes = prefs.getInt(KEY_FIXED_INTERVAL, 15).coerceIn(1, 180),
-        autoExport = prefs.getBoolean(KEY_AUTO_EXPORT, true),
+        exportToMediaStore = prefs.getBoolean(KEY_EXPORT_MEDIASTORE, true),
+        exportToSaf = prefs.getBoolean(KEY_EXPORT_SAF, false),
     )
 
     fun update(transform: (Settings) -> Settings) {
@@ -67,7 +74,8 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_STATION_API, next.useStationApi)
             .putBoolean(KEY_EMBED_COVER, next.embedCover)
             .putInt(KEY_FIXED_INTERVAL, next.fixedIntervalMinutes.coerceIn(1, 180))
-            .putBoolean(KEY_AUTO_EXPORT, next.autoExport)
+            .putBoolean(KEY_EXPORT_MEDIASTORE, next.exportToMediaStore)
+            .putBoolean(KEY_EXPORT_SAF, next.exportToSaf)
             .apply()
         _state.value = next
     }
@@ -89,6 +97,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_STATION_API = "station_api"
         private const val KEY_EMBED_COVER = "embed_cover"
         private const val KEY_FIXED_INTERVAL = "fixed_interval_minutes"
-        private const val KEY_AUTO_EXPORT = "auto_export"
+        // Schlüssel bewusst stabil ("auto_export"): alte Installationen behalten ihre Einstellung.
+        private const val KEY_EXPORT_MEDIASTORE = "auto_export"
+        private const val KEY_EXPORT_SAF = "export_to_saf"
     }
 }

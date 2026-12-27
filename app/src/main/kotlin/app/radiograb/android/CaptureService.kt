@@ -46,8 +46,8 @@ import java.util.concurrent.TimeUnit
  * Kopiervorgang dort würde den Socket stehen lassen und Frames kosten):
  *  * **Cover vorladen** — beim Titelwechsel wird das Stations-Cover geholt, verkleinert und in den
  *    `CoverStore` gelegt. Beim Schließen der Datei liegt es damit schon auf der Platte.
- *  * **Export** — jede fertige Datei wird in den Musikordner kopiert (`MediaStoreExport`), wenn die
- *    Einstellung „In den Musikordner kopieren“ an ist.
+ *  * **Export** — jede fertige Datei geht in die eingeschalteten Ziele (`RecordingExport`:
+ *    Musikordner und/oder ein vom Nutzer gewählter SAF-Ordner).
  *
  * Beim Beenden wartet der Dienst kurz auf laufende Kopien, damit die letzte Datei nicht verloren
  * geht.
@@ -55,7 +55,7 @@ import java.util.concurrent.TimeUnit
 class CaptureService : Service() {
 
     /** Momentaufnahme der Einstellungen beim Start (gilt für diese Session). */
-    private var autoExport: Boolean = false
+    private var exportTargets: RecordingExport.Targets = RecordingExport.Targets.NONE
     private var embedCover: Boolean = false
 
     private var supervisor: CaptureSupervisor? = null
@@ -129,7 +129,7 @@ class CaptureService : Service() {
         val dir = File(filesDir, "RadioGrab")
         station = target
         targetDir = dir
-        autoExport = settings.state.value.autoExport
+        exportTargets = RecordingExport.Targets.of(this, settings.state.value)
         embedCover = settings.state.value.embedCover
         interrupted = false
         SessionMarker.markStarted(this, target)
@@ -266,18 +266,16 @@ class CaptureService : Service() {
      * und der Nutzer kann sie in der Bibliothek jederzeit nachholen.
      */
     private fun exportWhenWanted(event: CaptureEvent.TrackFinished) {
-        if (!autoExport) return
+        if (!exportTargets.any) return
         val dir = targetDir ?: return
         val names = listOfNotNull(event.result.fileName) + event.result.extraFiles
         val files = names.mapNotNull { name -> name.takeIf { it.isNotBlank() }?.let { File(dir, it) } }
             .filter { it.isFile }
         if (files.isEmpty()) return
         runCatching {
+            val targets = exportTargets
             backgroundExecutor.execute {
-                val context = applicationContext
-                files.forEach { file ->
-                    runCatching { MediaStoreExport.export(context, file, TrackTags.read(file)) }
-                }
+                RecordingExport.run(applicationContext, files, targets) { file -> TrackTags.read(file) }
             }
         }
     }

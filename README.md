@@ -81,6 +81,8 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
 * `./tools/run-selftest.sh` — 176 Tests / 668 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `gradle :app:testDebugUnitTest` — App-Unit-Tests auf der JVM (JSON-Ablage, Tag-Lesen, Export-Logik);
+  läuft in der CI vor dem APK-Bau;
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
   Listen, Verbindungsabbrüche). `./tools/run-demo.sh` — nimmt einen synthetischen Sender auf und
   zeigt Dateien, Tags und Flags.
@@ -127,16 +129,19 @@ Was die App in diesem Schnitt kann:
   exportieren, löschen.
 * **Kapitel bei Sendungen**: `…​.tracklist.json` neben der Datei wird gelesen; „Kapitel“ öffnet die
   Titelliste, ein Tipp springt an die Stelle (Setzen der Startposition, kein hörbarer Sprung).
-* **Export in den Musikordner**: jede fertige Datei wird (abschaltbar) nach
-  `Music/RadioGrab/<Datum>/` kopiert — auf API 29+ über `MediaStore` mit `IS_PENDING`-Trick, auf
-  API 26–28 in den app-eigenen Musikordner plus `MediaScannerConnection`. Idempotent: was schon
-  dort liegt, wird nicht erneut kopiert. Die Arbeitsdatei bleibt app-intern.
+* **Export**: jede fertige Datei geht (abschaltbar) in **zwei** mögliche Ziele, beide idempotent —
+  nichts wird doppelt kopiert, die Arbeitsdatei bleibt in der App.
+  * **Musikordner** `Music/RadioGrab/<Datum>/` — API 29+ über `MediaStore` mit `IS_PENDING`-Trick,
+    API 26–28 in den app-eigenen Musikordner plus `MediaScannerConnection`.
+  * **Eigener Ordner** (SAF, `docs/07` § 3) — einmal `Syncthing/RadioGrab` oder
+    `Nextcloud/auto-upload` wählen, danach legt die App dort Tagesordner an: „Cloud ohne Cloud“,
+    ohne Konto und ohne SDK.
 * **Cover**: aus der Stations-API vorgeladen, auf 500 px / ≤ 48 kB verkleinert und in den ID3-Tag
   eingebettet (`APIC`) — die Bibliothek zeigt es neben dem Titel. Zu große Bilder werden
   weggelassen statt die Aufnahme zu gefährden.
 * **Einstellungen**: Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), „DJ-Sets als eine
-  Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „In den Musikordner
-  kopieren“ — die Schnittregeln wirken ab der nächsten Aufnahme.
+  Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“ (Musikordner,
+  eigener SAF-Ordner) — die Schnittregeln wirken ab der nächsten Aufnahme.
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): SAF-Auto-Export in einen selbstgewählten Ordner,
 Verlauf und Bibliotheks-Datenbank (Room), eigene URL/m3u-Import, Android-Auto-Manifest, Sleep-Timer
