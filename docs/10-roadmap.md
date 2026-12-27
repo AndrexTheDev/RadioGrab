@@ -217,6 +217,8 @@ Aufnahme starten und stoppen ohne Sicht.
   `:app:assembleRelease`, damit die Release-Konfiguration nicht unbemerkt kaputtgeht.
 * **Dark Mode implementiert:** `values-night/themes.xml` (Fenster-Theme) plus
   `darkColorScheme()`/`lightColorScheme()` nach Systemeinstellung.
+* **„Über“ implementiert:** Version, Apache-2.0-Volltext (aus Assets), Quellen/Komponenten und
+  Datenschutz-Kurzfassung in der App (`AboutInfo`, Dialoge in den Einstellungen).
 * **A11y angefangen:** Cover-Bilder haben TalkBack-Beschreibungen („Cover von …“). Offen: kompletter
   TalkBack-Durchlauf, 200 %-Schrift, Fokus-Reihenfolge, Lizenz-Screen.
 * R8/Minify bleibt aus, bis ein Gerätetest die Regeln belegen kann.
