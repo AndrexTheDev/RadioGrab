@@ -69,6 +69,14 @@ class CaptureService : Service() {
     private var stationApi: NowPlayingService? = null
     private var coverStore: CoverStore? = null
 
+    /**
+     * `true`, wenn die Sitzung **nicht** sauber zu Ende ging (Zeitbudget, Prozess-Kill, harter
+     * Fehler). Dann bleibt der Marker in [SessionMarker] stehen und die Oberfläche bietet
+     * „Fortsetzen“ an — siehe `docs/06` § 6.
+     */
+    @Volatile
+    private var interrupted: Boolean = false
+
     /** Vom Vorladen gemerkte Cover-URL — beim Schließen der Datei wird nur noch die Platte gelesen. */
     @Volatile
     private var currentCoverUrl: String? = null
@@ -123,6 +131,8 @@ class CaptureService : Service() {
         targetDir = dir
         autoExport = settings.state.value.autoExport
         embedCover = settings.state.value.embedCover
+        interrupted = false
+        SessionMarker.markStarted(this, target)
         coverStore = CoverStore(File(filesDir, "covers"))
         currentCoverUrl = null
 
@@ -165,6 +175,12 @@ class CaptureService : Service() {
         worker = Thread({
             val outcome = runCatching { running.run(target.streamUrl, target) }
             supervisor = null
+            if (outcome.isFailure) {
+                // Harter Fehler (nicht: normaler Sendeschluss) → Resume anbieten.
+                interrupted = true
+            } else {
+                SessionMarker.markStopped(this)
+            }
             val message = when {
                 outcome.isFailure -> "Fehler: ${outcome.exceptionOrNull()?.message}"
                 else -> "Beendet: ${outcome.getOrNull()?.endReason}"
@@ -176,6 +192,7 @@ class CaptureService : Service() {
     }
 
     private fun stopCapture(reason: String) {
+        if (!interrupted) SessionMarker.markStopped(this)
         supervisor?.stop()
         supervisor = null
         if (worker?.isAlive == true) worker?.interrupt()
@@ -196,6 +213,16 @@ class CaptureService : Service() {
         // Titel in die Benachrichtigung spiegeln — der Nutzer sieht, was gerade läuft.
         val line = CaptureStatus.describe(event) ?: return
         updateNotification(line)
+    }
+
+    /**
+     * Android 15 beendet `dataSync`-Dienste nach 6 h im 24-h-Fenster (`docs/06` § 1). Statt eines
+     * harten Kills durch das System beenden wir hier **selbst** und ordentlich: Datei schließen,
+     * Benachrichtigung aktualisieren, Marker stehen lassen (→ „Fortsetzen“ in der App).
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        interrupted = true
+        stopCapture(reason = "Zeitbudget erschöpft (Android-Limit für Hintergrundaufnahmen)")
     }
 
     // ---------------------------------------------------------------- Cover

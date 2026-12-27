@@ -118,6 +118,9 @@ Was die App in diesem Schnitt kann:
   antippen und zuhören — mit Benachrichtigung, Lockscreen- und Kopfhörertasten; läuft weiter, wenn
   die App im Hintergrund ist. Aufnehmen und Mithören sind getrennte Dienste, also gleichzeitig
   möglich.
+* **Absturz-Rettung**: bleibt nach einem Prozess-Kill oder dem Android-15-Zeitbudget (6 h) eine
+  `*.part`-Datei liegen, wird sie beim nächsten Start zu einem abspielbaren Track
+  (`RadioGrab/_recovered/…`); die unterbrochene Sitzung erscheint als Karte mit „Fortsetzen“.
 * **Status live**: Verbindung, aktueller Titel, erkannte Sendung, fertige Dateien/Bytes.
 * **Bibliothek**: Aufnahmen auflisten — Titel, Künstler und **Cover** aus dem **ID3-Tag** (nicht aus
   dem Dateinamen), Etikett `MIX`/`SHOW` bei Sendungen — abspielen/pausieren (Media3/ExoPlayer),

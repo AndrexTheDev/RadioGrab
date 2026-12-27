@@ -176,9 +176,21 @@ App-Prozess tot / Dienst beendet / Gerät neu gestartet
 
 **Umsetzungsstand:** Der Aufnahme-Dienst existiert als `CaptureService` (`app`) mit
 `foregroundServiceType="dataSync"`, gestartet aus einer Nutzeraktion (Button „Aufnehmen“), mit
-Benachrichtigung (Stop-Aktion, Titel-Spiegelung). Die `UIDT`-Variante (`RecordJobService`, API 34+)
-und die Fallback-Kette sind noch offen; `onTimeout`/`onDestroy` schreiben noch keinen Zustand in
-eine Datenbank (es gibt sie noch nicht).
+Benachrichtigung (Stop-Aktion, Titel-Spiegelung).
+
+Neu (M1b, Android-Seite der Recovery):
+* **`onTimeout(startId, fgsType)`** (API 35) ist überschrieben: Läuft das `dataSync`-Budget ab,
+  beendet sich die Aufnahme **selbst** und ordentlich (Datei schließen, Benachrichtigung
+  aktualisieren) statt vom System gekillt zu werden.
+* **`SessionMarker`** (JSON in `SharedPreferences`): merkt Sender und Startzeit, solange eine
+  Aufnahme läuft, und ob sie sauber endete. Nach Prozess-Kill, Zeitbudget oder hartem Fehler bleibt
+  der Marker „unrein“; bei normalem Stop/ Sitzungsende wird er abgeräumt.
+* **`RecoveryViewModel`** räumt beim App-Start auf: `PartRecovery.scan()` rettet `*.part`-Dateien
+  nach `RadioGrab/_recovered/…`, und eine unterbrochene Sitzung erscheint als Karte
+  „Aufnahme unterbrochen“ mit **Fortsetzen**/**Verwerfen**. Bewusst **kein** Auto-Resume: Ein FGS
+  darf nicht ohne Nutzeraktion aus dem Hintergrund starten.
+* **Offen:** die `UIDT`-Variante (`RecordJobService`, API 34+) samt Fallback-Kette, und das
+  Schreiben des Zustands in eine Datenbank (Room) — heute ist es `SharedPreferences`.
 
 Regeln:
 * **Nie** automatisch ohne Nutzerinteraktion einen FGS im Hintergrund neu starten (verboten).
@@ -188,8 +200,8 @@ Regeln:
   unknown.mp3`, `.part` erst danach löschen. Reste unter ~1 s werden nur aufgeräumt (abgebrochene
   Verbindung, kein Song). Schlägt die Rettung fehl, bleibt die `.part` liegen — Daten schlagen
   Ordnung.
-* `onTimeout` (API 35+) und `onDestroy` schreiben den State synchron (kleine Room-Transaktion,
-  < 20 ms).
+* `onTimeout` (API 35+) beendet die Aufnahme sauber; der Zustand liegt heute in
+  `SharedPreferences` (synchron, ein `apply()`), ab M5 in einer kleinen Room-Transaktion (< 20 ms).
 
 ## 7. Ressourcenbudget (Zielwerte, messbar)
 

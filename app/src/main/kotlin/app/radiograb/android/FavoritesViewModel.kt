@@ -4,8 +4,6 @@ import android.app.Application
 import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import app.radiograb.capture.StationRef
-import app.radiograb.json.Json
-import app.radiograb.json.JsonValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,41 +42,14 @@ class FavoritesViewModel(application: Application) : AndroidViewModel(applicatio
             (current + station).takeLast(MAX_ENTRIES)
         }
         _favorites.value = next
-        prefs.edit().putString(KEY, encode(next)).apply()
+        prefs.edit().putString(KEY, StationJson.encodeList(next)).apply()
     }
 
-    private fun load(): List<StationRef> {
-        val raw = prefs.getString(KEY, null) ?: return emptyList()
-        val root = Json.parseOrNull(raw) as? JsonValue.Arr ?: return emptyList()
-        return root.items.mapNotNull { item ->
-            val fields = item.asObject() ?: return@mapNotNull null
-            val url = (fields["url"] as? JsonValue.Str)?.value ?: return@mapNotNull null
-            if (url.isBlank()) return@mapNotNull null
-            val name = (fields["name"] as? JsonValue.Str)?.value ?: url
-            val uuid = (fields["uuid"] as? JsonValue.Str)?.value ?: url
-            StationRef(uuid = uuid, name = name, streamUrl = url)
-        }
-    }
+    private fun load(): List<StationRef> = StationJson.decodeList(prefs.getString(KEY, null))
 
     companion object {
         private const val NAME = "radiograb_favorites"
         private const val KEY = "stations"
         private const val MAX_ENTRIES = 200
-
-        /** JSON von Hand — drei Felder brauchen keinen Serialisierer. */
-        internal fun encode(stations: List<StationRef>): String =
-            stations.joinToString(prefix = "[", postfix = "]") { station ->
-                """{"uuid":${quote(station.uuid)},"name":${quote(station.name)},"url":${quote(station.streamUrl)}}"""
-            }
-
-        private fun quote(value: String): String {
-            val escaped = value
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", " ")
-                .replace("\r", " ")
-                .replace("\t", " ")
-            return "\"$escaped\""
-        }
     }
 }

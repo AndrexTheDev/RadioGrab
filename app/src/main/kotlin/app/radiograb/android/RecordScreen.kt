@@ -56,14 +56,18 @@ fun RecordScreen(
     modifier: Modifier = Modifier,
     viewModel: StationViewModel = viewModel(),
     favorites: FavoritesViewModel = viewModel(),
+    recovery: RecoveryViewModel = viewModel(),
 ) {
     val status by CaptureStatus.state.collectAsState()
     val catalog by viewModel.state.collectAsState()
     val favoriteStations by favorites.favorites.collectAsState()
+    val recoveryState by recovery.state.collectAsState()
     val context = LocalContext.current
 
     // Beim ersten Anzeigen beliebte Sender laden; scheitert das, bleiben Favoriten und Beispiele.
     LaunchedEffect(Unit) { viewModel.loadPopular() }
+    // Einmal pro Prozess: abgebrochene Aufnahmen retten, unterbrochene Sitzung melden.
+    LaunchedEffect(Unit) { recovery.onAppStart() }
 
     Column(
         modifier = modifier
@@ -85,6 +89,19 @@ fun RecordScreen(
             Button(onClick = { CaptureService.stop(context) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Aufnahme stoppen")
             }
+        }
+
+        recoveryState.session?.let { session ->
+            InterruptedCard(
+                stationName = session.station.name,
+                timeLabel = recoveryState.sessionTimeLabel,
+                onResume = { recovery.resume(context) },
+                onDismiss = recovery::dismiss,
+            )
+        }
+
+        recoveryState.message?.let { message ->
+            Text(message, style = MaterialTheme.typography.bodySmall)
         }
 
         Row(
@@ -163,6 +180,34 @@ fun RecordScreen(
                     onAction = { CaptureService.start(context, station) },
                     actionEnabled = !status.running,
                 )
+            }
+        }
+    }
+}
+
+/** Hinweis nach Prozess-Kill oder Zeitbudget: fortsetzen oder verwerfen (`docs/06` § 6). */
+@Composable
+private fun InterruptedCard(
+    stationName: String,
+    timeLabel: String,
+    onResume: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Aufnahme unterbrochen", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "$stationName · seit $timeLabel. Die Datei ist gesichert, es fehlt nur der Rest.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onResume) { Text("Fortsetzen") }
+                OutlinedButton(onClick = onDismiss) { Text("Verwerfen") }
             }
         }
     }

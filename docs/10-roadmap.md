@@ -27,8 +27,10 @@ Byte-Gleichheit der Frame-Bereiche, korrekte `StreamTitle`-Sequenz) — **ohne**
   Pause-Aktion, MediaStyle.
 * Reconnect-Backoff, Netzwerkwechsel (unmetered-Regel), Speicherwächter, Prozess-Tod-Recovery.
 * `.part`-Reparatur (implementiert, JVM: `PartRecovery` + `RecoveryTests`), `_recovered`-Ordner
-  (implementiert). Offen bleibt die Android-Seite: Erkennung „Aufnahme war aktiv“ nach dem Start,
-  `Resume?`-Angebot, Room-Transaktion in `onTimeout`.
+  (implementiert). Android-Seite (implementiert): `RecoveryViewModel` scannt beim App-Start und
+  rettet Reste, `SessionMarker` erkennt „Aufnahme war aktiv“ und die Oberfläche bietet
+  **Fortsetzen**/**Verwerfen**, `CaptureService.onTimeout` (API 35) beendet sauber. Offen:
+  Room-Transaktion statt `SharedPreferences` und der `UIDT`-Job.
 
 **Akzeptanz:** 2-h-Aufnahme über WLAN bei Screen-off ohne Lücke > 2 s; Flugmodus 60 s →
 automatische Fortsetzung; Prozess-Kill (`adb shell am force-stop`) → nach Neustart ein
