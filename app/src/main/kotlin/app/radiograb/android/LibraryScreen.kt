@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -79,6 +80,7 @@ private fun CoverBox(cover: ImageBitmap?) {
 fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
     var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
+    var chapterFile by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Beim Öffnen und nach jeder Aufnahme neu einlesen — das Verzeichnis ist klein.
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -155,8 +157,12 @@ fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = v
                                 )
                             }
                             Text(
-                                listOfNotNull(entry.timeLabel, entry.sizeLabel, entry.kindLabel)
-                                    .joinToString(" · "),
+                                listOfNotNull(
+                                    entry.timeLabel,
+                                    entry.sizeLabel,
+                                    entry.kindLabel,
+                                    entry.chapterLabel,
+                                ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Row(
@@ -168,6 +174,13 @@ fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = v
                                 val isCurrent = state.playing == entry.file
                                 OutlinedButton(onClick = { viewModel.toggle(entry) }) {
                                     Text(if (isCurrent && state.isPlaying) "Pause" else "Abspielen")
+                                }
+                                if (entry.chapters.isNotEmpty()) {
+                                    OutlinedButton(onClick = {
+                                        chapterFile = entry.file.absolutePath
+                                    }) {
+                                        Text("Kapitel")
+                                    }
                                 }
                                 OutlinedButton(
                                     onClick = { viewModel.export(listOf(entry)) },
@@ -185,6 +198,39 @@ fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = v
                     }
                 }
             }
+        }
+    }
+
+    // Kapitel einer Sendung: antippen springt in der Datei an die Stelle.
+    chapterFile?.let { path ->
+        val entry = state.entries.firstOrNull { it.file.absolutePath == path }
+        if (entry != null) {
+            AlertDialog(
+                onDismissRequest = { chapterFile = null },
+                title = { Text(entry.showTitle ?: entry.title) },
+                text = {
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        items(entry.chapters, key = { it.offsetMs }) { chapter ->
+                            TextButton(
+                                onClick = {
+                                    viewModel.playChapter(entry, chapter)
+                                    chapterFile = null
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    "${chapter.timecode} · ${chapter.label}",
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { chapterFile = null }) { Text("Schließen") }
+                },
+            )
         }
     }
 

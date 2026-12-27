@@ -113,7 +113,10 @@ behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Sc
   und `…​.tracklist.json` je Sendung — geschrieben von der Datei-Senke nach dem Umbenennen, nur für
   `SHOW`-Dateien; der Sendungs-Selbsteintrag wird kein Kapitel, Einträge hinter dem Dateiende fallen
   weg (`TracklistExport.kt`, `ExportTests`); die Kapitelzahl steht zusätzlich in
-  `TXXX:RADIOGRAB_TRACKLIST_COUNT`. Offen: die Player-Kapitel daraus (gehört zur UI).
+  `TXXX:RADIOGRAB_TRACKLIST_COUNT`. **Kapitel im Player (implementiert, App):** die Bibliothek liest
+  `…​.tracklist.json`, zeigt die Kapitelzahl und öffnet die Titelliste; ein Tipp setzt
+  `MediaItem(…, startPositionMs)` und springt damit an die Stelle. Offen: eigene Detailseite,
+  „Export cue sheet“ aus der App, Kapitel in der Live-Wiedergabe.
 * **Post-Processing „Trennung des Nachlaufs“** (implementiert, JVM): `MixTailSplitter` trennt den
   letzten Eintrag mit Stille davor (≥ 20 s) beim Schließen ab — neue Datei, gleiche Bytes, Set-Datei
   mit korrigierter Dauer und Kapitelzahl; aus per `splitShowTail = false` (`TailSplitTests`).

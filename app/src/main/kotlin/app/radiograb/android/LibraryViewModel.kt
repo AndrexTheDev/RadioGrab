@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import app.radiograb.json.Json
+import app.radiograb.json.JsonValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +46,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val station: String? = null,
         /** Gelesene Tags; `null`, wenn die Datei keinen (lesbaren) ID3v2.3-Tag hat. */
         val tags: TrackTags.Tags? = null,
+        /** Sendungstitel aus `…​.tracklist.json` (nur bei `MIX`/`SHOW`). */
+        val showTitle: String? = null,
+        /** Kapitel der Sendung aus `…​.tracklist.json` — leer bei Einzeltiteln. */
+        val chapters: List<Chapter> = emptyList(),
     ) {
         val sizeLabel: String get() = "%.1f MB".format(sizeBytes / 1024.0 / 1024.0)
 
@@ -52,6 +58,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
         /** Kleines Etikett für Sendungen („MIX“/„SHOW“), sonst `null`. */
         val kindLabel: String? get() = tags?.kind?.uppercase(Locale.ROOT)
+
+        /** „12 Kapitel“ für die Listenzeile, sonst `null`. */
+        val chapterLabel: String? get() = chapters.size.takeIf { it > 0 }?.let { "$it Kapitel" }
         val timeLabel: String
             get() = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMAN)
                 .withZone(ZoneId.systemDefault())
@@ -100,12 +109,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun play(entry: Entry) {
+    fun play(entry: Entry, startMs: Long = 0L) {
         _state.update { it.copy(playing = entry.file, isPlaying = true) }
-        player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(entry.file)))
+        // startPositionMs direkt beim Setzen: kein hörbarer Sprung vom Anfang in das Kapitel.
+        player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(entry.file)), startMs)
         player.prepare()
         player.play()
     }
+
+    /** Kapitel einer Sendung anspringen (`docs/08` § 7b). */
+    fun playChapter(entry: Entry, chapter: Chapter) = play(entry, chapter.offsetMs)
 
     fun pause() {
         player.pause()
@@ -179,6 +192,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         super.onCleared()
     }
 
+    /** Ein Kapitel einer Sendung aus `…​.tracklist.json`. */
+    data class Chapter(val offsetMs: Long, val timecode: String, val label: String)
+
     companion object {
         /** Alle MP3s unterhalb [dir], neueste zuerst; Ordnerstruktur bleibt egal. */
         fun scan(dir: File): List<Entry> {
@@ -187,6 +203,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 .filter { it.isFile && it.name.endsWith(".mp3", ignoreCase = true) }
                 .map { file ->
                     val tags = runCatching { TrackTags.read(file) }.getOrNull()
+                    val tracklist = runCatching { tracklistOf(file) }.getOrNull()
                     Entry(
                         file = file,
                         name = file.name,
@@ -196,10 +213,53 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         artist = tags?.artist,
                         station = tags?.station,
                         tags = tags,
+                        showTitle = tracklist?.showTitle,
+                        chapters = tracklist?.chapters ?: emptyList(),
                     )
                 }
                 .sortedByDescending { it.recordedAt }
                 .toList()
+        }
+
+        /** Inhalt der Titelliste neben der Aufnahme (`…​.tracklist.json`, geschrieben vom Kern). */
+        data class Tracklist(val showTitle: String?, val chapters: List<Chapter>)
+
+        /** `null`/leer, wenn es keine Titelliste gibt (Einzeltitel) oder sie unlesbar ist. */
+        fun tracklistOf(audioFile: File): Tracklist? {
+            val name = audioFile.name
+            val stem = if (name.contains('.')) name.substringBeforeLast('.') else name
+            val jsonFile = File(audioFile.parentFile, "$stem.tracklist.json")
+            if (!jsonFile.isFile) return null
+            val text = runCatching { jsonFile.readText() }.getOrNull() ?: return null
+            val root = Json.parseOrNull(text) ?: return null
+            val tracks = root.array("tracks") ?: emptyList()
+            val chapters = tracks.mapIndexedNotNull { index, item ->
+                val offset = when (val value = item.field("offsetMs")) {
+                    is JsonValue.Num -> value.raw.toLongOrNull()
+                    else -> null
+                } ?: return@mapIndexedNotNull null
+                val artist = item.string("artist")
+                val title = item.string("title") ?: item.string("raw") ?: "Kapitel ${index + 1}"
+                Chapter(
+                    offsetMs = offset,
+                    timecode = item.string("timecode") ?: clock(offset),
+                    label = listOfNotNull(artist, title).joinToString(" – "),
+                )
+            }
+            return Tracklist(showTitle = root.string("show"), chapters = chapters)
+        }
+
+        /** `3725000` → `1:02:05` (Fallback, wenn die Datei keinen `timecode` hat). */
+        private fun clock(offsetMs: Long): String {
+            val totalSeconds = offsetMs / 1000
+            val hours = totalSeconds / 3600
+            val minutes = (totalSeconds % 3600) / 60
+            val seconds = totalSeconds % 60
+            return if (hours > 0) {
+                "%d:%02d:%02d".format(hours, minutes, seconds)
+            } else {
+                "%d:%02d".format(minutes, seconds)
+            }
         }
     }
 }

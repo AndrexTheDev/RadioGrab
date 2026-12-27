@@ -125,6 +125,8 @@ Was die App in diesem Schnitt kann:
 * **Bibliothek**: Aufnahmen auflisten — Titel, Künstler und **Cover** aus dem **ID3-Tag** (nicht aus
   dem Dateinamen), Etikett `MIX`/`SHOW` bei Sendungen — abspielen/pausieren (Media3/ExoPlayer),
   exportieren, löschen.
+* **Kapitel bei Sendungen**: `…​.tracklist.json` neben der Datei wird gelesen; „Kapitel“ öffnet die
+  Titelliste, ein Tipp springt an die Stelle (Setzen der Startposition, kein hörbarer Sprung).
 * **Export in den Musikordner**: jede fertige Datei wird (abschaltbar) nach
   `Music/RadioGrab/<Datum>/` kopiert — auf API 29+ über `MediaStore` mit `IS_PENDING`-Trick, auf
   API 26–28 in den app-eigenen Musikordner plus `MediaScannerConnection`. Idempotent: was schon
@@ -138,8 +140,7 @@ Was die App in diesem Schnitt kann:
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): SAF-Auto-Export in einen selbstgewählten Ordner,
 Verlauf und Bibliotheks-Datenbank (Room), eigene URL/m3u-Import, Android-Auto-Manifest, Sleep-Timer
-und Tempo-Regler, Kapitel-Anzeige für Sendungen, Zuverlässigkeits-Feinheiten des Dienstes (UIDT,
-`onTimeout`).
+und Tempo-Regler, der `UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die Stille-Suche.
 
 ## Kurzfassung in fünf Sätzen
 
