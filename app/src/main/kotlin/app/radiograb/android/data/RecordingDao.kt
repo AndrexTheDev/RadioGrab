@@ -29,6 +29,10 @@ interface RecordingDao {
     @Query("UPDATE recordings SET exportedAtMs = :at WHERE path = :path")
     suspend fun markExported(path: String, at: Long)
 
+    /** Wiedergabeposition sichern (0 = von vorn, z. B. nach dem Ende). */
+    @Query("UPDATE recordings SET positionMs = :positionMs, lastPlayedAtMs = :at WHERE path = :path")
+    suspend fun savePosition(path: String, positionMs: Long, at: Long)
+
     @Query("DELETE FROM recordings WHERE path = :path")
     suspend fun delete(path: String)
 

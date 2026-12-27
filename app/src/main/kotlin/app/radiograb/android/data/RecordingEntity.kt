@@ -28,6 +28,8 @@ data class RecordingEntity(
     val exportedAtMs: Long? = null,
     val playCount: Int = 0,
     val lastPlayedAtMs: Long? = null,
-    /** Für „Needs review“ (niedrige Confidence, kaputter Tag) — noch nicht gefüllt. */
+    /** Für „Needs review“ (Heuristik über den Tag, s. `ReviewHeuristic`). */
     val needsReview: Boolean = false,
+    /** Letzte Wiedergabeposition in Millisekunden — Basis für „weiterhören“ (`ResumePolicy`). */
+    val positionMs: Long = 0,
 )
