@@ -40,6 +40,7 @@ import app.radiograb.android.schedule.SchedulesViewModel
 import app.radiograb.capture.SplitMode
 import app.radiograb.capture.StationRef
 import java.time.DayOfWeek
+import java.time.LocalDate
 
 /**
  * Einstellungen (`docs/08`): was geschnitten wird, ob Sendungen bleiben, ob Stations-APIs gefragt
@@ -262,8 +263,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ScheduleDialog(
                 stations = favoriteStations,
                 onDismiss = { showScheduleDialog = false },
-                onConfirm = { station, hour, minute, duration, days ->
-                    schedules.add(station, hour, minute, duration, days)
+                onConfirm = { station, hour, minute, duration, days, once ->
+                    schedules.add(station, hour, minute, duration, days, once)
                     showScheduleDialog = false
                 },
             )
@@ -282,12 +283,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 private fun ScheduleDialog(
     stations: List<StationRef>,
     onDismiss: () -> Unit,
-    onConfirm: (StationRef, Int, Int, Int, Set<DayOfWeek>) -> Unit,
+    onConfirm: (StationRef, Int, Int, Int, Set<DayOfWeek>, LocalDate?) -> Unit,
 ) {
     var stationIndex by remember { mutableStateOf(0) }
     var timeText by remember { mutableStateOf("07:30") }
     var durationText by remember { mutableStateOf("60") }
     var days by remember { mutableStateOf(emptySet<DayOfWeek>()) }
+    var onceText by remember { mutableStateOf("") }
 
     val parsedTime = parseTime(timeText)
     val duration = durationText.trim().toIntOrNull()
@@ -357,11 +359,20 @@ private fun ScheduleDialog(
                         }
                     }
                 }
+                // Einmaliger Termin statt Wiederholung: Datum in `TT.MM.JJJJ` (oder mit Punkten
+                // getrennt). Ein ungültiges Datum wird abgelehnt, nicht still ignoriert.
+                OutlinedTextField(
+                    value = onceText,
+                    onValueChange = { onceText = it },
+                    label = { Text("Nur einmal am (TT.MM.JJJJ, leer = wiederholend)") },
+                    singleLine = true,
+                    isError = onceText.isNotBlank() && parseDate(onceText) == null,
+                )
             }
         },
         confirmButton = {
             TextButton(
-                enabled = valid,
+                enabled = valid && (onceText.isBlank() || parseDate(onceText) != null),
                 onClick = {
                     val time = parseTime(timeText) ?: return@TextButton
                     onConfirm(
@@ -370,12 +381,29 @@ private fun ScheduleDialog(
                         time.second,
                         duration ?: 60,
                         days,
+                        parseDate(onceText),
                     )
                 },
             ) { Text("Anlegen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
+}
+
+/** „31.12.2026“ oder „31.12.“ (laufendes Jahr) → `LocalDate`; `null` bei ungültiger Eingabe. */
+private fun parseDate(text: String): LocalDate? {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return null
+    // ISO („2026-12-31“) direkt akzeptieren — so schreiben viele Nutzer es aus Kalendern ab.
+    if (Regex("""\d{4}-\d{2}-\d{2}""").matches(trimmed)) {
+        return runCatching { LocalDate.parse(trimmed) }.getOrNull()
+    }
+    val parts = trimmed.split(".", "/").filter { it.isNotBlank() }
+    if (parts.size !in 2..3) return null
+    val day = parts[0].toIntOrNull() ?: return null
+    val month = parts[1].toIntOrNull() ?: return null
+    val year = parts.getOrNull(2)?.toIntOrNull() ?: LocalDate.now().year
+    return runCatching { LocalDate.of(year, month, day) }.getOrNull()
 }
 
 /** „07:30“ → `7 to 30`; `null` bei ungültiger Eingabe. */

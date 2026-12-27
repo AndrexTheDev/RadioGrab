@@ -3,6 +3,7 @@ package app.radiograb.android.schedule
 import app.radiograb.json.Json
 import app.radiograb.json.JsonValue
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -25,13 +26,23 @@ data class Schedule(
     val minute: Int,
     /** Aufnahmedauer in Minuten (5–720). */
     val durationMinutes: Int,
-    /** Wochentage; **leer = täglich**. */
+    /** Wochentage; **leer = täglich**. Wird ignoriert, wenn [onceDate] gesetzt ist. */
     val days: Set<DayOfWeek> = emptySet(),
     val enabled: Boolean = true,
+    /**
+     * Einmaliger Termin an genau diesem Datum — `null` = wiederholend nach [days].
+     *
+     * Warum beides in einem Modell: „Aufnahme am 31.12. um 22:00“ ist derselbe Ablauf wie ein
+     * wiederholender Plan, nur mit einem anderen Ende (`ScheduleReceiver` schaltet nach dem Lauf
+     * ab). Zwei getrennte Modelle hätten zwei Wecker, zwei Löschwege und zwei Fehlerquellen.
+     */
+    val onceDate: LocalDate? = null,
 ) {
     val timeLabel: String
         get() = hour.toString().padStart(2, '0') + ":" + minute.toString().padStart(2, '0')
-    val daysLabel: String get() = ScheduleTimes.daysLabel(days)
+    val daysLabel: String
+        get() = onceDate?.let { "einmalig am ${ScheduleTimes.dateLabel(it)}" }
+            ?: ScheduleTimes.daysLabel(days)
     val durationLabel: String get() = if (durationMinutes >= 60) {
         val h = durationMinutes / 60
         val m = durationMinutes % 60
@@ -76,6 +87,11 @@ object ScheduleTimes {
         DayOfWeek.FRIDAY,
     )
 
+    /** „31.12.2026“ — bewusst deutsch und ohne Jahr-Abkürzung. */
+    fun dateLabel(date: LocalDate): String =
+        date.dayOfMonth.toString().padStart(2, '0') + "." +
+            date.monthValue.toString().padStart(2, '0') + "." + date.year
+
     /** „Mo–Fr“, „täglich“ oder „Mo, Mi, Fr“. */
     fun daysLabel(days: Set<DayOfWeek>): String = when {
         days.isEmpty() || days.size == 7 -> "täglich"
@@ -95,7 +111,12 @@ object ScheduleTimes {
         minute: Int,
         days: Set<DayOfWeek>,
         now: ZonedDateTime,
+        onceDate: LocalDate? = null,
     ): ZonedDateTime? {
+        if (onceDate != null) {
+            val candidate = onceDate.atTime(hour, minute).atZone(now.zone)
+            return if (candidate.isAfter(now)) candidate else null
+        }
         for (offset in 0..7L) {
             val date = now.toLocalDate().plusDays(offset)
             if (days.isNotEmpty() && days.size < 7 && date.dayOfWeek !in days) continue
@@ -106,7 +127,7 @@ object ScheduleTimes {
     }
 
     fun nextOccurrence(schedule: Schedule, now: ZonedDateTime): ZonedDateTime? =
-        nextOccurrence(schedule.hour, schedule.minute, schedule.days, now)
+        nextOccurrence(schedule.hour, schedule.minute, schedule.days, now, schedule.onceDate)
 
     /** „Mo 07:30“ für die Anzeige des nächsten Termins. */
     fun shortLabel(at: ZonedDateTime): String =
@@ -127,6 +148,7 @@ object ScheduleJson {
         append("\"minute\":").append(schedule.minute).append(',')
         append("\"duration\":").append(schedule.durationMinutes).append(',')
         append("\"days\":[").append(schedule.days.sortedBy { it.value }.joinToString(",") { it.value.toString() }).append("],")
+        schedule.onceDate?.let { append("\"date\":").append(quote(it.toString())).append(',') }
         append("\"enabled\":").append(schedule.enabled)
         append('}')
     }
@@ -151,6 +173,8 @@ object ScheduleJson {
                 .filter { it in 1..7 }
                 .map { DayOfWeek.of(it) }
                 .toSet()
+            val onceDate = (fields["date"] as? JsonValue.Str)?.value
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val enabled = when (val flag = fields["enabled"]) {
                 is JsonValue.Bool -> flag.value
                 is JsonValue.Num -> flag.value != 0.0
@@ -165,6 +189,7 @@ object ScheduleJson {
                 durationMinutes = duration,
                 days = days,
                 enabled = enabled,
+                onceDate = onceDate,
             ).normalized()
         }
     }

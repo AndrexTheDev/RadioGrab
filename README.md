@@ -140,8 +140,8 @@ Was die App in diesem Schnitt kann:
   **weiterhören** an der letzten Stelle („ab 12:30“, Knopf „Von vorn“).
   **Suche** über Titel/Künstler/Sender/Dateiname und **Sortierung** (neueste, älteste, meist
   gehört, größte).
-* **Zeitpläne**: „Mo–Fr 7:30 für 90 Minuten Sender X“ — Sender aus den Favoriten, Wochentage,
-  Dauer; der Wecker (`setAlarmClock`) weckt die Aufnahme auch aus dem Standby, nach der geplanten
+* **Zeitpläne**: „Mo–Fr 7:30 für 90 Minuten Sender X“ oder „einmalig am 31.12. um 22:00“ — Sender
+  aus den Favoriten, Wochentage oder Datum, Dauer; der Wecker (`setAlarmClock`) weckt die Aufnahme auch aus dem Standby, nach der geplanten
   Zeit stoppt sie selbst. Alles landet im Verlauf, auch ein von Android blockierter Start.
 * **Datenbank (Room)**: Metadaten-Cache plus Zustand je Aufnahme — schon exportiert?, wie oft
   gehört, „prüfen“ — abgeglichen mit dem Dateisystem bei jedem Aktualisieren. Dazu der

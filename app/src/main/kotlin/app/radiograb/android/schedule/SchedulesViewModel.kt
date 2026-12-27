@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.UUID
 
@@ -62,6 +63,7 @@ class SchedulesViewModel(application: Application) : AndroidViewModel(applicatio
         minute: Int,
         durationMinutes: Int,
         days: Set<DayOfWeek>,
+        onceDate: LocalDate? = null,
     ): Schedule {
         val schedule = Schedule(
             id = UUID.randomUUID().toString(),
@@ -72,6 +74,7 @@ class SchedulesViewModel(application: Application) : AndroidViewModel(applicatio
             durationMinutes = durationMinutes,
             days = days,
             enabled = true,
+            onceDate = onceDate,
         ).normalized()
         store.save(schedule)
         ScheduleAlarms.arm(getApplication(), schedule)

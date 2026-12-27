@@ -175,7 +175,10 @@ liefert exakt das alte Verhalten.
   (`CaptureService` `stopAfterMs`, Grund „Zeitplan beendet“ im Verlauf), Startblockade landet als
   Verlaufseintrag statt im Nichts. Logik getestet (`ScheduleTest`: Wochentage, „heute vorbei“,
   Mitternacht, JSON, Normalisierung). **Offen:** einmalige Termine mit Datum, Feiertags-Ausnahmen,
-  Zeitpläne direkt aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag.
+  Zeitpläne direkt aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag, Feiertage.
+  **Einmalige Termine implementiert** (`Schedule.onceDate`): Datum im Dialog („TT.MM.JJJJ“, ISO
+  erlaubt), der Plan schaltet sich nach dem Lauf selbst ab (Wecker weg, Zeile bleibt als „aus“
+  sichtbar) und ignoriert dabei bewusst die Wochentage (`ScheduleTest`).
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,
