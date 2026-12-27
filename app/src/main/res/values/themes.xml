@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose zeichnet die Oberfläche; das XML-Theme liefert nur Fensterhintergrund/Titelleiste. -->
+    <style name="Theme.RadioGrab" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

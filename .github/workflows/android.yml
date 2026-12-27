@@ -1,0 +1,95 @@
+name: Android
+
+# Der Runner ist die einzige Umgebung mit Android-SDK und Netzzugang — hier wird gebaut,
+# getestet und das APK als Artefakt abgelegt.
+#
+# Fehler werden zusätzlich als **Annotation** ausgegeben (`::error::…`): Die vollständigen Logs
+# liegen bei GitHub im Blob-Storage, das APK im Artefakt — beides ist aus manchen Umgebungen nicht
+# erreichbar. `gh run view <id>` zeigt die Annotations aber immer.
+on:
+  push:
+    branches: ['arena/**', 'main']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK (vom Runner)
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          ls "${ANDROID_HOME:-$ANDROID_SDK_ROOT}" || true
+          (yes | sdkmanager --licenses >/dev/null 2>&1) || true
+          sdkmanager --list_installed 2>/dev/null | head -20 || true
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Kern-Selbsttest (JDK, ohne Android)
+        run: |
+          set -o pipefail
+          gradle :core-capture:coreSelfTest --stacktrace --console=plain 2>&1 | tee gradle-core.log
+
+      - name: App-Unit-Tests (JVM, ohne Gerät)
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-test.log
+
+      - name: App bauen (Debug)
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --stacktrace --console=plain 2>&1 | tee gradle-app.log
+
+      - name: APK ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: radiograb-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Fehler annotation (lesbar ohne Log-Download)
+        if: failure()
+        run: |
+          for log in gradle-core.log gradle-test.log gradle-app.log; do
+            [ -f "$log" ] || continue
+            echo "::group::$log"
+            grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed)" -A3 "$log" \
+              | head -80 | sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do
+                echo "::error::$line"
+              done
+            echo "::endgroup::"
+          done
+
+      - name: Berichte bei Fehlern
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            gradle-core.log
+            gradle-test.log
+            gradle-app.log
+            **/build/reports/**
+            **/build/test-results/**
+          if-no-files-found: ignore
+          retention-days: 7

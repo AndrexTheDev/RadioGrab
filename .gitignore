@@ -1,0 +1,21 @@
+# Build-Artefakte (Selbsttest, Demo, Kotlin-Compiler-Ausgabe)
+build/
+out/
+*.jar
+*.class
+*.part
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Gradle / Android
+.gradle/
+local.properties
+app/build/
+core-capture/build/
+captures/
+*.apk
+*.aab

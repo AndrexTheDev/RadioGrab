@@ -1,0 +1,191 @@
+# 10 — Roadmap, Meilensteine, Akzeptanzkriterien
+
+Annahmen: 1 Senior-Android-Entwickler (oder 2 mit halber Kapazität), 5 Tage/Woche,
+Definition of Done = Code + Unit-Tests + Doku + Review.
+
+## M0 — Fundament & Capture-Kern (1,5 Wochen)
+
+**Ziel:** Der riskanteste Teil ist bewiesen, bevor UI existiert.
+
+* Gradle-Setup, Version-Catalog, CI (**implementiert**: `settings.gradle.kts`, Version-Catalog,
+  `:core-capture` als reines JVM-Modul mit `coreSelfTest`-Task, `:app`; CI auf GitHub Actions mit
+  `assembleDebug` + Kern-Selbsttest und APK-Artefakt — `detekt`/`ktlint` stehen noch aus).
+* ICY-Client (Socket/SSL, Statuszeilen `ICY`/`HTTP`, Redirects, `m3u`/`pls`).
+* JunkFilter, `Mp3Header`, Frame-Splitter, `FileSink` (`.part` + atomarer Rename).
+* Fixture-Korpus (Kapitel 03.7) + Golden-Tests.
+
+**Akzeptanz:** Aus 5 Fixtures entstehen die erwarteten Dateien (Anzahl, Dauer ±0,3 s,
+Byte-Gleichheit der Frame-Bereiche, korrekte `StreamTitle`-Sequenz) — **ohne** Android-Gerät.
+
+## M1 — Aufnahme-Service & Recovery (2 Wochen)
+
+* `RecordingService` (`dataSync`, **implementiert** als `CaptureService`: Vordergrunddienst,
+  Stop-Aktion, `CaptureSupervisor` im Worker-Thread). **Offen:** `RecordJobService` (UIDT, API 34+),
+  Fallback-Kette und `onTimeout`.
+* Notification (**einfacher Schnitt implementiert**: laufende Aufnahme, Stop, Titel-Spiegelung,
+  `POST_NOTIFICATIONS`-Flow beim Start). **Offen:** Sammel-Notification für mehrere Sender,
+  Pause-Aktion, MediaStyle.
+* Reconnect-Backoff, Netzwerkwechsel (unmetered-Regel), Speicherwächter, Prozess-Tod-Recovery.
+* `.part`-Reparatur (implementiert, JVM: `PartRecovery` + `RecoveryTests`), `_recovered`-Ordner
+  (implementiert). Android-Seite (implementiert): `RecoveryViewModel` scannt beim App-Start und
+  rettet Reste, `SessionMarker` erkennt „Aufnahme war aktiv“ und die Oberfläche bietet
+  **Fortsetzen**/**Verwerfen**, `CaptureService.onTimeout` (API 35) beendet sauber. Offen:
+  Room-Transaktion statt `SharedPreferences` und der `UIDT`-Job.
+
+**Akzeptanz:** 2-h-Aufnahme über WLAN bei Screen-off ohne Lücke > 2 s; Flugmodus 60 s →
+automatische Fortsetzung; Prozess-Kill (`adb shell am force-stop`) → nach Neustart ein
+„Resume?“-Angebot, keine kaputte Datei; `dataSync`-Timeout (per DeviceConfig auf 60 s) führt zu
+sauberem Stop + Resume-Hinweis, kein Crash.
+
+## M2 — Senderkatalog & Senderverwaltung (1,5 Wochen)
+
+* radio-browser-Client (implementiert, JVM): Suche nach Name/Land/Sprache/Tag/Codec/Bitrate,
+  `hidebroken`, Paging (`offset`/`limit`, `hasMore`/`next()`), Mirror-Failover, User-Agent,
+  Fair-Use-Limit 1 Anfrage/s, tolerantes Mapping, eigener JSON-Parser (`Json`) und Text-Client
+  (chunked, BOM) — `RadioBrowserClient`, `CatalogTests`. **Offen:** 10-Minuten-Cache (Room/Datei).
+* **Favoriten (implementiert, App):** Stern in der Senderzeile (`StationCard`), Liste ganz oben in
+  Aufnahme- und Live-Tab, ohne Netz verfügbar. Ablage bewusst klein: JSON in `SharedPreferences`
+  (`FavoritesViewModel`, max. 200 Sender) — die Tabelle zieht mit, sobald die Bibliothek ihre
+  Room-Datenbank bekommt. **Offen:** eigene URL, `m3u`/`pls`-Import, Sender-Detail
+  (Codec/Bitrate/HLS-Badge/Homepage).
+* Duplikat-Erkennung im Katalog (implementiert: `CatalogStation.dedupeKey()` normalisiert
+  `url_resolved`; im UI wird sie inzwischen über `RadioBrowserClient.dedupe` genutzt).
+
+**Akzeptanz:** Suche „jazz“ < 400 ms (warm) mit 20 Treffern; Offline-Start zeigt Favoriten;
+kaputter Stream → verständliche Fehlermeldung statt Crash.
+
+## M3 — Player (1,5 Wochen)
+
+* `PlaybackService` (Media3, LoadControl, WakeMode) **implementiert** (`app/…/PlaybackService.kt`,
+  `mediaPlayback` + `MediaSession` + `ExoPlayer`, Default-Notification, `onTaskRemoved`-Regel;
+  vgl. `docs/06` § 2.1). **Mini-Leiste** über den Tabs **implementiert** (`MiniPlayer` in
+  `MainActivity`, geteilter `LivePlayerViewModel`). Vollbild-Player mit Slider: **offen**.
+* MediaSession-Integration **implementiert** (Lockscreen, Kopfhörer-/Bluetooth-Tasten kommen von
+  Media3 mit), Android Auto (`automotive_app_desc.xml`) **offen**.
+* **Sleep-Timer implementiert** (15/30/60/90 min): die Uhr läuft im `PlaybackService`
+  (`Handler.postDelayed` → `player.pause()`), damit sie auch bei geschlossener App greift; die
+  Oberfläche setzt sie per Intent. „Play recordings“ und Speed für Talk **offen**. Audio-Fokus und
+  Noisy-Handling (Kopfhörer raus → Pause) **implementiert**.
+* Record-and-Listen über einen Socket (Ringpuffer + `RelayDataSource`) **optional**, sonst zwei
+  Verbindungen (dokumentiert).
+
+**Akzeptanz:** Wiedergabe läuft 1 h bei Screen-off stabil; Lockscreen-Steuerung funktioniert;
+eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im Live-Radio.
+
+## M4 — Metadaten, Tagging, Bibliothek (2,5 Wochen)
+
+* `StreamTitleParser` + Regeln (Kap. 05.2) — **implementiert**.
+* Stations-Connectoren (implementiert, JVM): `AzuraCastConnector`, `IcecastConnector`,
+  `ShoutcastConnector`, `SomaFmConnector`, `CustomJsonConnector`, dazu `ConnectorRegistry`,
+  `NowPlayingService` (15 s → Backoff 60 s), `HostRateLimiter` und `MetadataMerge`; die Werte
+  landen über `FileTrackWriter(nowPlaying = …)` in `TALB/TPE1/TIT2` (`MetadataTests`).
+  **Offen:** Spinitron/NPR/BBC (Token/IDs), XML-Endpunkte, Cover-Download + Cache.
+* MusicBrainz + CAA (implementiert, JVM): `MusicBrainzClient.search()` (Score ≥ 80, Artist-Ähnlichkeit,
+  Dauer ±10 s, Release-Wahl) und `coverUrl()` (CAA, 404 = kein Cover), 1 Anfrage/s über
+  `HostRateLimiter`; Cover-Download/-Cache als `CoverStore` (SHA-1-Dateiname, JPEG-Prüfung,
+  3-MB-Grenze, LRU 300 MB).
+* **Cover-Kette in der App (implementiert):** Vorladen beim Titelwechsel, `CoverEncoder`
+  (500 px / ≤ 48 kB, JPEG-Qualität stufenweise), Einbetten als `APIC` aus dem Cache, Anzeige als
+  Thumbnail in der Bibliothek; zu große Bilder werden weggelassen statt die Aufnahme zu
+  gefährden (`docs/05` § 7.3). **Offen:** MusicBrainz/CAA als zweite Cover-Quelle, Skalieren auf
+  600×600 als Standard (heute 500 px wegen der 64-kB-Reserve).
+* Confidence (`Confidence.score`, Formel Kap. 05 § 10) und Dedup/Qualitätswahl (`Dedup`) sind
+  implementiert; das Verdrahten in Room („Needs review“, Quarantäne) folgt mit der Bibliothek.
+* ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template
+  (implementiert).
+* Room-Schema, Tagesansicht, Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“,
+  Dedup + „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag (offen).
+* Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
+  Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
+  `MIX`/`SHOW`, Abspielen/Pause/Löschen, Export einzeln und für alle.
+
+**Akzeptanz:** 30 zufällige Sender → ≥ 80 % der Tracks haben Artist **und** Title, ≥ 50 % ein
+Album; Cover-Rate ≥ 60 % bei Musiksendern; kein Track bricht wegen eines Lookup-Fehlers ab;
+offline aufgenommene Tracks werden nachträglich getaggt, sobald WLAN da ist.
+
+## M4b — DJ-Mixe & Sendungen (1 Woche)
+
+**Ziel:** Komplette DJ-Sets, Mix-Shows und Podcasts werden als **eine** Datei mit Titelliste
+behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Schnittfolgen: Kap. 03 § 8.
+
+* `MixDetector` (implementiert, JVM): Signale aus `StreamTitle`, Übergängen (Stille ja/nein),
+  Abständen, Tracklist-Format; Gewichte + Schwellen + erklärende `signals`.
+* Engine-Integration (implementiert): `TrackFlags.SHOW`, `TracklistEntry`, `showMaxTrackMs`,
+  Austritt nur mit positivem Gegenbeweis, `CaptureEvent.ShowDetected`.
+* **Cue-Sheet + Tracklist-Export** (implementiert, JVM): `…​.cue` (`INDEX 01`, 75 fps, ISO-8859-1)
+  und `…​.tracklist.json` je Sendung — geschrieben von der Datei-Senke nach dem Umbenennen, nur für
+  `SHOW`-Dateien; der Sendungs-Selbsteintrag wird kein Kapitel, Einträge hinter dem Dateiende fallen
+  weg (`TracklistExport.kt`, `ExportTests`); die Kapitelzahl steht zusätzlich in
+  `TXXX:RADIOGRAB_TRACKLIST_COUNT`. **Kapitel im Player (implementiert, App):** die Bibliothek liest
+  `…​.tracklist.json`, zeigt die Kapitelzahl und öffnet die Titelliste; ein Tipp setzt
+  `MediaItem(…, startPositionMs)` und springt damit an die Stelle. Offen: eigene Detailseite,
+  „Export cue sheet“ aus der App, Kapitel in der Live-Wiedergabe.
+* **Post-Processing „Trennung des Nachlaufs“** (implementiert, JVM): `MixTailSplitter` trennt den
+  letzten Eintrag mit Stille davor (≥ 20 s) beim Schließen ab — neue Datei, gleiche Bytes, Set-Datei
+  mit korrigierter Dauer und Kapitelzahl; aus per `splitShowTail = false` (`TailSplitTests`).
+* **Sonderfälle**: Sendung endet am Tagesende; Sender liefert keine Metadaten (bleibt
+  `FIXED_INTERVAL` + Hinweis im UI); Sendername wechselt mitten im Set.
+* UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“
+  (**implementiert** in den Einstellungen, samt „Nachlauf abtrennen“), Anzeige der erkannten
+  Signale („Why is this one file?“) und Badge `MIX`/`SHOW` in der Bibliothek (**offen**).
+* Akzeptanz-Messung: 10 echte Mix-Sendungen aufnehmen → ≥ 8 als **eine** Datei erkannt, keine
+  Sendung zerlegt, ≤ 1 Fehlalarm bei einem normalen Musiksender über 6 h; Titelliste enthält
+  ≥ 90 % der angesagten Titel mit Zeitmarke ±2 s.
+
+**Akzeptanz:** Ein 2-Stunden-Set ergibt genau eine abspielbare Datei mit ≥ 20 Kapiteln; ein
+Musiksender über 6 h ergibt weiterhin Einzeltitel (kein `SHOW`-Flag); Abschalten der Erkennung
+liefert exakt das alte Verhalten.
+
+## M5 — Zeitpläne, Export, Transcode, Feinschliff (2 Wochen)
+
+* Schedules (einmalig/wöchentlich, über Mitternacht, mehrere Sender), `setAlarmClock` +
+  `SCHEDULE_EXACT_ALARM`-Flow + Boot-Rebuild.
+* MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
+  für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
+  `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server mit QR + ZIP, „Open on computer“ (**offen**).
+* AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
+* Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
+
+**Akzeptanz:** Schedule „Mo–Fr 20:00–22:00 Sender X“ startet innerhalb ±60 s, auch nach Reboot;
+Export 200 Dateien < 30 s; Transcode 1 h AAC → MP3 < 8 min am Ladegerät; TalkBack kann eine
+Aufnahme starten und stoppen ohne Sicht.
+
+## M6 — Release-Vorbereitung (1,5 Wochen + Puffer)
+
+* Perf-Budget-Messung (Kap. 06.7) auf 3 Geräteklassen, Baseline Profile.
+* F-Droid-Metadaten, signierte APK, Release Notes, Datenschutz/Impressum, Lizenz-Screen.
+* Optional Play: FGS-Erklärung + Demo-Video, Data-Safety-Formular.
+* Beta mit 10–20 Nutzern (F-Droid-Repo oder APK), Crash-frei > 99,5 %.
+
+## Abhängigkeiten / kritischer Pfad
+
+```
+M0 ──► M1 ──► M5(Schedules/Export)
+        │
+        └──► M4 ──► M4b (Mixe/Sendungen)
+              ▲
+              └── M2
+        M3 unabhängig (parallel möglich)
+```
+
+`M4b` setzt auf der Streaming-/Signallogik aus M0/M4 auf; der Kern (`MixDetector`) ist bereits
+implementiert und getestet, ebenso die Engine-Integration und der Cue-/JSON-Export. In M4b offen
+sind Player-Kapitel und der UI-Umschalter.
+
+## Was bewusst in v2 wandert
+
+* Chromaprint/AcoustID-Fallback (Opt-in) + Onboarding für den User-Key.
+* WebDAV-Server, SFTP-Export, Google-Drive-Export.
+* Auto-Recorder „nimm alles auf, was ich noch nicht habe“ (rechtlich zu prüfen, Kap. 01.6).
+* Ogg/Opus-Transcode, Loudness-Normalisierung/ReplayGain.
+* Widgets, Wear-OS-Companion, Tablet-Zwei-Spalten-Layout.
+
+## Schätzrisiken
+
+| Risiko | Aufschlag |
+|---|---|
+| Play-Review-Schleifen (FGS/IP) | +1–2 Wochen |
+| OEM-Spezifika (Xiaomi/Oppo/Samsung) | +0,5–1 Woche Test/Workarounds |
+| HLS-Sonderfälle (Token, Diskontinuitäten) | +0,5 Woche |
+| Metadaten-Connector-Pflege (Sender ändern APIs) | dauerhaft ~1 Tag/Monat |
+| Fehlerkennung „Sendung“ (Mix bleibt Schnipsel / Sender wird Riesendatei) | +0,5 Woche Tuning an echten Sendern (10 Aufnahmen), Opt-out im UI als Netz |
