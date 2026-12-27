@@ -64,7 +64,9 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
 * `PlaybackService` (Media3, LoadControl, WakeMode) **implementiert** (`app/…/PlaybackService.kt`,
   `mediaPlayback` + `MediaSession` + `ExoPlayer`, Default-Notification, `onTaskRemoved`-Regel;
   vgl. `docs/06` § 2.1). **Mini-Leiste** über den Tabs **implementiert** (`MiniPlayer` in
-  `MainActivity`, geteilter `LivePlayerViewModel`). Vollbild-Player mit Slider: **offen**.
+  `MainActivity`, geteilter `LivePlayerViewModel`). **Player-Leiste mit Regler implementiert**
+  (Bibliothek: Position/Länge werden im ViewModel nachgeführt, Sprung −15 s/+30 s, Regler schreibt
+  erst beim Loslassen; Live-Radio hat weiterhin keinen Slider — ein Stream hat keine bekannte Länge).
 * MediaSession-Integration **implementiert** (Lockscreen, Kopfhörer-/Bluetooth-Tasten kommen von
   Media3 mit). Android Auto: `res/xml/automotive_app_desc.xml` (`<uses name="media"/>`) und der
   Meta-Data-Eintrag im Manifest sind da. **Browsing implementiert** (`AutoLibrary` + `PlaybackService`
