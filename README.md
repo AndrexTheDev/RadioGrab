@@ -112,6 +112,10 @@ Was die App in diesem Schnitt kann:
 * **Aufnehmen** über einen `dataSync`-Vordergrunddienst (`CaptureService`) mit Benachrichtigung
   (Stop-Aktion) — die Arbeit macht `CaptureSupervisor` im Worker-Thread, also derselbe Code, der
   im Kern getestet ist.
+* **Live hören** (`mediaPlayback`-Dienst, Media3 `MediaSessionService`): Sender aus dem Katalog
+  antippen und zuhören — mit Benachrichtigung, Lockscreen- und Kopfhörertasten; läuft weiter, wenn
+  die App im Hintergrund ist. Aufnehmen und Mithören sind getrennte Dienste, also gleichzeitig
+  möglich.
 * **Status live**: Verbindung, aktueller Titel, erkannte Sendung, fertige Dateien/Bytes.
 * **Bibliothek**: Aufnahmen auflisten — Titel und Künstler aus dem **ID3-Tag** (nicht aus dem
   Dateinamen), Etikett `MIX`/`SHOW` bei Sendungen — abspielen/pausieren (Media3/ExoPlayer),
@@ -125,7 +129,7 @@ Was die App in diesem Schnitt kann:
   Schnittregeln wirken ab der nächsten Aufnahme.
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): SAF-Auto-Export in einen selbstgewählten Ordner,
-Favoriten und Verlauf (Room), Player für **Live**-Radio (MediaSession/Lockscreen/Auto), Cover in der
+Favoriten und Verlauf (Room), Android-Auto-Manifest, Sleep-Timer und Tempo-Regler, Cover in der
 Bibliothek, Kapitel-Anzeige für Sendungen, Zuverlässigkeits-Feinheiten des Dienstes (UIDT,
 `onTimeout`).
 

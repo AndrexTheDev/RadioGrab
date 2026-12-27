@@ -39,6 +39,14 @@ Belege: [FGS-Timeouts](https://developer.android.com/develop/background-work/ser
 `MediaSessionService` übernimmt Start/Stop des FGS, Notification, MediaSession, Audio-Fokus. Damit
 ist die Android-17-Härtung **strukturell erfüllt** (Google empfiehlt genau das).
 
+**Umsetzungsstand (M3):** `app/…/PlaybackService.kt` — `MediaSessionService` mit `ExoPlayer`
+(Audio-Fokus an, „Kopfhörer raus → Pause“), `MediaSession` ohne eigene Activity, Standard-
+Benachrichtigung von Media3. `onTaskRemoved` beendet den Dienst **nur**, wenn nichts läuft (der
+häufigste Fehler an dieser Stelle). Die Oberfläche hält keinen Player, sondern einen
+`MediaController` (`LivePlayerViewModel`) — deshalb überlebt die Wiedergabe den Activity-Tod.
+Abweichung zur Skizze oben: die Klasse heißt `PlaybackService` (ohne `.playback.`-Paket), damit
+Dienst, Session und UI in einem Paket liegen.
+
 ### 2.2 Aufnahme ohne Wiedergabe → Eskalationsleiter
 
 ```
@@ -166,7 +174,7 @@ App-Prozess tot / Dienst beendet / Gerät neu gestartet
               → nächster Alarm feuert normal; verpasste Fenster nicht „nachholen“
 ```
 
-**Umsetzungsstand:** Der Dienst existiert als `CaptureService` (`app`) mit
+**Umsetzungsstand:** Der Aufnahme-Dienst existiert als `CaptureService` (`app`) mit
 `foregroundServiceType="dataSync"`, gestartet aus einer Nutzeraktion (Button „Aufnehmen“), mit
 Benachrichtigung (Stop-Aktion, Titel-Spiegelung). Die `UIDT`-Variante (`RecordJobService`, API 34+)
 und die Fallback-Kette sind noch offen; `onTimeout`/`onDestroy` schreiben noch keinen Zustand in

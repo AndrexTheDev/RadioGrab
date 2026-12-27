@@ -32,8 +32,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.radiograb.capture.StationRef
 
-/** Eingebaute Sender, damit die App ohne Netz sofort etwas aufnehmen kann. */
-private val DEMO_STATIONS = listOf(
+/**
+ * Eingebaute Sender, damit die App ohne Netz sofort etwas aufnehmen **und hören** kann
+ * (Aufnahme- und Live-Tab nutzen dieselbe Liste).
+ */
+internal val DEMO_STATIONS = listOf(
     StationRef(
         uuid = "demo-1",
         name = "Radio Example (Demo)",

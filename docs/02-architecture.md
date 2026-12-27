@@ -251,7 +251,8 @@ Duplikaterkennung sind implementiert und getestet; Cache, Favoriten und UI fehle
 `coreSelfTest`-Task aus) und `:app` (Android, Compose, Media3). Gebaut und geprüft wird auf GitHub
 Actions (`.github/workflows/android.yml`), weil dort JDK, Android-SDK und Netzzugang vorhanden sind;
 das Debug-APK liegt als Artefakt am Lauf. In der App: Katalogsuche, `CaptureService` (`dataSync`,
-Benachrichtigung mit Stop, `CaptureSupervisor` im Worker-Thread), Live-Status, eine Bibliothek mit
+Benachrichtigung mit Stop, `CaptureSupervisor` im Worker-Thread), **Live-Wiedergabe** über einen
+zweiten Dienst (`PlaybackService`, `mediaPlayback` + `MediaSession`), Live-Status, eine Bibliothek mit
 ExoPlayer (Titel/Künstler aus dem ID3-Tag, `MIX`/`SHOW`-Etikett), der **MediaStore-Export** nach
 `Music/RadioGrab/<Datum>/` (API 29+ mit `IS_PENDING`, Legacy-Pfad mit `MediaScannerConnection`) und
 Einstellungen für Schnitt/Stations-API/Ablage. Noch ohne Room, Live-Player und MediaCodec-Brücke.

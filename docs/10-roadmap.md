@@ -50,9 +50,13 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
 
 ## M3 — Player (1,5 Wochen)
 
-* `PlaybackService` (Media3, LoadControl, WakeMode), Mini-Player, Vollbild-Player.
-* MediaSession-Integration, Lockscreen, Bluetooth, Android Auto (`automotive_app_desc.xml`).
-* Sleep-Timer, „Play recordings“, Speed für Talk, Audio-Fokus-/Noisy-Handling.
+* `PlaybackService` (Media3, LoadControl, WakeMode) **implementiert** (`app/…/PlaybackService.kt`,
+  `mediaPlayback` + `MediaSession` + `ExoPlayer`, Default-Notification, `onTaskRemoved`-Regel;
+  vgl. `docs/06` § 2.1). Mini-Player über den Tabs und Vollbild-Player: **offen**.
+* MediaSession-Integration **implementiert** (Lockscreen, Kopfhörer-/Bluetooth-Tasten kommen von
+  Media3 mit), Android Auto (`automotive_app_desc.xml`) **offen**.
+* Sleep-Timer, „Play recordings“, Speed für Talk **offen**; Audio-Fokus und Noisy-Handling
+  (Kopfhörer raus → Pause) **implementiert**.
 * Record-and-Listen über einen Socket (Ringpuffer + `RelayDataSource`) **optional**, sonst zwei
   Verbindungen (dokumentiert).
 

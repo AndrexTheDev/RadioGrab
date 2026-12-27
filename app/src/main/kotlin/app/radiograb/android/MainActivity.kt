@@ -22,7 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 
 /**
- * Einstieg der App: Sender suchen, aufnehmen, Status sehen.
+ * Einstieg der App: live hören, Sender suchen, aufnehmen, Status sehen.
  *
  * Der erste Schnitt beweist die Kette **Oberfläche → Katalog (Netz) → Vordergrunddienst →
  * JVM-Kern → Datei**. Ohne Netz bleibt die App benutzbar (Beispiel-Sender), weil eine
@@ -46,8 +46,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Zwei Bereiche reichen für den ersten Schnitt: aufnehmen und nachhören. */
+/** Vier Bereiche: hören (live), aufnehmen, nachhören, einstellen. */
 private enum class Tab(val label: String, val icon: String) {
+    LIVE("Live", "▷"),
     RECORD("Aufnehmen", "●"),
     LIBRARY("Bibliothek", "≡"),
     SETTINGS("Einstellungen", "⚙"),
@@ -73,6 +74,7 @@ private fun RadioGrabApp() {
         },
     ) { padding ->
         when (tab) {
+            Tab.LIVE -> LivePlayerScreen(modifier = Modifier.padding(padding))
             Tab.RECORD -> RecordScreen(modifier = Modifier.padding(padding))
             Tab.LIBRARY -> LibraryScreen(modifier = Modifier.padding(padding))
             Tab.SETTINGS -> SettingsScreen(modifier = Modifier.padding(padding))
