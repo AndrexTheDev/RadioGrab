@@ -33,6 +33,9 @@ import app.radiograb.capture.StationRef
 /** Auswahl für den Sleep-Timer (Minuten). */
 private val SLEEP_CHOICES = listOf(15, 30, 60, 90)
 
+/** Wiedergabegeschwindigkeiten — für Talk-Sender gedacht, Musik bleibt bei 1,0. */
+private val SPEED_CHOICES = listOf(1f, 1.25f, 1.5f, 2f)
+
 /**
  * Live-Radio (M3): Sender wählen und **ohne** Aufnahme zuhören.
  *
@@ -105,6 +108,19 @@ fun LivePlayerScreen(
                         enabled = state.sleepMinutes != null,
                     ) {
                         Text("Aus")
+                    }
+                }
+                // Tempo: Talk-Sender schneller hören, Tonhöhe bleibt gleich.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SPEED_CHOICES.forEach { speed ->
+                        OutlinedButton(
+                            onClick = { player.setSpeed(speed) },
+                            enabled = state.hasStation,
+                        ) {
+                            Text(
+                                if (state.speed == speed) "▶ ${speed}x" else "${speed}x",
+                            )
+                        }
                     }
                 }
             }

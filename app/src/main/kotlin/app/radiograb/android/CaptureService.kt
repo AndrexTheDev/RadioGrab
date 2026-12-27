@@ -20,6 +20,8 @@ import app.radiograb.capture.StationRef
 import app.radiograb.capture.StreamOpener
 import app.radiograb.capture.TrackInfo
 import app.radiograb.capture.TrackNaming
+import app.radiograb.android.data.RadioGrabDatabase
+import app.radiograb.android.data.SessionEntity
 import app.radiograb.metadata.ConnectorRegistry
 import app.radiograb.metadata.CoverStore
 import app.radiograb.metadata.NowPlaying
@@ -29,6 +31,8 @@ import java.time.ZoneId
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 /**
  * Vordergrunddienst für **eine** laufende Aufnahme (`docs/06`, M1b).
@@ -56,6 +60,8 @@ class CaptureService : Service() {
 
     /** Momentaufnahme der Einstellungen beim Start (gilt für diese Session). */
     private var exportTargets: RecordingExport.Targets = RecordingExport.Targets.NONE
+    @Volatile
+    private var sessionStartedAtMs: Long = 0
     private var embedCover: Boolean = false
 
     private var supervisor: CaptureSupervisor? = null
@@ -132,6 +138,7 @@ class CaptureService : Service() {
         exportTargets = RecordingExport.Targets.of(this, settings.state.value)
         embedCover = settings.state.value.embedCover
         interrupted = false
+        sessionStartedAtMs = System.currentTimeMillis()
         SessionMarker.markStarted(this, target)
         coverStore = CoverStore(File(filesDir, "covers"))
         currentCoverUrl = null
@@ -186,6 +193,8 @@ class CaptureService : Service() {
                 else -> "Beendet: ${outcome.getOrNull()?.endReason}"
             }
             CaptureStatus.markStopped(message)
+            // Grund der Beendigung in den Verlauf, bevor der Dienst verschwindet.
+            recordSession(message)
             updateNotification(message)
             stopSelf()
         }, "radiograb-capture").apply { start() }
@@ -193,6 +202,7 @@ class CaptureService : Service() {
 
     private fun stopCapture(reason: String) {
         if (!interrupted) SessionMarker.markStopped(this)
+        recordSession(reason)
         supervisor?.stop()
         supervisor = null
         if (worker?.isAlive == true) worker?.interrupt()
@@ -200,6 +210,39 @@ class CaptureService : Service() {
         CaptureStatus.markStopped(reason)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /**
+     * Verlauf schreiben (`data/SessionEntity`): Sender, Dauer, Dateien/Bytes und der Grund.
+     *
+     * Ein einzelner `INSERT` auf einem Hintergrund-Dispatcher; `runBlocking` nur, damit der Eintrag
+     * auch dann noch landet, wenn der Dienst unmittelbar danach beendet wird. Fehler bleiben hier —
+     * ein fehlender Verlaufseintrag darf keine Aufnahme kosten.
+     */
+    private fun recordSession(reason: String) {
+        val current = station ?: return
+        val startedAt = sessionStartedAtMs
+        if (startedAt == 0L) return
+        sessionStartedAtMs = 0L
+        val snapshot = CaptureStatus.state.value
+        runCatching {
+            runBlocking(Dispatchers.IO) {
+                val dao = RadioGrabDatabase.get(applicationContext).sessions()
+                dao.insert(
+                    SessionEntity(
+                        stationName = current.name,
+                        streamUrl = current.streamUrl,
+                        startedAtMs = startedAt,
+                        endedAtMs = System.currentTimeMillis(),
+                        files = snapshot.files,
+                        bytes = snapshot.bytes,
+                        endReason = reason,
+                        interrupted = interrupted,
+                    ),
+                )
+                dao.prune()
+            }
+        }
     }
 
     private fun onCaptureEvent(event: CaptureEvent) {

@@ -187,12 +187,14 @@ fun LibraryScreen(
                                 )
                             }
                             Text(
-                                listOfNotNull(
-                                    entry.timeLabel,
-                                    entry.sizeLabel,
-                                    entry.kindLabel,
-                                    entry.chapterLabel,
-                                ).joinToString(" · "),
+                                (
+                                    listOfNotNull(
+                                        entry.timeLabel,
+                                        entry.sizeLabel,
+                                        entry.kindLabel,
+                                        entry.chapterLabel,
+                                    ) + entry.stateLabels
+                                    ).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             Row(

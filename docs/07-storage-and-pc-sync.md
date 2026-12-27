@@ -52,6 +52,30 @@ Regeln:
   verbindlich sind die Werte im ID3-Tag der Datei. Der MediaStore-Eintrag ist Komfort
   (Sortierung/Anzeige), nicht die Quelle der Wahrheit.
 
+### 1a. Datenbank (Room) — Zustand, den eine Datei nicht tragen kann
+
+`app/…/data/` (Room 2.7, KSP): die Tabellen `recordings` und `sessions` (Verlauf, `version = 2`).
+
+| Spalte | Zweck |
+|---|---|
+| `path` (PK) | Pfad **relativ** zu `filesDir/RadioGrab` — stabil über Backups/Restores |
+| `title`/`artist`/`album`/`station`/`kind` | Metadaten-Cache aus dem ID3-Tag (die Liste muss nicht bei jedem Öffnen alle Tags lesen) |
+| `sizeBytes`, `recordedAtMs` | Anzeige/Sortierung |
+| `exportedAtMs` | wann zuletzt exportiert (MediaStore/SAF) — `null` = noch nicht |
+| `playCount`, `lastPlayedAtMs` | wie oft gehört (Basis für „zuletzt gehört“/Verlauf) |
+| `needsReview` | Platzhalter für „Needs review“ aus der Confidence-Logik |
+
+Die Tabelle `sessions` schreibt der Aufnahme-Dienst beim Beenden (`recordSession`): Sender,
+Start/Ende, Dateien/Bytes, Grund („Nutzer hat gestoppt“, „Beendet: …“, „Zeitbudget erschöpft“) und
+`interrupted`. Damit erscheinen auch Läufe, die **keine** Datei erzeugt haben (Stream tot) — genau
+der Fall, in dem der Nutzer wissen will, was los war. Der Aufnahme-Tab zeigt die letzten fünf
+(`SessionsViewModel`), `prune()` hält die Tabelle bei 200 Zeilen.
+
+Regeln: Die Datenbank ist **abgeleitet** — `refresh()` scannt den Ordner und gleicht ab
+(`prune` löscht Zeilen ohne Datei, neue Dateien werden eingetragen, vorhandener Zustand bleibt).
+Deshalb `fallbackToDestructiveMigration(true)`: Metadaten verlieren ist billiger als eine App, die
+nach einem Update nicht startet. Verlauf/Dedup-Tabellen kommen mit eigener Migration (M5).
+
 ### 2a. Umsetzung in der App (Stand M1b/M4)
 
 `app/…/MediaStoreExport.kt` setzt § 2 um — bewusst **nach** dem Schließen der Datei, nie während
@@ -85,7 +109,10 @@ der den Aufnahmeordner im Heimnetz lesbar macht: Dateiliste unter `/`, MP3s mit
 `Range`-Unterstützung (206 + `Content-Range`), nichts anderes. Bewusst **nur lesen**, keine
 Uploads, kein Löschen; `..`-Pfade werden aufgelöst und abgewiesen (`resolve()`), `GET`/`HEAD` sind
 die einzigen Methoden. Der Server läuft, solange die App läuft (`LanServerViewModel`), Port 8080,
-Anzeige der Adresse in der Bibliothek. Offen: QR-Code, ZIP-Download des Tages, Zugriffsschutz.
+Anzeige der Adresse in der Bibliothek. **ZIP-Download implementiert:** `/zip` baut das Archiv über
+`ZipExport` auf die Platte (nie in den Heap), Grenzen 2 000 Dateien / 2 GB (`413` statt Abbruch),
+`Content-Disposition` mit Tagesdatum, Archiv wird nach dem Senden gelöscht. Offen: QR-Code,
+Zugriffsschutz, ZIP je Tag.
 
 ## 3. SAF-Auto-Export (der „Cloud ohne Cloud“-Trick)
 

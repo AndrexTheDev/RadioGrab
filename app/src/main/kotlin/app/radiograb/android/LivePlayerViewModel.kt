@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -39,6 +40,8 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
         val error: String? = null,
         /** Gesetzter Sleep-Timer in Minuten (`null` = aus). Die Uhr läuft im Dienst. */
         val sleepMinutes: Int? = null,
+        /** Wiedergabegeschwindigkeit (1.0 = original); für Talk-Sender. */
+        val speed: Float = 1f,
     ) {
         val statusLabel: String
             get() = when {
@@ -135,6 +138,7 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
                 )
                 .build()
             player.setMediaItem(item)
+            player.setPlaybackParameters(PlaybackParameters(_state.value.speed))
             player.prepare()
             player.play()
         }
@@ -160,6 +164,16 @@ class LivePlayerViewModel(application: Application) : AndroidViewModel(applicati
         if (!_state.value.hasStation && minutes > 0) return
         PlaybackService.setSleepTimer(getApplication(), minutes)
         _state.update { it.copy(sleepMinutes = minutes.takeIf { value -> value > 0 }) }
+    }
+
+    /**
+     * Tempo ändern (0.75–2.0). Musik klingt bei 1.25× seltsam, Talk wird damit hörbar — die
+     * Tonhöhe bleibt dank `PlaybackParameters(speed)` unverändert (kein „Chipmunk“-Effekt).
+     */
+    fun setSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.75f, 2f)
+        controller?.setPlaybackParameters(PlaybackParameters(clamped))
+        _state.update { it.copy(speed = clamped) }
     }
 
     fun stop() {

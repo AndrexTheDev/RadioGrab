@@ -64,11 +64,13 @@ fun RecordScreen(
     viewModel: StationViewModel = viewModel(),
     favorites: FavoritesViewModel = viewModel(),
     recovery: RecoveryViewModel = viewModel(),
+    sessions: SessionsViewModel = viewModel(),
 ) {
     val status by CaptureStatus.state.collectAsState()
     val catalog by viewModel.state.collectAsState()
     val favoriteStations by favorites.favorites.collectAsState()
     val recoveryState by recovery.state.collectAsState()
+    val sessionRows by sessions.rows.collectAsState()
     val context = LocalContext.current
     var showCustom by rememberSaveable { mutableStateOf(false) }
 
@@ -76,6 +78,9 @@ fun RecordScreen(
     LaunchedEffect(Unit) { viewModel.loadPopular() }
     // Einmal pro Prozess: abgebrochene Aufnahmen retten, unterbrochene Sitzung melden.
     LaunchedEffect(Unit) { recovery.onAppStart() }
+    // Verlauf laden — und nach jedem Ende einer Aufnahme neu (der Dienst schreibt die Zeile).
+    LaunchedEffect(Unit) { sessions.refresh() }
+    LaunchedEffect(status.running) { if (!status.running) sessions.refresh() }
 
     Column(
         modifier = modifier
@@ -110,6 +115,10 @@ fun RecordScreen(
 
         recoveryState.message?.let { message ->
             Text(message, style = MaterialTheme.typography.bodySmall)
+        }
+
+        if (sessionRows.isNotEmpty()) {
+            SessionHistoryCard(sessionRows)
         }
 
         Row(
@@ -285,6 +294,38 @@ private fun CustomStationDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
+}
+
+/** Verlauf der letzten Sitzungen — auch derer ohne Datei (`data/SessionEntity`). */
+@Composable
+private fun SessionHistoryCard(rows: List<SessionsViewModel.Row>) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Letzte Sitzungen", style = MaterialTheme.typography.titleSmall)
+            rows.forEach { row ->
+                Column {
+                    Text(
+                        "${row.whenLabel} · ${row.stationName}" +
+                            if (row.interrupted) " · unterbrochen" else "",
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${row.durationLabel} · ${row.detailLabel}",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** Hinweis nach Prozess-Kill oder Zeitbudget: fortsetzen oder verwerfen (`docs/06` § 6). */

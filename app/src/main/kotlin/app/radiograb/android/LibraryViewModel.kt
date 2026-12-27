@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import app.radiograb.android.data.RadioGrabDatabase
+import app.radiograb.android.data.RecordingEntity
 import app.radiograb.json.Json
 import app.radiograb.json.JsonValue
 import kotlinx.coroutines.Dispatchers
@@ -46,10 +48,18 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val station: String? = null,
         /** Gelesene Tags; `null`, wenn die Datei keinen (lesbaren) ID3v2.3-Tag hat. */
         val tags: TrackTags.Tags? = null,
+        /** Pfad relativ zum Aufnahmeordner (`2026-12-26/13-45 ….mp3`) — Schlüssel der Datenbank. */
+        val relativePath: String,
         /** Sendungstitel aus `…​.tracklist.json` (nur bei `MIX`/`SHOW`). */
         val showTitle: String? = null,
         /** Kapitel der Sendung aus `…​.tracklist.json` — leer bei Einzeltiteln. */
         val chapters: List<Chapter> = emptyList(),
+        /** Aus der Datenbank: wann zuletzt exportiert (`null` = noch nicht). */
+        val exportedAtMs: Long? = null,
+        /** Aus der Datenbank: wie oft gehört. */
+        val playCount: Int = 0,
+        /** Aus der Datenbank: „bitte prüfen“ (niedrige Confidence, kaputter Tag). */
+        val needsReview: Boolean = false,
     ) {
         val sizeLabel: String get() = "%.1f MB".format(sizeBytes / 1024.0 / 1024.0)
 
@@ -61,6 +71,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
         /** „12 Kapitel“ für die Listenzeile, sonst `null`. */
         val chapterLabel: String? get() = chapters.size.takeIf { it > 0 }?.let { "$it Kapitel" }
+
+        /** Zustand aus der Datenbank als kurze Etiketten. */
+        val stateLabels: List<String>
+            get() = buildList {
+                if (exportedAtMs != null) add("exportiert")
+                if (needsReview) add("prüfen")
+                if (playCount > 0) add("${playCount}× gehört")
+            }
         val timeLabel: String
             get() = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMAN)
                 .withZone(ZoneId.systemDefault())
@@ -81,6 +99,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
+
+    /** Metadaten-Cache und Zustand (Export, Wiedergaben) — die Dateien bleiben die Wahrheit. */
+    private val database by lazy { RadioGrabDatabase.get(getApplication()) }
 
     private val player: ExoPlayer by lazy {
         ExoPlayer.Builder(application).build().apply {
@@ -104,13 +125,56 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun refresh() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true) }
-            val entries = withContext(Dispatchers.IO) { scan(recordingsDir()) }
+            val entries = withContext(Dispatchers.IO) {
+                val root = recordingsDir()
+                val scanned = scan(root)
+                val rows = runCatching { syncDatabase(scanned) }.getOrDefault(emptyMap())
+                scanned.map { entry ->
+                    val row = rows[entry.relativePath]
+                    if (row == null) {
+                        entry
+                    } else {
+                        entry.copy(
+                            exportedAtMs = row.exportedAtMs,
+                            playCount = row.playCount,
+                            needsReview = row.needsReview,
+                        )
+                    }
+                }
+            }
             _state.update { it.copy(loading = false, entries = entries) }
         }
     }
 
+    /**
+     * Bringt die Datenbank auf den Stand des Dateisystems: fehlende Zeilen anlegen, gelöschte
+     * Dateien ausräumen, vorhandenen Zustand (Export/Wiedergaben) bewahren.
+     */
+    private suspend fun syncDatabase(entries: List<Entry>): Map<String, RecordingEntity> {
+        val dao = database.recordings()
+        val existing = dao.all().associateBy { it.path }
+        dao.prune(entries.map { it.relativePath })
+        val newRows = entries.filter { it.relativePath !in existing }.map { entry ->
+            RecordingEntity(
+                path = entry.relativePath,
+                station = entry.station,
+                title = entry.title,
+                artist = entry.artist,
+                album = entry.tags?.album,
+                kind = entry.tags?.kind,
+                sizeBytes = entry.sizeBytes,
+                recordedAtMs = entry.recordedAt.toEpochMilli(),
+            )
+        }
+        if (newRows.isNotEmpty()) dao.upsertAll(newRows)
+        return dao.all().associateBy { it.path }
+    }
+
     fun play(entry: Entry, startMs: Long = 0L) {
         _state.update { it.copy(playing = entry.file, isPlaying = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { database.recordings().markPlayed(entry.relativePath, System.currentTimeMillis()) }
+        }
         // startPositionMs direkt beim Setzen: kein hörbarer Sprung vom Anfang in das Kapitel.
         player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(entry.file)), startMs)
         player.prepare()
@@ -140,6 +204,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
      */
     fun delete(entry: Entry) {
         if (_state.value.playing == entry.file) stop()
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { database.recordings().delete(entry.relativePath) }
+        }
         val deleted = entry.file.delete()
         _state.update {
             it.copy(
@@ -164,7 +231,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun exportAll() = export(_state.value.entries)
 
     /** Blockiert nur den IO-Thread; idempotent, also beliebig oft ausführbar. */
-    private fun exportNow(entries: List<Entry>): String {
+    private suspend fun exportNow(entries: List<Entry>): String {
         val context = getApplication<Application>()
         val settings = SettingsRepository(context).state.value
         val targets = RecordingExport.Targets.of(context, settings)
@@ -174,12 +241,30 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val summary = RecordingExport.run(context, entries.map { it.file }, targets) { file ->
             TrackTags.read(file)
         }
+        rememberExport(entries, summary.failed)
         val where = when {
             targets.mediaStore && targets.saf -> "Musik/${MediaStoreExport.FOLDER} + eigener Ordner"
             targets.mediaStore -> "Musik/${MediaStoreExport.FOLDER}"
             else -> "eigener Ordner"
         }
         return summary.message(where) ?: "Nichts exportiert"
+    }
+
+    /** Export-Zeitstempel in Datenbank und Anzeige nachziehen (nur wenn nichts schiefging). */
+    private suspend fun rememberExport(entries: List<Entry>, failed: Int) {
+        if (failed > 0) return
+        val now = System.currentTimeMillis()
+        val dao = database.recordings()
+        val paths = entries.map { it.relativePath }
+        runCatching { paths.forEach { path -> dao.markExported(path, now) } }
+        // Anzeige sofort mitziehen, ohne neu zu scannen.
+        _state.update { state ->
+            state.copy(
+                entries = state.entries.map { entry ->
+                    if (entry.relativePath in paths) entry.copy(exportedAtMs = now) else entry
+                },
+            )
+        }
     }
 
     override fun onCleared() {
@@ -200,6 +285,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     val tags = runCatching { TrackTags.read(file) }.getOrNull()
                     val tracklist = runCatching { tracklistOf(file) }.getOrNull()
                     Entry(
+                        relativePath = file.relativeTo(dir).path.replace(File.separatorChar, '/'),
                         file = file,
                         name = file.name,
                         sizeBytes = file.length(),
