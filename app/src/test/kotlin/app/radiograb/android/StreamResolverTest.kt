@@ -13,9 +13,11 @@ class StreamResolverTest {
     fun `Direkte Stream-Adressen werden nicht angefasst`() {
         assertFalse(StreamResolver.shouldInspect("http://stream.example/jazz.mp3"))
         assertFalse(StreamResolver.shouldInspect("https://ice.example:8000/live"))
+        assertFalse("Seite ohne Pfad", StreamResolver.shouldInspect("http://example.com"))
         assertTrue("pls", StreamResolver.shouldInspect("http://example/listen.pls"))
         assertTrue("m3u", StreamResolver.shouldInspect("http://example/radio.m3u"))
-        assertTrue("ohne Pfad", StreamResolver.shouldInspect("http://example.com"))
+        assertTrue("xspf", StreamResolver.shouldInspect("http://example/list.xspf"))
+        assertTrue("Query zählt nicht", StreamResolver.shouldInspect("http://example/stream?fmt=pls.pls"))
     }
 
     @Test

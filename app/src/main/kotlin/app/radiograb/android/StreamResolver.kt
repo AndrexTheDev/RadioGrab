@@ -29,11 +29,15 @@ object StreamResolver {
 
     private val PLAYLIST_HINTS = listOf(".pls", ".m3u", ".m3u8", ".xspf", ".asx", ".txt")
 
-    /** Sieht die Adresse nach Wiedergabeliste aus? (Endung oder gar kein Pfad) */
+    /**
+     * Sieht die Adresse nach Wiedergabeliste aus?
+     *
+     * **Nur** die Endung entscheidet. Eine Adresse ohne Endung (`/live`, `/stream`) ist in der
+     * Praxis fast immer schon der Stream — dort 64 kB Audio zu ziehen, nur um festzustellen, dass es
+     * kein Text ist, wäre Latenz und Traffic für nichts.
+     */
     fun shouldInspect(url: String): Boolean {
-        val path = url.substringBefore('?').lowercase()
-        val lastSegment = path.substringAfterLast('/')
-        if (lastSegment.isEmpty() || !lastSegment.contains('.')) return true
+        val lastSegment = url.substringBefore('?').lowercase().substringAfterLast('/')
         return PLAYLIST_HINTS.any { lastSegment.endsWith(it) }
     }
 
