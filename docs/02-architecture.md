@@ -246,6 +246,14 @@ Der **Senderkatalog** (radio-browser) liegt als Vorleistung für M2 ebenfalls sc
 (`app.radiograb.catalog`, inkl. eigenem JSON-Parser) — Suche, Paging, Mirror-Failover und
 Duplikaterkennung sind implementiert und getestet; Cache, Favoriten und UI fehlen (Android/Room).
 
+**Android-Hülle (M1b, angefangen).** Das Gradle-Projekt ist angelegt: `settings.gradle.kts`,
+`:core-capture` (Kotlin/JVM, bindet die vorhandenen Quellen ein und führt den Selbsttest als
+`coreSelfTest`-Task aus) und `:app` (Android, Compose, Media3). Gebaut und geprüft wird auf GitHub
+Actions (`.github/workflows/android.yml`), weil dort JDK, Android-SDK und Netzzugang vorhanden sind;
+das Debug-APK liegt als Artefakt am Lauf. In der App: Katalogsuche, `CaptureService` (`dataSync`,
+Benachrichtigung mit Stop, `CaptureSupervisor` im Worker-Thread), Live-Status und eine Bibliothek
+mit ExoPlayer. Noch ohne Einstellungen, Room, MediaStore-Export und Live-Player.
+
 **Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), MediaStore-Export,
 AAC-/Ogg-/HLS-Pfad, Cover-Lookup, Ringpuffer für den Player, Deduplizierung — sowie aus M4b die
 die Player-Kapitel und der UI-Umschalter

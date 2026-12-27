@@ -91,6 +91,34 @@ Was noch fehlt, ist die Android-Hülle (Transport, Decoder-Brücke, Speicherort,
 Roadmap in [`docs/10-roadmap.md`](docs/10-roadmap.md) und die Lückenliste in
 [`core-capture/README.md`](core-capture/README.md).
 
+## Android-App (M1b, im Aufbau)
+
+Seit dem M1b-Schnitt gibt es ein echtes Gradle-Projekt mit zwei Modulen:
+
+```
+:core-capture   Kotlin/JVM, keine Android-Abhängigkeit (Aufnahme-Kern, Katalog, Metadaten)
+:app            Android-App (Compose), nutzt den Kern direkt
+```
+
+Gebaut wird **auf GitHub Actions** (`.github/workflows/android.yml`): JDK 21, Android-SDK des
+Runners, Kern-Selbsttest (`gradle :core-capture:coreSelfTest`), dann `:app:assembleDebug`. Das APK
+liegt als Artefakt `radiograb-debug-apk` am Lauf. Fehler werden zusätzlich als Annotation
+ausgegeben, damit man sie ohne Log-Download sieht.
+
+Was die App in diesem Schnitt kann:
+
+* **Sender suchen** (radio-browser über den Kern), Ergebnisliste mit Name/URL, Offline-Rückfall auf
+  eingebaute Beispiel-Sender.
+* **Aufnehmen** über einen `dataSync`-Vordergrunddienst (`CaptureService`) mit Benachrichtigung
+  (Stop-Aktion) — die Arbeit macht `CaptureSupervisor` im Worker-Thread, also derselbe Code, der
+  im Kern getestet ist.
+* **Status live**: Verbindung, aktueller Titel, erkannte Sendung, fertige Dateien/Bytes.
+* **Bibliothek**: Aufnahmen auflisten, abspielen/pausieren (Media3/ExoPlayer), löschen.
+
+Noch nicht drin (Reihenfolge siehe `docs/10`): Einstellungen (Ordner/Schnittmodus/Show-Schalter),
+MediaStore-Export, Favoriten (Room), Player für **Live**-Radio, Now-Playing-Polling im Dienst,
+Cover in der Bibliothek.
+
 ## Kurzfassung in fünf Sätzen
 
 1. **Aufnehmen heißt nicht encodieren.** Über 90 % der relevanten Sender liefern MP3 über

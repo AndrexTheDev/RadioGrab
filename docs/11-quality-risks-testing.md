@@ -118,6 +118,21 @@ Alles gegen `FakeHttpServer` mit vorgegebenen Antworten — kein Netz, determini
 | Duplikate | gleiche normalisierte URL erscheint einmal |
 | JSON-Parser | Escapes, `\uXXXX`, Surrogatpaare (Emoji), Zahlen/Exponenten; kaputtes JSON → `JsonException` mit Offset |
 
+### 3d. Build-Prüfung auf GitHub Actions
+
+Der Android-Teil wird dort gebaut, wo JDK **und** Android-SDK vorhanden sind
+(`.github/workflows/android.yml`):
+
+| Stufe | Kommando | Zweck |
+|---|---|---|
+| Kern-Selbsttest | `gradle :core-capture:coreSelfTest` | dieselben ~170 Fälle wie `tools/run-selftest.sh`, aber im Gradle-Leben |
+| App-Build | `gradle :app:assembleDebug` | Compose/Manifest/Ressourcen kompilieren, APK erzeugen |
+| Artefakt | `actions/upload-artifact` | `radiograb-debug-apk` zum Installieren |
+| Diagnose | `::error::`-Annotationen | Fehler ohne Log-Download sichtbar (Blob-Storage ist nicht überall erreichbar) |
+
+Was das **nicht** ersetzt: einen Lauf auf einem Gerät (Berechtigungen, `dataSync`-Timeout,
+Benachrichtigungen, Media3-Wiedergabe, Akku). Diese Punkte bleiben in der Gerätematrix (§ 4).
+
 ## 4. Manuelle Release-Checkliste (Gerätematrix)
 
 | Gerät | Warum |

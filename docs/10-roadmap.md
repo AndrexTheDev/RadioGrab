@@ -7,8 +7,9 @@ Definition of Done = Code + Unit-Tests + Doku + Review.
 
 **Ziel:** Der riskanteste Teil ist bewiesen, bevor UI existiert.
 
-* Gradle-Setup, Version-Catalog, CI (GitHub Actions: `assembleDebug`, `test`, `detekt`, `ktlint`),
-  Modulstruktur (`:core:capture` als reines JVM-Modul).
+* Gradle-Setup, Version-Catalog, CI (**implementiert**: `settings.gradle.kts`, Version-Catalog,
+  `:core-capture` als reines JVM-Modul mit `coreSelfTest`-Task, `:app`; CI auf GitHub Actions mit
+  `assembleDebug` + Kern-Selbsttest und APK-Artefakt — `detekt`/`ktlint` stehen noch aus).
 * ICY-Client (Socket/SSL, Statuszeilen `ICY`/`HTTP`, Redirects, `m3u`/`pls`).
 * JunkFilter, `Mp3Header`, Frame-Splitter, `FileSink` (`.part` + atomarer Rename).
 * Fixture-Korpus (Kapitel 03.7) + Golden-Tests.
@@ -18,8 +19,12 @@ Byte-Gleichheit der Frame-Bereiche, korrekte `StreamTitle`-Sequenz) — **ohne**
 
 ## M1 — Aufnahme-Service & Recovery (2 Wochen)
 
-* `RecordJobService` (UIDT, API 34+) + `RecordingService` (`dataSync`, Fallback) + `onTimeout`.
-* Notification (Sammel-Notification, Aktionen Pause/Stop/Open), `POST_NOTIFICATIONS`-Flow.
+* `RecordingService` (`dataSync`, **implementiert** als `CaptureService`: Vordergrunddienst,
+  Stop-Aktion, `CaptureSupervisor` im Worker-Thread). **Offen:** `RecordJobService` (UIDT, API 34+),
+  Fallback-Kette und `onTimeout`.
+* Notification (**einfacher Schnitt implementiert**: laufende Aufnahme, Stop, Titel-Spiegelung,
+  `POST_NOTIFICATIONS`-Flow beim Start). **Offen:** Sammel-Notification für mehrere Sender,
+  Pause-Aktion, MediaStyle.
 * Reconnect-Backoff, Netzwerkwechsel (unmetered-Regel), Speicherwächter, Prozess-Tod-Recovery.
 * `.part`-Reparatur (implementiert, JVM: `PartRecovery` + `RecoveryTests`), `_recovered`-Ordner
   (implementiert). Offen bleibt die Android-Seite: Erkennung „Aufnahme war aktiv“ nach dem Start,

@@ -166,6 +166,12 @@ App-Prozess tot / Dienst beendet / Gerät neu gestartet
               → nächster Alarm feuert normal; verpasste Fenster nicht „nachholen“
 ```
 
+**Umsetzungsstand:** Der Dienst existiert als `CaptureService` (`app`) mit
+`foregroundServiceType="dataSync"`, gestartet aus einer Nutzeraktion (Button „Aufnehmen“), mit
+Benachrichtigung (Stop-Aktion, Titel-Spiegelung). Die `UIDT`-Variante (`RecordJobService`, API 34+)
+und die Fallback-Kette sind noch offen; `onTimeout`/`onDestroy` schreiben noch keinen Zustand in
+eine Datenbank (es gibt sie noch nicht).
+
 Regeln:
 * **Nie** automatisch ohne Nutzerinteraktion einen FGS im Hintergrund neu starten (verboten).
 * `.part`-Dateien reparieren: MP3-Frames scannen bis zum letzten vollständigen Frame, Header

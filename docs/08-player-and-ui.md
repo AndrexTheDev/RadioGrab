@@ -196,6 +196,19 @@ Alles andere (Genre, Station, Roh-Titel) unter „Advanced“.
 * Baseline Profile für Kaltstart (Jetpack Compose + Room + Media3 initialisieren).
 * Kein `Flow` im Capture-Hot-Path; UI liest nur aggregierte Werte.
 
+## 7a. Umsetzungsstand des ersten UI-Schnitts
+
+Zwei Tabs, mehr braucht der Beweis der Kette nicht:
+
+| Tab | Inhalt | Stand |
+|---|---|---|
+| **Aufnehmen** | Statuskarte (läuft/bereit, Sender, Titel, Meldung, Dateien/Bytes), Suchfeld + Ergebnisliste aus dem Katalog, „Aufnehmen“/„Stoppen“ | implementiert |
+| **Bibliothek** | Aufnahmen (neueste zuerst) mit Zeit/Größe, Abspielen/Pause (Media3), Löschen mit Rückfrage | implementiert |
+
+Offen (Reihenfolge in `docs/10`): Player-Tab für **Live**-Radio (MediaSession, Lockscreen,
+Bluetooth), Einstellungen (Ordner, Schnittmodus, „Shows als eine Datei“, Cover einbetten),
+Kapitel-/Cue-Anzeige für Sendungen, Cover und „Needs review“ in der Bibliothek, Widgets.
+
 ## 7b. DJ-Mixe und Sendungen in der Oberfläche (English Copy)
 
 Sendungen sind **keine** Songs und werden auch nicht so angezeigt:
