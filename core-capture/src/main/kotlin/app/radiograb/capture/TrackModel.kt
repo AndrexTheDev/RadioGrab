@@ -92,6 +92,16 @@ data class SplitPolicy(
     val silenceSearchMs: Long = 2_000,
     val silenceThresholdDbfs: Double = -45.0,
     val silenceWindowMs: Int = 20,
+    /**
+     * Vorlauf/Nachlauf um die gefundene Stille (Streamripper: `--xs_offset`/`prepad`).
+     *
+     * Warum das hörbar wichtig ist: Die Stille-Mitte liegt manchmal einen Hauch zu spät, und schon
+     * fehlt der erste Ton der Ansage. Ein Prepad von 100–300 ms rettet ihn — auf Kosten einer
+     * kleinen Überlappung mit dem vorherigen Track. Beides Standard **0**: Wer nichts einstellt,
+     * bekommt exakt das bisherige Verhalten.
+     */
+    val silencePrepadMs: Long = 0,
+    val silencePostpadMs: Long = 0,
     /** Kein Track über Mitternacht (Nutzerwunsch: „je nach Tag“). */
     val splitAtDayBoundary: Boolean = true,
     val zone: ZoneId = ZoneId.systemDefault(),
@@ -121,6 +131,8 @@ data class SplitPolicy(
         require(showTailMinMs >= 0) { "showTailMinMs must be >= 0" }
         require(silenceSearchMs in 0..30_000) { "silenceSearchMs out of range" }
         require(silenceWindowMs in 5..200) { "silenceWindowMs out of range" }
+        require(silencePrepadMs in 0..2_000) { "silencePrepadMs out of range" }
+        require(silencePostpadMs in 0..2_000) { "silencePostpadMs out of range" }
     }
 }
 

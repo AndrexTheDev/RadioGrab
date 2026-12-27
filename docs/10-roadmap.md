@@ -154,7 +154,9 @@ behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Sc
 * **Stille-Suche angebunden (implementiert):** `MediaCodecPcmDecoder` (Android, MP3 → PCM) +
   `PcmMixdown` (Kern, im Selbsttest geprüft: Stereo→Mono-Mittelwert, Vorzeichen, halbe Frames).
   Aktiv nur im Modus „Titel + Stille“; ein Gerät ohne MP3-Dekoder fällt still auf den
-  Metadaten-Schnitt zurück. Offen: Messung auf echten Geräten, `prepad`/`postpad`.
+  Metadaten-Schnitt zurück. **`prepad`/`postpad` implementiert** (`SplitPolicy.silencePrepadMs`/
+  `silencePostpadMs`, Einstellungen → „Stille-Suche“, Kern-Test prüft Verschiebung und Klemmen).
+  Offen: Messung auf echten Geräten (CPU pro Titelwechsel).
 * **Sonderfälle**: Sendung endet am Tagesende; Sender liefert keine Metadaten (bleibt
   `FIXED_INTERVAL` + Hinweis im UI); Sendername wechselt mitten im Set.
 * UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“

@@ -98,6 +98,32 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        Text("Stille-Suche", style = MaterialTheme.typography.titleMedium)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Im Modus „Titel + Stille“ wird der Schnitt in die Pause zwischen zwei Titeln " +
+                        "gelegt. Ein Vorlauf von 100–300 ms rettet den ersten Ton einer Ansage, ein " +
+                        "Nachlauf den letzten. 0 = exakt die Mitte der Stille.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PaddingField(
+                        label = "Vorlauf (ms)",
+                        value = settings.silencePrepadMs,
+                        onChange = { ms -> repository.update { it.copy(silencePrepadMs = ms) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                    PaddingField(
+                        label = "Nachlauf (ms)",
+                        value = settings.silencePostpadMs,
+                        onChange = { ms -> repository.update { it.copy(silencePostpadMs = ms) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
         Text("Sendungen und Mixe", style = MaterialTheme.typography.titleMedium)
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -414,6 +440,30 @@ private fun parseTime(text: String): Pair<Int, Int>? {
     val minute = parts[1].toIntOrNull() ?: return null
     if (hour !in 0..23 || minute !in 0..59) return null
     return hour to minute
+}
+
+/**
+ * Zahlenfeld für Vor-/Nachlauf. Die Eingabe wird **pro Tastendruck** gespeichert, aber auf
+ * 0–2000 ms begrenzt — ein Tippfehler („50000“) landet nicht in der Engine.
+ */
+@Composable
+private fun PaddingField(
+    label: String,
+    value: Int,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = value.toString(),
+        onValueChange = { text ->
+            val digits = text.filter { it.isDigit() }.take(4)
+            onChange(digits.toIntOrNull()?.coerceIn(0, 2000) ?: 0)
+        },
+        label = { Text(label) },
+        singleLine = true,
+        modifier = modifier,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+    )
 }
 
 @Composable

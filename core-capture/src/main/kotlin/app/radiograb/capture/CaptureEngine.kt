@@ -230,7 +230,12 @@ class CaptureEngine(
         if (window.isEmpty()) return snapToFrameBoundary(nominalUs)
         val windowStartUs = window.first().startUs
         val windowEndUs = window.last().endUs
-        val refinedUs = SilenceRefiner(decoder, policy.silenceWindowMs)
+        val refinedUs = SilenceRefiner(
+            decoder = decoder,
+            windowMs = policy.silenceWindowMs,
+            prepadMs = policy.silencePrepadMs,
+            postpadMs = policy.silencePostpadMs,
+        )
             .refine(window.map { it.bytes }, windowStartUs, windowEndUs, policy.silenceThresholdDbfs)
             ?: return snapToFrameBoundary(nominalUs)
         return snapToFrameBoundary(refinedUs)
