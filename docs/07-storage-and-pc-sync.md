@@ -54,7 +54,7 @@ Regeln:
 
 ### 1a. Datenbank (Room) — Zustand, den eine Datei nicht tragen kann
 
-`app/…/data/` (Room 2.7, KSP): eine Tabelle `recordings`.
+`app/…/data/` (Room 2.7, KSP): die Tabellen `recordings` und `sessions` (Verlauf, `version = 2`).
 
 | Spalte | Zweck |
 |---|---|
@@ -64,6 +64,12 @@ Regeln:
 | `exportedAtMs` | wann zuletzt exportiert (MediaStore/SAF) — `null` = noch nicht |
 | `playCount`, `lastPlayedAtMs` | wie oft gehört (Basis für „zuletzt gehört“/Verlauf) |
 | `needsReview` | Platzhalter für „Needs review“ aus der Confidence-Logik |
+
+Die Tabelle `sessions` schreibt der Aufnahme-Dienst beim Beenden (`recordSession`): Sender,
+Start/Ende, Dateien/Bytes, Grund („Nutzer hat gestoppt“, „Beendet: …“, „Zeitbudget erschöpft“) und
+`interrupted`. Damit erscheinen auch Läufe, die **keine** Datei erzeugt haben (Stream tot) — genau
+der Fall, in dem der Nutzer wissen will, was los war. Der Aufnahme-Tab zeigt die letzten fünf
+(`SessionsViewModel`), `prune()` hält die Tabelle bei 200 Zeilen.
 
 Regeln: Die Datenbank ist **abgeleitet** — `refresh()` scannt den Ordner und gleicht ab
 (`prune` löscht Zeilen ohne Datei, neue Dateien werden eingetragen, vorhandener Zustand bleibt).
