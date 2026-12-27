@@ -45,18 +45,24 @@ internal val DEMO_STATIONS = listOf(
 )
 
 /**
- * Aufnahme-Ansicht: Status, Suche im Katalog, Senderliste.
+ * Aufnahme-Ansicht: Status, Suche im Katalog, Senderliste — mit Favoriten ganz oben.
  *
- * Der Status kommt aus [CaptureStatus] (vom Dienst gefüllt), die Sender aus dem Katalog. Beides
- * sind `StateFlow`s — die Oberfläche muss nichts abfragen, sie beobachtet nur.
+ * Der Status kommt aus [CaptureStatus] (vom Dienst gefüllt), die Sender aus dem Katalog
+ * ([StationViewModel]), die Favoriten aus [FavoritesViewModel]. Alles sind `StateFlow`s — die
+ * Oberfläche muss nichts abfragen, sie beobachtet nur.
  */
 @Composable
-fun RecordScreen(modifier: Modifier = Modifier, viewModel: StationViewModel = viewModel()) {
+fun RecordScreen(
+    modifier: Modifier = Modifier,
+    viewModel: StationViewModel = viewModel(),
+    favorites: FavoritesViewModel = viewModel(),
+) {
     val status by CaptureStatus.state.collectAsState()
     val catalog by viewModel.state.collectAsState()
+    val favoriteStations by favorites.favorites.collectAsState()
     val context = LocalContext.current
 
-    // Beim ersten Anzeigen beliebte Sender laden; scheitert das, bleiben die Beispiel-Sender.
+    // Beim ersten Anzeigen beliebte Sender laden; scheitert das, bleiben Favoriten und Beispiele.
     LaunchedEffect(Unit) { viewModel.loadPopular() }
 
     Column(
@@ -115,53 +121,48 @@ fun RecordScreen(modifier: Modifier = Modifier, viewModel: StationViewModel = vi
             Text(message, style = MaterialTheme.typography.bodySmall)
         }
 
-        val stations = if (catalog.stations.isEmpty()) {
-            DEMO_STATIONS
-        } else {
+        val fromCatalog = catalog.stations.isNotEmpty()
+        val stations = if (fromCatalog) {
             catalog.stations.map(StationViewModel::toStationRef)
+        } else {
+            DEMO_STATIONS
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(stations, key = { it.uuid + it.streamUrl }) { station ->
-                StationRow(
-                    station = station,
-                    enabled = !status.running,
-                    onRecord = { CaptureService.start(context, station) },
-                )
+            if (favoriteStations.isNotEmpty()) {
+                item(key = "fav-header") {
+                    Text("Favoriten", style = MaterialTheme.typography.titleSmall)
+                }
+                items(favoriteStations, key = { "fav-" + it.streamUrl }) { station ->
+                    StationCard(
+                        station = station,
+                        favorite = true,
+                        onToggleFavorite = { favorites.toggle(station) },
+                        actionLabel = "Aufnehmen",
+                        onAction = { CaptureService.start(context, station) },
+                        actionEnabled = !status.running,
+                    )
+                }
             }
-        }
-    }
-}
 
-@Composable
-private fun StationRow(station: StationRef, enabled: Boolean, onRecord: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+            item(key = "list-header") {
                 Text(
-                    station.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    station.streamUrl,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    if (fromCatalog) "Katalog" else "Beispiele (Katalog offline)",
+                    style = MaterialTheme.typography.titleSmall,
                 )
             }
-            OutlinedButton(onClick = onRecord, enabled = enabled) {
-                Text("Aufnehmen")
+            items(stations, key = { it.uuid + it.streamUrl }) { station ->
+                StationCard(
+                    station = station,
+                    favorite = favorites.isFavorite(station.streamUrl),
+                    onToggleFavorite = { favorites.toggle(station) },
+                    actionLabel = "Aufnehmen",
+                    onAction = { CaptureService.start(context, station) },
+                    actionEnabled = !status.running,
+                )
             }
         }
     }

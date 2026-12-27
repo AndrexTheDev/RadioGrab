@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.radiograb.capture.StationRef
@@ -38,17 +37,20 @@ import app.radiograb.capture.StationRef
  * schreibt Bytes in eine Datei, der andere gibt sie aus. Beides gleichzeitig ist ausdrücklich
  * erlaubt: mithören, was gerade aufgenommen wird.
  *
- * Die Suche teilt sich den [StationViewModel] mit dem Aufnahme-Bildschirm (beide hängen am selben
- * `ViewModelStore` der Activity) — einmal suchen, in beiden Tabs sehen.
+ * Die Suche teilt sich den [StationViewModel] mit dem Aufnahme-Bildschirm, die Favoriten den
+ * [FavoritesViewModel] (beide hängen am selben `ViewModelStore` der Activity) — einmal suchen und
+ * einmal sternen, in beiden Tabs sichtbar.
  */
 @Composable
 fun LivePlayerScreen(
     modifier: Modifier = Modifier,
     stations: StationViewModel = viewModel(),
     player: LivePlayerViewModel = viewModel(),
+    favorites: FavoritesViewModel = viewModel(),
 ) {
     val catalog by stations.state.collectAsState()
     val state by player.state.collectAsState()
+    val favoriteStations by favorites.favorites.collectAsState()
 
     LaunchedEffect(Unit) {
         if (!catalog.searched && !catalog.loading) stations.loadPopular()
@@ -116,48 +118,56 @@ fun LivePlayerScreen(
 
         catalog.error?.let { message -> Text(message, style = MaterialTheme.typography.bodySmall) }
 
-        val list: List<StationRef> = if (catalog.stations.isEmpty()) {
-            DEMO_STATIONS
-        } else {
+        val fromCatalog = catalog.stations.isNotEmpty()
+        val list: List<StationRef> = if (fromCatalog) {
             catalog.stations.map(StationViewModel::toStationRef)
+        } else {
+            DEMO_STATIONS
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(list, key = { it.streamUrl }) { station ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                station.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                station.streamUrl,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        val isCurrent = state.station?.streamUrl == station.streamUrl
-                        OutlinedButton(
-                            onClick = { player.play(station) },
-                            enabled = !state.connecting,
-                        ) {
-                            Text(if (isCurrent && state.playing) "Läuft" else "Live hören")
-                        }
-                    }
+            if (favoriteStations.isNotEmpty()) {
+                item(key = "fav-header") {
+                    Text("Favoriten", style = MaterialTheme.typography.titleSmall)
                 }
+                items(favoriteStations, key = { "fav-" + it.streamUrl }) { station ->
+                    StationCard(
+                        station = station,
+                        favorite = true,
+                        onToggleFavorite = { favorites.toggle(station) },
+                        actionLabel = if (state.station?.streamUrl == station.streamUrl && state.playing) {
+                            "Läuft"
+                        } else {
+                            "Live hören"
+                        },
+                        onAction = { player.play(station) },
+                        actionEnabled = !state.connecting,
+                    )
+                }
+            }
+
+            item(key = "list-header") {
+                Text(
+                    if (fromCatalog) "Katalog" else "Beispiele (Katalog offline)",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            items(list, key = { it.streamUrl }) { station ->
+                StationCard(
+                    station = station,
+                    favorite = favorites.isFavorite(station.streamUrl),
+                    onToggleFavorite = { favorites.toggle(station) },
+                    actionLabel = if (state.station?.streamUrl == station.streamUrl && state.playing) {
+                        "Läuft"
+                    } else {
+                        "Live hören"
+                    },
+                    onAction = { player.play(station) },
+                    actionEnabled = !state.connecting,
+                )
             }
         }
     }

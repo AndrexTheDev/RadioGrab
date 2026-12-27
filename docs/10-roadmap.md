@@ -41,9 +41,13 @@ sauberem Stop + Resume-Hinweis, kein Crash.
   `hidebroken`, Paging (`offset`/`limit`, `hasMore`/`next()`), Mirror-Failover, User-Agent,
   Fair-Use-Limit 1 Anfrage/s, tolerantes Mapping, eigener JSON-Parser (`Json`) und Text-Client
   (chunked, BOM) — `RadioBrowserClient`, `CatalogTests`. **Offen:** 10-Minuten-Cache (Room/Datei).
-* Favoriten, eigene URL, `m3u`/`pls`-Import, Sender-Detail (Codec/Bitrate/HLS-Badge/Homepage).
+* **Favoriten (implementiert, App):** Stern in der Senderzeile (`StationCard`), Liste ganz oben in
+  Aufnahme- und Live-Tab, ohne Netz verfügbar. Ablage bewusst klein: JSON in `SharedPreferences`
+  (`FavoritesViewModel`, max. 200 Sender) — die Tabelle zieht mit, sobald die Bibliothek ihre
+  Room-Datenbank bekommt. **Offen:** eigene URL, `m3u`/`pls`-Import, Sender-Detail
+  (Codec/Bitrate/HLS-Badge/Homepage).
 * Duplikat-Erkennung im Katalog (implementiert: `CatalogStation.dedupeKey()` normalisiert
-  `url_resolved`; im UI noch zu verwenden).
+  `url_resolved`; im UI wird sie inzwischen über `RadioBrowserClient.dedupe` genutzt).
 
 **Akzeptanz:** Suche „jazz“ < 400 ms (warm) mit 20 Treffern; Offline-Start zeigt Favoriten;
 kaputter Stream → verständliche Fehlermeldung statt Crash.

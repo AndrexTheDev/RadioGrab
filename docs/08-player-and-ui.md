@@ -203,8 +203,8 @@ Vier Tabs; jeder ist ein eigener Bildschirm (`LivePlayerScreen`, `RecordScreen`,
 
 | Tab | Inhalt | Stand |
 |---|---|---|
-| **Live** | Sender suchen/antippen, „Live hören“ (MediaController → `PlaybackService`), Statuszeile (verbindet/puffert/läuft/pausiert), Abspielen/Pause und Stop | implementiert (MediaSession: Benachrichtigung, Lockscreen, Kopfhörertasten) |
-| **Aufnehmen** | Statuskarte (läuft/bereit, Sender, Titel, Meldung, Dateien/Bytes), Suchfeld + Ergebnisliste aus dem Katalog, „Aufnehmen“/„Stoppen“ | implementiert |
+| **Live** | Sender suchen/antippen, Favoriten oben, „Live hören“ (MediaController → `PlaybackService`), Statuszeile (verbindet/puffert/läuft/pausiert), Abspielen/Pause und Stop | implementiert (MediaSession: Benachrichtigung, Lockscreen, Kopfhörertasten) |
+| **Aufnehmen** | Statuskarte (läuft/bereit, Sender, Titel, Meldung, Dateien/Bytes), Suchfeld + Ergebnisliste aus dem Katalog (mit „☆/★“ für Favoriten), Favoriten ganz oben, „Aufnehmen“/„Stoppen“ | implementiert |
 | **Bibliothek** | Aufnahmen (neueste zuerst) mit **Cover** und Titel/Künstler **aus dem ID3-Tag**, `MIX`/`SHOW`-Etikett, Zeit/Größe, Abspielen/Pause (Media3), „Exportieren“ (einzeln und alle), Löschen mit Rückfrage | implementiert |
 | **Einstellungen** | Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), „DJ-Sets als eine Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“: „In den Musikordner kopieren“ | implementiert (Schnitt ab der nächsten Aufnahme, Kopier-Schalter sofort) |
 

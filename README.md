@@ -112,6 +112,8 @@ Was die App in diesem Schnitt kann:
 * **Aufnehmen** über einen `dataSync`-Vordergrunddienst (`CaptureService`) mit Benachrichtigung
   (Stop-Aktion) — die Arbeit macht `CaptureSupervisor` im Worker-Thread, also derselbe Code, der
   im Kern getestet ist.
+* **Favoriten**: Sender mit dem Stern merken — die Liste steht in Aufnahme- und Live-Tab ganz oben
+  und ist **ohne Netz** da (kleines JSON in den Einstellungen, bis die Room-Datenbank kommt).
 * **Live hören** (`mediaPlayback`-Dienst, Media3 `MediaSessionService`): Sender aus dem Katalog
   antippen und zuhören — mit Benachrichtigung, Lockscreen- und Kopfhörertasten; läuft weiter, wenn
   die App im Hintergrund ist. Aufnehmen und Mithören sind getrennte Dienste, also gleichzeitig
@@ -132,8 +134,9 @@ Was die App in diesem Schnitt kann:
   kopieren“ — die Schnittregeln wirken ab der nächsten Aufnahme.
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): SAF-Auto-Export in einen selbstgewählten Ordner,
-Favoriten und Verlauf (Room), Android-Auto-Manifest, Sleep-Timer und Tempo-Regler,
-Kapitel-Anzeige für Sendungen, Zuverlässigkeits-Feinheiten des Dienstes (UIDT, `onTimeout`).
+Verlauf und Bibliotheks-Datenbank (Room), eigene URL/m3u-Import, Android-Auto-Manifest, Sleep-Timer
+und Tempo-Regler, Kapitel-Anzeige für Sendungen, Zuverlässigkeits-Feinheiten des Dienstes (UIDT,
+`onTimeout`).
 
 ## Kurzfassung in fünf Sätzen
 

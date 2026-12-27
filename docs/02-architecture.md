@@ -255,7 +255,8 @@ Benachrichtigung mit Stop, `CaptureSupervisor` im Worker-Thread), **Live-Wiederg
 zweiten Dienst (`PlaybackService`, `mediaPlayback` + `MediaSession`), Live-Status, eine Bibliothek mit
 ExoPlayer (Titel/Künstler aus dem ID3-Tag, `MIX`/`SHOW`-Etikett), der **MediaStore-Export** nach
 `Music/RadioGrab/<Datum>/` (API 29+ mit `IS_PENDING`, Legacy-Pfad mit `MediaScannerConnection`) und
-Einstellungen für Schnitt/Stations-API/Ablage. Noch ohne Room, Live-Player und MediaCodec-Brücke.
+Einstellungen für Schnitt/Stations-API/Cover/Ablage, Favoriten (JSON in `SharedPreferences`, bis Room
+kommt) und die Cover-Kette bis in den ID3-Tag. Noch ohne Room-Datenbank und MediaCodec-Brücke.
 
 **Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), SAF-Auto-Export,
 AAC-/Ogg-/HLS-Pfad, Cover aus MusicBrainz/CAA (zweite Quelle), Ringpuffer für den Player,
