@@ -143,7 +143,8 @@ Was die App in diesem Schnitt kann:
   nicht) und die schlechtere Kopie markiert — Bitrate und geschätzte Dauer dafür kommen aus dem
   MPEG-Kopf, nicht aus dem Tag. Die Verlierer lassen sich mit „Duplikate löschen“ in einem Rutsch
   entfernen — nach Rückfrage und nur die als Duplikat markierten. **Gruppieren** nach Künstler,
-  Album, Sender oder Tag (Gruppe antippen = danach gefilterte Liste, der Tag ist auch Suchbegriff).
+  Album, Sender, Tag oder **Genre** (Gruppe antippen = danach gefilterte Liste; Tag und Genre sind
+  auch Suchbegriffe — das Genre kommt aus `icy-genre` bzw. `TCON`).
   **Wiedergabeleiste** mit Regler, Zeitangabe und −15 s/+30 s (für Sendungen und Podcasts).
   **Tags bearbeiten**: Titel,
   Künstler und Album werden in den ID3-Tag der Datei geschrieben (Cover, Sender und Aufnahmezeit

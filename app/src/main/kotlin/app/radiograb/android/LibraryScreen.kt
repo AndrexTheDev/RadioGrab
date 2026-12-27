@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -146,7 +147,9 @@ private fun PlayerBar(
                         if (durationMs > 0) ResumePolicy.timecode(durationMs) else "–",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // FlowRow statt Row: Bei 200 % Schriftgröße passen vier Knöpfe nicht mehr in eine
+                // Zeile; sie sollen umbrechen statt abgeschnitten zu werden.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onSkip(-15_000L) }) { Text("−15 s") }
                     OutlinedButton(onClick = { onSkip(30_000L) }) { Text("+30 s") }
                     OutlinedButton(onClick = onToggle) { Text(if (isPlaying) "Pause" else "Weiter") }

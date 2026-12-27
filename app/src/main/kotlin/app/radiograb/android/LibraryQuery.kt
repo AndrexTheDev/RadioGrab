@@ -27,6 +27,7 @@ enum class LibraryGroup(val label: String) {
     ARTIST("Künstler"),
     ALBUM("Alben"),
     STATION("Sender"),
+    GENRE("Genres"),
 }
 
 /** Eine Gruppe in der Übersicht: Beschriftung plus Anzahl der Aufnahmen. */
@@ -94,9 +95,11 @@ object LibraryQuery {
                 LibraryGroup.ARTIST -> entry.artist ?: entry.station
                 LibraryGroup.ALBUM -> entry.album
                 LibraryGroup.STATION -> entry.station ?: entry.tags?.station
+                LibraryGroup.GENRE -> entry.tags?.genre
                 LibraryGroup.NONE -> null
             }?.trim()?.takeIf { it.isNotEmpty() } ?: when (group) {
                 LibraryGroup.ALBUM -> "Ohne Album"
+                LibraryGroup.GENRE -> "Ohne Genre"
                 else -> "Unbekannt"
             }
             counts[label] = (counts[label] ?: 0) + 1
@@ -124,6 +127,11 @@ object LibraryQuery {
                 append(entry.album.orEmpty()).append(' ')
                 append(dayLabel(entry.recordedAt)).append(' ')
                 append(entry.showTitle.orEmpty()).append(' ')
+                // Die Gruppen-Beschriftungen sind selbst Suchbegriffe — auch die Ersatztexte.
+                // Sonst führt „Ohne Genre anzeigen“ in eine leere Liste.
+                append(entry.tags?.genre ?: "ohne genre").append(' ')
+                append(entry.album ?: "ohne album").append(' ')
+                if ((entry.station ?: entry.tags?.station) == null) append("unbekannt ")
                 append(entry.file.name)
             }.lowercase()
             needles.all { haystack.contains(it) }

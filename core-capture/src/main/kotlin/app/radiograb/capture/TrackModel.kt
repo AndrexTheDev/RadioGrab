@@ -164,6 +164,13 @@ data class TrackInfo(
     val openedBy: CutReason,
     /** Einzelner Titel oder durchgehende Sendung (DJ-Set, Podcast …). */
     val kind: ShowKind = ShowKind.SONGS,
+    /**
+     * Genre des Senders aus dem ICY-Header (`icy-genre`), z. B. „Jazz“.
+     *
+     * Wird als `TCON` in den Tag geschrieben, **aber nur bei Einzeltiteln**: Eine Sendung bekommt
+     * „Spoken Word“/„DJ Mix“, weil das ihre Art beschreibt und nicht das, was der Sender behauptet.
+     */
+    val stationGenre: String? = null,
 )
 
 /** Ergebnis einer fertigen Datei. */

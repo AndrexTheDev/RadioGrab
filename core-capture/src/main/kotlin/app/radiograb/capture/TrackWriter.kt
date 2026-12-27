@@ -311,7 +311,8 @@ class TagMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
             albumArtist = if (isShow) null else (artist ?: "Various Artists"),
             year = null,
             trackNumber = if (isShow) null else info.index + 1,
-            genre = if (isShow) showGenre(info.kind) else genre,
+            // Einzeltitel: Genre des Senders (`icy-genre`), falls der Aufrufer keins mitgibt.
+            genre = if (isShow) showGenre(info.kind) else genre ?: info.stationGenre,
             stationName = station,
             streamUrl = info.station.streamUrl,
             rawTitle = info.rawTitle,

@@ -131,9 +131,11 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   Stream-URL bleiben erhalten (`TagRewriter`-Fälle in `WriterTests`, `TrackTags.Tags` um
   `streamUrl`/`rawTitle` erweitert). **Tagesansicht implementiert:** Gruppierung „Tage“ mit
   chronologischer Reihenfolge; der Tag („26.12.2026“) ist gleichzeitig Suchbegriff, damit „n
-  anzeigen“ die Aufnahmen dieses Tages zeigt (`LibraryQueryTest`). **Offen:** Genres als eigene
-  Achse, „Needs review“ füllen (Confidence), M3U/JSON-
-  Manifest pro Tag.
+  anzeigen“ die Aufnahmen dieses Tages zeigt (`LibraryQueryTest`). **Genres implementiert:** eigene
+  Achse in der Gruppierung; die Quelle ist ehrlich benannt — `icy-genre` des Senders wandert als
+  `TCON` in Einzeltitel (`TrackInfo.stationGenre`, `TagMapper`), Sendungen behalten „Spoken
+  Word“/„DJ Mix“, ohne Header bleibt das Genre leer („Ohne Genre“). Die Gruppen-Beschriftung ist
+  gleichzeitig Suchbegriff. **Offen:** „Needs review“ füllen (Confidence), M3U/JSON-Manifest pro Tag.
 * **Dubletten implementiert** (`DuplicateScan` + `Mp3Probe`): Die Regel war fertig (`Dedup` im
   Kern), es fehlten Bitrate und Dauer — die stehen im MPEG-Frame-Kopf und werden beim Einlesen
   gelesen (erste 16 kB, ID3v2-Tag wird anhand seiner Größe übersprungen). Ergebnis: Etikett
