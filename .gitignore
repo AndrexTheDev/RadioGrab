@@ -10,3 +10,12 @@ out/
 *.iml
 .vscode/
 .DS_Store
+
+# Gradle / Android
+.gradle/
+local.properties
+app/build/
+core-capture/build/
+captures/
+*.apk
+*.aab
