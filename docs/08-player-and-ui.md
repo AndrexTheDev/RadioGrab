@@ -206,7 +206,7 @@ Tab ansieht.
 | Tab | Inhalt | Stand |
 |---|---|---|
 | **Live** | Sender suchen/antippen, Favoriten oben, „Live hören“ (MediaController → `PlaybackService`), Statuszeile (verbindet/puffert/läuft/pausiert), Abspielen/Pause, Stop, **Sleep-Timer** 15/30/60/90 min | implementiert (MediaSession: Benachrichtigung, Lockscreen, Kopfhörertasten) |
-| **Aufnehmen** | Statuskarte (läuft/bereit, Sender, Titel, Meldung, Dateien/Bytes), Suchfeld + Ergebnisliste aus dem Katalog (mit „☆/★“ für Favoriten), Favoriten ganz oben, „Eigene URL“ (Dialog, HTTP/HTTPS), „Aufnehmen“/„Stoppen“ | implementiert |
+| **Aufnehmen** | Statuskarte (läuft/bereit, Sender, Titel, Meldung, Dateien/Bytes), „Letzte Sitzungen“ (Verlauf aus Room), Suchfeld + Ergebnisliste aus dem Katalog (mit „☆/★“ für Favoriten), Favoriten ganz oben, „Eigene URL“ (Dialog, HTTP/HTTPS), „Aufnehmen“/„Stoppen“ | implementiert |
 | **Bibliothek** | oben „Im WLAN am PC“ (LAN-Server starten/stoppen, Adresse), dann Aufnahmen (neueste zuerst) mit **Cover** und Titel/Künstler **aus dem ID3-Tag**, `MIX`/`SHOW`-Etikett, Zeit/Größe/Kapitelzahl, Abspielen/Pause (Media3), „Kapitel“ (Dialog, Tipp springt an die Stelle), „Exportieren“ (einzeln und alle), Löschen mit Rückfrage | implementiert |
 | **Einstellungen** | Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), „DJ-Sets als eine Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“: Musikordner + eigener SAF-Ordner (mit „Ordner wählen“/„Entfernen“) | implementiert (Schnitt ab der nächsten Aufnahme, Kopier-Schalter sofort) |
 
