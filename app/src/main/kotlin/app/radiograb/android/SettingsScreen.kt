@@ -7,27 +7,39 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.radiograb.android.schedule.ScheduleTimes
+import app.radiograb.android.schedule.SchedulesViewModel
 import app.radiograb.capture.SplitMode
+import app.radiograb.capture.StationRef
+import java.time.DayOfWeek
 
 /**
  * Einstellungen (`docs/08`): was geschnitten wird, ob Sendungen bleiben, ob Stations-APIs gefragt
@@ -172,7 +184,208 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 "wirkt sofort.",
             style = MaterialTheme.typography.bodySmall,
         )
+
+        // ---------------------------------------------------------------- Zeitpläne
+        Text("Zeitpläne", style = MaterialTheme.typography.titleMedium)
+        val schedules: SchedulesViewModel = viewModel()
+        val scheduleRows by schedules.rows.collectAsState()
+        val exactAllowed by schedules.exactAlarmsAllowed.collectAsState()
+        val favorites: FavoritesViewModel = viewModel()
+        val favoriteStations by favorites.favorites.collectAsState()
+        var showScheduleDialog by remember { mutableStateOf(false) }
+
+        LaunchedEffect(Unit) { schedules.resync() }
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Aufnahme zu einer festen Zeit starten — auch wenn das Telefon im Standby liegt.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (!exactAllowed) {
+                    Text(
+                        "Genaue Weckzeiten sind für die App nicht freigegeben. Zeitpläne laufen " +
+                            "trotzdem, können aber einige Minuten später starten.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedButton(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                    android.net.Uri.parse("package:${context.packageName}"),
+                                ),
+                            )
+                        }
+                    }) { Text("Freigabe erteilen") }
+                }
+                scheduleRows.forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(row.schedule.stationName, style = MaterialTheme.typography.bodyLarge)
+                            Text(row.detailLabel, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                row.nextLabel?.let { "nächster: $it" }
+                                    ?: if (row.schedule.enabled) "kein Termin berechenbar" else "aus",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Switch(
+                            checked = row.schedule.enabled,
+                            onCheckedChange = { schedules.setEnabled(row.schedule, it) },
+                        )
+                        TextButton(onClick = { schedules.remove(row.schedule) }) { Text("Löschen") }
+                    }
+                }
+                if (scheduleRows.isEmpty()) {
+                    Text("Noch kein Zeitplan.", style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton(
+                    onClick = { showScheduleDialog = true },
+                    enabled = favoriteStations.isNotEmpty(),
+                ) { Text("Zeitplan hinzufügen") }
+                if (favoriteStations.isEmpty()) {
+                    Text(
+                        "Zeitpläne nehmen Sender aus den Favoriten — im Aufnahme-Tab zuerst einen " +
+                            "Stern vergeben.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+
+        if (showScheduleDialog) {
+            ScheduleDialog(
+                stations = favoriteStations,
+                onDismiss = { showScheduleDialog = false },
+                onConfirm = { station, hour, minute, duration, days ->
+                    schedules.add(station, hour, minute, duration, days)
+                    showScheduleDialog = false
+                },
+            )
+        }
     }
+}
+
+/**
+ * Dialog zum Anlegen eines Zeitplans.
+ *
+ * Bewusst schlicht: Sender aus den Favoriten, Uhrzeit als `HH:mm`, Dauer in Minuten, Wochentage als
+ * Schalter (keine Auswahl = täglich). Freie Eingaben werden geprüft, bevor der Plan gespeichert
+ * wird — ein Tippfehler darf keinen Wecker erzeugen, der nie klingelt.
+ */
+@Composable
+private fun ScheduleDialog(
+    stations: List<StationRef>,
+    onDismiss: () -> Unit,
+    onConfirm: (StationRef, Int, Int, Int, Set<DayOfWeek>) -> Unit,
+) {
+    var stationIndex by remember { mutableStateOf(0) }
+    var timeText by remember { mutableStateOf("07:30") }
+    var durationText by remember { mutableStateOf("60") }
+    var days by remember { mutableStateOf(emptySet<DayOfWeek>()) }
+
+    val parsedTime = parseTime(timeText)
+    val duration = durationText.trim().toIntOrNull()
+    val valid = parsedTime != null && duration != null && duration in 5..720 && stations.isNotEmpty()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Zeitplan") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Sender", style = MaterialTheme.typography.bodyMedium)
+                Column(
+                    modifier = Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    stations.forEachIndexed { index, station ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            androidx.compose.material3.RadioButton(
+                                selected = stationIndex == index,
+                                onClick = { stationIndex = index },
+                            )
+                            Text(
+                                station.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = timeText,
+                    onValueChange = { timeText = it },
+                    label = { Text("Startzeit (HH:mm)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                OutlinedTextField(
+                    value = durationText,
+                    onValueChange = { durationText = it.filter { c -> c.isDigit() } },
+                    label = { Text("Dauer in Minuten (5–720)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                Text(
+                    "Wochentage — keine Auswahl = täglich (${ScheduleTimes.daysLabel(days)})",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DayOfWeek.entries.forEach { day ->
+                        val selected = day in days
+                        OutlinedButton(onClick = {
+                            days = if (selected) days - day else days + day
+                        }) {
+                            Text(
+                                ScheduleTimes.daysLabel(setOf(day)),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = valid,
+                onClick = {
+                    val time = parseTime(timeText) ?: return@TextButton
+                    onConfirm(
+                        stations[stationIndex],
+                        time.first,
+                        time.second,
+                        duration ?: 60,
+                        days,
+                    )
+                },
+            ) { Text("Anlegen") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+/** „07:30“ → `7 to 30`; `null` bei ungültiger Eingabe. */
+private fun parseTime(text: String): Pair<Int, Int>? {
+    val parts = text.trim().split(":")
+    if (parts.size != 2) return null
+    val hour = parts[0].toIntOrNull() ?: return null
+    val minute = parts[1].toIntOrNull() ?: return null
+    if (hour !in 0..23 || minute !in 0..59) return null
+    return hour to minute
 }
 
 @Composable

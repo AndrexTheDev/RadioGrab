@@ -137,6 +137,9 @@ Was die App in diesem Schnitt kann:
 * **Bibliothek**: Aufnahmen auflisten — Titel, Künstler und **Cover** aus dem **ID3-Tag** (nicht aus
   dem Dateinamen), Etikett `MIX`/`SHOW` bei Sendungen — abspielen/pausieren (Media3/ExoPlayer),
   exportieren, löschen.
+* **Zeitpläne**: „Mo–Fr 7:30 für 90 Minuten Sender X“ — Sender aus den Favoriten, Wochentage,
+  Dauer; der Wecker (`setAlarmClock`) weckt die Aufnahme auch aus dem Standby, nach der geplanten
+  Zeit stoppt sie selbst. Alles landet im Verlauf, auch ein von Android blockierter Start.
 * **Datenbank (Room)**: Metadaten-Cache plus Zustand je Aufnahme — schon exportiert?, wie oft
   gehört, „prüfen“ — abgeglichen mit dem Dateisystem bei jedem Aktualisieren. Dazu der
   **Verlauf der Sitzungen** („letzte Sitzungen“ im Aufnahme-Tab): Sender, Dauer, Dateien/Bytes,
@@ -158,10 +161,10 @@ Was die App in diesem Schnitt kann:
   Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“ (Musikordner,
   eigener SAF-Ordner) — die Schnittregeln wirken ab der nächsten Aufnahme.
 
-Noch nicht drin (Reihenfolge siehe `docs/10`): Zeitpläne (Aufnahme nach Uhrzeit), Bibliotheks-
-Browsing für Android Auto (`MediaLibraryService`), QR-Code und Zugriffsschutz im LAN-Server,
-`m3u`-Import **aus Dateien**, der `UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die
-Stille-Suche, AAC/Ogg-Transcode.
+Noch nicht drin (Reihenfolge siehe `docs/10`): einmalige Zeitpläne mit Datum, Bibliotheks-Browsing
+für Android Auto (`MediaLibraryService`), QR-Code und Zugriffsschutz im LAN-Server, `m3u`-Import
+**aus Dateien**, der `UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die Stille-Suche,
+AAC/Ogg-Transcode.
 
 ## Kurzfassung in fünf Sätzen
 

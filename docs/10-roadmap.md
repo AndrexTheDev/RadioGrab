@@ -153,8 +153,14 @@ liefert exakt das alte Verhalten.
 
 ## M5 — Zeitpläne, Export, Transcode, Feinschliff (2 Wochen)
 
-* Schedules (einmalig/wöchentlich, über Mitternacht, mehrere Sender), `setAlarmClock` +
-  `SCHEDULE_EXACT_ALARM`-Flow + Boot-Rebuild.
+* **Zeitpläne implementiert** (`schedule/`): Sender aus den Favoriten, Startzeit, Dauer
+  (5–720 min), Wochentage (keine Auswahl = täglich), mehrere Pläne parallel; `setAlarmClock` mit
+  `SCHEDULE_EXACT_ALARM`-Flow (Fallback `setAndAllowWhileIdle` + Hinweis in den Einstellungen),
+  Boot-/Update-Rebuild (`ScheduleReceiver`), Aufnahmeende nach der geplanten Dauer
+  (`CaptureService` `stopAfterMs`, Grund „Zeitplan beendet“ im Verlauf), Startblockade landet als
+  Verlaufseintrag statt im Nichts. Logik getestet (`ScheduleTest`: Wochentage, „heute vorbei“,
+  Mitternacht, JSON, Normalisierung). **Offen:** einmalige Termine mit Datum, Feiertags-Ausnahmen,
+  Zeitpläne direkt aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag.
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,

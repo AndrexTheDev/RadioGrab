@@ -115,6 +115,10 @@ if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
 }
 ```
 
+* **Implementiert** (`schedule/ScheduleAlarms.kt`, `ScheduleReceiver.kt`): `setAlarmClock` mit
+  `AlarmClockInfo` + App-Öffnen-PendingIntent, Fallback `setAndAllowWhileIdle`, Neuberechnung nach
+  Boot/Update/Freigabe-Änderung, `stopAfterMs` beendet die Aufnahme nach der geplanten Dauer
+  (Grund „Zeitplan beendet“ im Verlauf, `data/SessionEntity`).
 * `USE_EXACT_ALARM` **nicht** deklarieren (Play-Policy: nur Wecker/Kalender).
 * `SCHEDULE_EXACT_ALARM` deklarieren + `ACTION_REQUEST_SCHEDULE_EXACT_ALARM` anbieten +
   `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` behandeln (Alarme neu setzen).
