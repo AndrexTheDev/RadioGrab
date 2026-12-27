@@ -10,9 +10,14 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 
 /**
  * Wiedergabedienst für **Live**-Radio (M3, `docs/06` § 2).
@@ -32,9 +37,16 @@ import androidx.media3.session.MediaSessionService
  * zu — ein Timer im ViewModel würde mit der Activity sterben. Die Oberfläche schickt nur einen
  * Intent (`ACTION_SLEEP_TIMER`, Minuten; `0` = aus), der Dienst stoppt die Wiedergabe selbst.
  */
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
+
+    /** Kurzzeit-Cache des Bibliotheksscans: Autos fragen beim Blättern mehrfach hintereinander. */
+    @Volatile
+    private var scanCache: List<LibraryViewModel.Entry> = emptyList()
+
+    @Volatile
+    private var scanAtMs: Long = 0L
 
     private val handler = Handler(Looper.getMainLooper())
     private var sleepRunnable: Runnable? = null
@@ -51,10 +63,85 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true) // Kopfhörer raus → Pause
             .build()
-        mediaSession = MediaSession.Builder(this, player).build()
+        mediaSession = MediaLibrarySession.Builder(this, player, libraryCallback).build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
+        mediaSession
+
+    /**
+     * Bibliothek für Android Auto (`AutoLibrary`): zwei Ordner, mehr braucht man beim Fahren nicht.
+     * Der Scan läuft im Callback — mit 30-Sekunden-Cache, weil ein Browser beim Aufklappen mehrere
+     * Anfragen hintereinander schickt und ID3-Tags zu lesen teuer ist.
+     */
+    private val libraryCallback = object : MediaLibrarySession.Callback {
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(AutoLibrary.rootItem(), params))
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            if (AutoLibrary.isFolder(mediaId)) {
+                val title = when (mediaId) {
+                    AutoLibrary.RECENT_ID -> "Zuletzt gehört"
+                    AutoLibrary.ALL_ID -> "Alle Aufnahmen"
+                    else -> "RadioGrab"
+                }
+                return Futures.immediateFuture(
+                    LibraryResult.ofItem(AutoLibrary.folder(mediaId, title), null),
+                )
+            }
+            return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val items = when (parentId) {
+                AutoLibrary.ROOT_ID -> AutoLibrary.folderItems()
+                AutoLibrary.RECENT_ID -> recentItems()
+                AutoLibrary.ALL_ID -> allItems()
+                else -> emptyList()
+            }
+            return Futures.immediateFuture(LibraryResult.ofItemList(items, params))
+        }
+    }
+
+    /** Alle Aufnahmen, neueste zuerst (der Scan liefert sie schon so). */
+    private fun allItems(): List<MediaItem> =
+        scan().take(AutoLibrary.MAX_ITEMS).map(AutoLibrary::recording)
+
+    /** Zuletzt gehört zuerst; Rest nach Aufnahmedatum. */
+    private fun recentItems(): List<MediaItem> =
+        scan()
+            .filter { it.playCount > 0 }
+            .sortedWith(compareByDescending<LibraryViewModel.Entry> { it.playCount })
+            .take(AutoLibrary.MAX_ITEMS)
+            .map(AutoLibrary::recording)
+
+    private fun scan(): List<LibraryViewModel.Entry> {
+        val now = System.currentTimeMillis()
+        val cached = scanCache
+        if (cached.isNotEmpty() && now - scanAtMs < SCAN_CACHE_MS) return cached
+        val entries = runCatching {
+            LibraryViewModel.scan(AutoLibrary.recordingsDir(filesDir))
+        }.getOrDefault(emptyList())
+        scanCache = entries
+        scanAtMs = now
+        return entries
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SLEEP_TIMER) {
@@ -101,6 +188,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        private const val SCAN_CACHE_MS = 30_000L
+
         const val ACTION_SLEEP_TIMER = "app.radiograb.action.SLEEP_TIMER"
         const val EXTRA_SLEEP_MINUTES = "app.radiograb.extra.SLEEP_MINUTES"
 
