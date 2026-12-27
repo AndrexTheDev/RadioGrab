@@ -70,7 +70,9 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
   Meta-Data-Eintrag im Manifest sind da. **Browsing implementiert** (`AutoLibrary` + `PlaybackService`
   als `MediaLibraryService`): im Auto erscheint „RadioGrab“ mit „Zuletzt gehört“ und „Alle Aufnahmen“
   (max. 200 Einträge, 30-Sekunden-Scan-Cache, stabile IDs ohne Pfade). **Offen:** Favoriten als
-  eigener Ordner, Alphabet-Index, Cover-Bilder im Auto (`setArtworkUri`).
+  eigener Ordner, Alphabet-Index. **Cover im Auto implementiert:** `AutoLibrary.artworkUri` legt das
+  Tag-Cover einmal in `cacheDir/artwork/` ab (Dateiname aus Pfad + Größe, max. 200 Dateien, die
+  ältesten fliegen raus) und hängt es als `setArtworkUri` an den Eintrag.
 * **Tempo implementiert:** 1,25×/1,5×/2× über `PlaybackParameters` (Tonhöhe unverändert) —
   gedacht für Talk-Sender.
 * **Sleep-Timer implementiert** (15/30/60/90 min): die Uhr läuft im `PlaybackService`

@@ -121,7 +121,9 @@ class PlaybackService : MediaLibraryService() {
 
     /** Alle Aufnahmen, neueste zuerst (der Scan liefert sie schon so). */
     private fun allItems(): List<MediaItem> =
-        scan().take(AutoLibrary.MAX_ITEMS).map(AutoLibrary::recording)
+        scan().take(AutoLibrary.MAX_ITEMS).map { entry ->
+            AutoLibrary.recording(entry, AutoLibrary.artworkUri(cacheDir, entry))
+        }
 
     /** Zuletzt gehört zuerst; Rest nach Aufnahmedatum. */
     private fun recentItems(): List<MediaItem> =
@@ -129,7 +131,7 @@ class PlaybackService : MediaLibraryService() {
             .filter { it.playCount > 0 }
             .sortedWith(compareByDescending<LibraryViewModel.Entry> { it.playCount })
             .take(AutoLibrary.MAX_ITEMS)
-            .map(AutoLibrary::recording)
+            .map { entry -> AutoLibrary.recording(entry, AutoLibrary.artworkUri(cacheDir, entry)) }
 
     private fun scan(): List<LibraryViewModel.Entry> {
         val now = System.currentTimeMillis()

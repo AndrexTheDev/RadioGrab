@@ -33,6 +33,9 @@ object AutoLibrary {
     /** Angezeigte Zahl im Auto — mehr blättert niemand während der Fahrt durch. */
     const val MAX_ITEMS = 200
 
+    /** Obergrenze für zwischengespeicherte Cover im Auto-Cache. */
+    const val MAX_ARTWORK_FILES = 200
+
     fun rootItem(): MediaItem = MediaItem.Builder()
         .setMediaId(ROOT_ID)
         .setMediaMetadata(
@@ -61,7 +64,7 @@ object AutoLibrary {
         .build()
 
     /** Aufnahme als abspielbarer Eintrag; Reihenfolge bleibt wie übergeben. */
-    fun recording(entry: LibraryViewModel.Entry): MediaItem = MediaItem.Builder()
+    fun recording(entry: LibraryViewModel.Entry, artwork: Uri? = null): MediaItem = MediaItem.Builder()
         .setMediaId("radiograb.file:" + entry.relativePath)
         .setUri(Uri.fromFile(entry.file))
         .setMediaMetadata(
@@ -69,11 +72,42 @@ object AutoLibrary {
                 .setTitle(entry.title)
                 .setArtist(entry.byline)
                 .setSubtitle(entry.timeLabel)
+                .setArtworkUri(artwork)
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
                 .build(),
         )
         .build()
+
+    /**
+     * Cover als eigene Datei für das Auto.
+     *
+     * Warum nicht direkt aus dem Tag: `MediaMetadata` will eine URI, keine Bytes. Zwischenablage
+     * also: Cover einmal nach `cacheDir/artwork/` schreiben, Dateiname aus Pfad und Größe (ändert
+     * sich der Tag, ändert sich der Name — kein Cache-Problem). Die Ablage bleibt klein, weil alte
+     * Cover ab [MAX_ARTWORK_FILES] gelöscht werden.
+     */
+    fun artworkUri(cacheDir: File, entry: LibraryViewModel.Entry): Uri? {
+        val cover = entry.tags?.cover ?: return null
+        if (cover.isEmpty()) return null
+        val dir = File(cacheDir, "artwork")
+        if (!dir.isDirectory && !dir.mkdirs()) return null
+        val name = entry.relativePath.hashCode().toUInt().toString(16) + "-" + cover.size + ".jpg"
+        val file = File(dir, name)
+        if (!file.isFile || file.length() != cover.size.toLong()) {
+            if (runCatching { file.writeBytes(cover) }.isFailure) return null
+        }
+        pruneArtwork(dir)
+        return Uri.fromFile(file)
+    }
+
+    private fun pruneArtwork(dir: File) {
+        val files = dir.listFiles() ?: return
+        if (files.size <= MAX_ARTWORK_FILES) return
+        files.sortedBy { it.lastModified() }
+            .take(files.size - MAX_ARTWORK_FILES)
+            .forEach { it.delete() }
+    }
 
     /** Ordner, aus dem der Dienst liest — derselbe wie in der Bibliothek. */
     fun recordingsDir(filesDir: File): File = File(filesDir, "RadioGrab")
