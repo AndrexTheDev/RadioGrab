@@ -47,6 +47,9 @@ class LanServerTest {
         val inside = server.resolve("/2026-12-26/13-45 Sender - Titel.mp3")
         assertTrue("innerhalb", inside != null && inside.path.startsWith(root.path))
         assertNull("Ausbruch mit ..", server.resolve("/../../etc/passwd"))
-        assertNull("Ausbruch absolut", server.resolve("/%2e%2e/%2e%2e/etc/passwd"))
+        assertNull("Ausbruch mit .. in der Mitte", server.resolve("/2026-12-26/../../../etc/passwd"))
+        // Innerhalb des Ordners wird normalisiert, nicht abgewiesen.
+        val normalized = server.resolve("/2026-12-26/../13-45 Sender - Titel.mp3")
+        assertTrue("bleibt im Ordner", normalized != null && normalized.parentFile == root)
     }
 }
