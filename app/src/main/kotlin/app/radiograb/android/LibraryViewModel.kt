@@ -20,11 +20,15 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Bibliothek (M4, erster Schnitt): was wurde aufgenommen, wie groß, wann — und abspielbar.
+ * Bibliothek (M4): was wurde aufgenommen, wie groß, wann — und abspielbar.
  *
- * Die Dateien liegen (noch) im App-Verzeichnis; der MediaStore-Export und die Room-Datenbank
- * folgen (M5). Ein `ExoPlayer` genügt fürs Abhören — er spielt MP3 aus dem Dateisystem, ohne
- * dass die Datei kopiert werden muss.
+ * Die Dateien liegen im App-Verzeichnis (Arbeitsdatei, `docs/07` § 1); der Export in den
+ * Musikordner läuft über [MediaStoreExport]. Die Room-Datenbank (Favoriten, Verlauf, Dedup-Sicht)
+ * folgt (M5). Ein `ExoPlayer` genügt fürs Abhören — er spielt MP3 aus dem Dateisystem, ohne dass
+ * die Datei kopiert werden muss.
+ *
+ * Angezeigt wird, was im **Tag** steht (Titel/Künstler aus `TrackTags`), nicht der Dateiname: der
+ * ist nur ein Sortier- und Suchschlüssel.
  */
 class LibraryViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -33,10 +37,21 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val name: String,
         val sizeBytes: Long,
         val recordedAt: Instant,
-        /** Aus dem Dateinamen abgeleitete Anzeige: Sender/Rest, damit man nicht nur den Pfad sieht. */
+        /** Anzeigetitel: aus dem Tag, sonst der Dateiname ohne Endung. */
         val title: String,
+        val artist: String? = null,
+        /** Sender aus `TXXX:RADIO_STATION` — fehlt bei Fremddateien ohne Tag. */
+        val station: String? = null,
+        /** Gelesene Tags; `null`, wenn die Datei keinen (lesbaren) ID3v2.3-Tag hat. */
+        val tags: TrackTags.Tags? = null,
     ) {
         val sizeLabel: String get() = "%.1f MB".format(sizeBytes / 1024.0 / 1024.0)
+
+        /** Zweite Zeile: Künstler, sonst Sender, sonst nichts. */
+        val byline: String? get() = artist ?: station
+
+        /** Kleines Etikett für Sendungen („MIX“/„SHOW“), sonst `null`. */
+        val kindLabel: String? get() = tags?.kind?.uppercase(Locale.ROOT)
         val timeLabel: String
             get() = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMAN)
                 .withZone(ZoneId.systemDefault())
@@ -129,12 +144,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             return dir.walkTopDown()
                 .filter { it.isFile && it.name.endsWith(".mp3", ignoreCase = true) }
                 .map { file ->
+                    val tags = runCatching { TrackTags.read(file) }.getOrNull()
                     Entry(
                         file = file,
                         name = file.name,
                         sizeBytes = file.length(),
                         recordedAt = Instant.ofEpochMilli(file.lastModified()),
-                        title = file.name.removeSuffix(".mp3"),
+                        title = tags?.title ?: file.name.removeSuffix(".mp3"),
+                        artist = tags?.artist,
+                        station = tags?.station,
+                        tags = tags,
                     )
                 }
                 .sortedByDescending { it.recordedAt }

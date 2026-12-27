@@ -33,8 +33,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
  * Bibliothek: aufgenommene Dateien, abspielbar und löschbar.
  *
  * Bewusst ohne Room: In diesem Schnitt ist das Dateisystem die Wahrheit (der Dienst schreibt
- * dorthin). Sobald Tags/Dedup/„Needs review“ dazukommen, wird daraus eine Datenbank-Sicht
- * (M4/M5) — die Anzeige bleibt gleich.
+ * dorthin), angereichert um die **Tags** der Datei (`TrackTags`). Sobald Dedup/„Needs review“
+ * dazukommen, wird daraus eine Datenbank-Sicht (M5) — die Anzeige bleibt gleich.
  */
 @Composable
 fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = viewModel()) {
@@ -83,8 +83,17 @@ fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = v
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        entry.byline?.let { byline ->
+                            Text(
+                                byline,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Text(
-                            "${entry.timeLabel} · ${entry.sizeLabel}",
+                            listOfNotNull(entry.timeLabel, entry.sizeLabel, entry.kindLabel)
+                                .joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Row(
