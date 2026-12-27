@@ -35,8 +35,18 @@ class ScheduleReceiver : BroadcastReceiver() {
 
     private fun onFire(context: Context, id: String?) {
         if (id == null) return
-        val schedule = ScheduleStore(context).find(id) ?: return
-        ScheduleAlarms.arm(context, schedule)
+        val store = ScheduleStore(context)
+        val schedule = store.find(id) ?: return
+        if (schedule.onceDate != null) {
+            // Einmaliger Termin: kein nächster Termin, der Plan schaltet sich selbst ab. Er bleibt
+            // sichtbar („aus“), damit man nachvollziehen kann, was gelaufen ist.
+            ScheduleAlarms.cancel(context, schedule.id)
+            store.setEnabled(schedule.id, false)
+        } else {
+            // Erst den nächsten Termin stellen, dann aufnehmen — ein Fehler beim Start darf den
+            // Plan nicht verlieren.
+            ScheduleAlarms.arm(context, schedule)
+        }
         if (!schedule.enabled) return
 
         val station = StationRef(

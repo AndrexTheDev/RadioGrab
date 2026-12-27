@@ -1,9 +1,11 @@
 package app.radiograb.android.schedule
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -72,6 +74,49 @@ class ScheduleTest {
     fun `kurzes Label fuer den naechsten Termin`() {
         val next = ScheduleTimes.nextOccurrence(7, 30, setOf(DayOfWeek.MONDAY), saturdayAt(10))!!
         assertEquals("Mo 07:30", ScheduleTimes.shortLabel(next))
+    }
+
+    @Test
+    fun `einmaliger Termin in der Zukunft`() {
+        val once = LocalDate.of(2026, 12, 31)
+        val next = ScheduleTimes.nextOccurrence(22, 0, emptySet(), saturdayAt(10), once)
+        assertEquals(LocalDateTime.of(2026, 12, 31, 22, 0), next?.toLocalDateTime())
+    }
+
+    @Test
+    fun `einmaliger Termin vorbei ergibt keinen Termin`() {
+        val once = LocalDate.of(2026, 12, 26)
+        assertNull(ScheduleTimes.nextOccurrence(6, 0, emptySet(), saturdayAt(10), once))
+        // derselbe Tag, Uhrzeit noch offen → heute
+        assertEquals(
+            LocalDateTime.of(2026, 12, 26, 22, 0),
+            ScheduleTimes.nextOccurrence(22, 0, emptySet(), saturdayAt(10), once)?.toLocalDateTime(),
+        )
+    }
+
+    @Test
+    fun `einmaliger Termin ignoriert Wochentage`() {
+        // 31.12.2026 ist ein Donnerstag; ein Plan nur für Montag darf trotzdem am 31.12. laufen.
+        val once = LocalDate.of(2026, 12, 31)
+        val next = ScheduleTimes.nextOccurrence(22, 0, setOf(DayOfWeek.MONDAY), saturdayAt(10), once)
+        assertEquals(DayOfWeek.THURSDAY, next?.dayOfWeek)
+    }
+
+    @Test
+    fun `einmaliger Termin ueberlebt JSON`() {
+        val schedule = Schedule(
+            id = "once",
+            stationName = "Radio Beispiel",
+            streamUrl = "http://stream.example/once",
+            hour = 22,
+            minute = 15,
+            durationMinutes = 120,
+            days = setOf(DayOfWeek.MONDAY),
+            onceDate = LocalDate.of(2026, 12, 31),
+        )
+        val back = ScheduleJson.decode(ScheduleJson.encodeList(listOf(schedule))).single()
+        assertEquals(LocalDate.of(2026, 12, 31), back.onceDate)
+        assertEquals("einmalig am 31.12.2026", back.daysLabel)
     }
 
     @Test

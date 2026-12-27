@@ -70,7 +70,9 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
   Meta-Data-Eintrag im Manifest sind da. **Browsing implementiert** (`AutoLibrary` + `PlaybackService`
   als `MediaLibraryService`): im Auto erscheint „RadioGrab“ mit „Zuletzt gehört“ und „Alle Aufnahmen“
   (max. 200 Einträge, 30-Sekunden-Scan-Cache, stabile IDs ohne Pfade). **Offen:** Favoriten als
-  eigener Ordner, Alphabet-Index, Cover-Bilder im Auto (`setArtworkUri`).
+  eigener Ordner, Alphabet-Index. **Cover im Auto implementiert:** `AutoLibrary.artworkUri` legt das
+  Tag-Cover einmal in `cacheDir/artwork/` ab (Dateiname aus Pfad + Größe, max. 200 Dateien, die
+  ältesten fliegen raus) und hängt es als `setArtworkUri` an den Eintrag.
 * **Tempo implementiert:** 1,25×/1,5×/2× über `PlaybackParameters` (Tonhöhe unverändert) —
   gedacht für Talk-Sender.
 * **Sleep-Timer implementiert** (15/30/60/90 min): die Uhr läuft im `PlaybackService`
@@ -149,6 +151,10 @@ behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Sc
 * **Post-Processing „Trennung des Nachlaufs“** (implementiert, JVM): `MixTailSplitter` trennt den
   letzten Eintrag mit Stille davor (≥ 20 s) beim Schließen ab — neue Datei, gleiche Bytes, Set-Datei
   mit korrigierter Dauer und Kapitelzahl; aus per `splitShowTail = false` (`TailSplitTests`).
+* **Stille-Suche angebunden (implementiert):** `MediaCodecPcmDecoder` (Android, MP3 → PCM) +
+  `PcmMixdown` (Kern, im Selbsttest geprüft: Stereo→Mono-Mittelwert, Vorzeichen, halbe Frames).
+  Aktiv nur im Modus „Titel + Stille“; ein Gerät ohne MP3-Dekoder fällt still auf den
+  Metadaten-Schnitt zurück. Offen: Messung auf echten Geräten, `prepad`/`postpad`.
 * **Sonderfälle**: Sendung endet am Tagesende; Sender liefert keine Metadaten (bleibt
   `FIXED_INTERVAL` + Hinweis im UI); Sendername wechselt mitten im Set.
 * UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“
@@ -171,7 +177,10 @@ liefert exakt das alte Verhalten.
   (`CaptureService` `stopAfterMs`, Grund „Zeitplan beendet“ im Verlauf), Startblockade landet als
   Verlaufseintrag statt im Nichts. Logik getestet (`ScheduleTest`: Wochentage, „heute vorbei“,
   Mitternacht, JSON, Normalisierung). **Offen:** einmalige Termine mit Datum, Feiertags-Ausnahmen,
-  Zeitpläne direkt aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag.
+  Zeitpläne direkt aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag, Feiertage.
+  **Einmalige Termine implementiert** (`Schedule.onceDate`): Datum im Dialog („TT.MM.JJJJ“, ISO
+  erlaubt), der Plan schaltet sich nach dem Lauf selbst ab (Wecker weg, Zeile bleibt als „aus“
+  sichtbar) und ignoriert dabei bewusst die Wochentage (`ScheduleTest`).
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,
