@@ -128,8 +128,10 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   gelesen (erste 16 kB, ID3v2-Tag wird anhand seiner Größe übersprungen). Ergebnis: Etikett
   „Duplikat“ in der Zeile und Filter „Dubletten (n)“ mit der Anzahl betroffener Kopien
   (`DuplicateScanTest`: Bitrate gewinnt, Versionszusatz zählt nicht, abgebrochene Kopie verliert,
-  Gleichstand → ältere Aufnahme). Offen: „keep best copy“ als Sammelaktion (Löschen der Verlierer),
-  Quarantäne, Dedup-Tabelle in Room.
+  Gleichstand → ältere Aufnahme). **„Keep best copy“ implementiert:** im Dubletten-Filter löscht
+  ein Knopf (mit Rückfrage) alle markierten Verlierer, die Bewertung wird danach neu gerechnet und
+  ein laufender Player auf einer gelöschten Datei gestoppt. Offen: Quarantäne statt Löschen,
+  Dedup-Tabelle in Room.
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
   Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
   `MIX`/`SHOW`, Abspielen/Pause/Löschen, Export einzeln und für alle.

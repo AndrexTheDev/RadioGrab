@@ -289,6 +289,58 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         rememberPosition(entry, 0L)
     }
 
+    /**
+     * „Keep best copy“ (`docs/10`, M4): alle als Duplikat markierten Dateien löschen.
+     *
+     * Die Auswahl kommt aus `DuplicateScan` (Bitrate/Dauer/Alter, Kern-Regel `Dedup`) — hier wird
+     * nichts nachgeschätzt. Aufgerufen wird das nur nach einer Rückfrage in der Oberfläche.
+     */
+    fun deleteDuplicates() {
+        val victims = _state.value.entries.filter { it.copyStatus == DuplicateScan.Status.DUPLICATE }
+        if (victims.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val dao = database.recordings()
+            var deleted = 0
+            val gone = mutableSetOf<File>()
+            for (entry in victims) {
+                runCatching { dao.delete(entry.relativePath) }
+                if (runCatching { entry.file.delete() }.getOrDefault(false)) {
+                    deleted++
+                    gone += entry.file
+                }
+            }
+            // Neue Dateiliste heißt neue Gruppen: Bewertung frisch rechnen.
+            val rescanned = _state.value.entries
+                .filterNot { it.file in gone }
+                .let { entries ->
+                    val statuses = DuplicateScan.scan(entries)
+                    entries.map { it.copy(copyStatus = statuses.statusOf(it.relativePath)) }
+                }
+            _state.update { state ->
+                state.copy(
+                    entries = rescanned,
+                    filter = if (rescanned.any { it.copyStatus == DuplicateScan.Status.DUPLICATE }) {
+                        state.filter
+                    } else {
+                        LibraryFilter.ALL
+                    },
+                    message = if (deleted > 0) {
+                        "$deleted ${if (deleted == 1) "Dublette" else "Dubletten"} gelöscht"
+                    } else {
+                        null
+                    },
+                    error = if (deleted < victims.size) {
+                        "Einige Dateien konnten nicht gelöscht werden."
+                    } else {
+                        null
+                    },
+                    playing = if (state.playing in gone) null else state.playing,
+                    isPlaying = if (state.playing in gone) false else state.isPlaying,
+                )
+            }
+        }
+    }
+
     /** Kapitel einer Sendung anspringen (`docs/08` § 7b). */
     fun playChapter(entry: Entry, chapter: Chapter) = play(entry, chapter.offsetMs)
 

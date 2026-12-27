@@ -88,6 +88,7 @@ fun LibraryScreen(
     val lanState by lan.state.collectAsState()
     var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var chapterFile by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmDeleteDuplicates by rememberSaveable { mutableStateOf(false) }
 
     // Beim Öffnen und nach jeder Aufnahme neu einlesen — das Verzeichnis ist klein.
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -207,6 +208,15 @@ fun LibraryScreen(
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
+                }
+                // „Keep best copy“: die Verlierer in einem Rutsch löschen (nach Rückfrage).
+                if (state.filter == LibraryFilter.DUPLICATES && state.duplicateCount > 0) {
+                    OutlinedButton(onClick = { confirmDeleteDuplicates = true }) {
+                        Text(
+                            "Duplikate löschen (${state.duplicateCount})",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             }
             if (state.query.isNotBlank() && state.visible.isEmpty()) {
@@ -340,6 +350,28 @@ fun LibraryScreen(
                 },
             )
         }
+    }
+
+    if (confirmDeleteDuplicates) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteDuplicates = false },
+            title = { Text("Dubletten löschen?") },
+            text = {
+                Text(
+                    "${state.duplicateCount} gleichnamige Kopien werden gelöscht. Behalten wird je " +
+                        "Titel die bessere Aufnahme (Bitrate, Dauer, Alter) — diese Dateien bleiben.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteDuplicates()
+                    confirmDeleteDuplicates = false
+                }) { Text("Löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteDuplicates = false }) { Text("Abbrechen") }
+            },
+        )
     }
 
     pendingDelete?.let { path ->
