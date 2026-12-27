@@ -17,7 +17,7 @@ class StreamResolverTest {
         assertTrue("pls", StreamResolver.shouldInspect("http://example/listen.pls"))
         assertTrue("m3u", StreamResolver.shouldInspect("http://example/radio.m3u"))
         assertTrue("xspf", StreamResolver.shouldInspect("http://example/list.xspf"))
-        assertTrue("Query zählt nicht", StreamResolver.shouldInspect("http://example/stream?fmt=pls.pls"))
+        assertTrue("Query stört nicht", StreamResolver.shouldInspect("http://example/listen.pls?token=abc"))
     }
 
     @Test
