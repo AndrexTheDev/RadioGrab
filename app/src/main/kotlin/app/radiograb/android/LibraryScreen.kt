@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -99,6 +100,7 @@ private fun CoverBox(cover: ImageBitmap?, label: String) {
  * Stelle. Der Regler schreibt erst beim Loslassen (`onValueChangeFinished`), sonst würde jeder
  * Pixel Zug ein `seekTo` auslösen und die Wiedergabe stottern.
  */
+@OptIn(ExperimentalLayoutApi::class) // FlowRow ist in Compose 1.7 noch experimentell
 @Composable
 private fun PlayerBar(
     entry: LibraryViewModel.Entry,
