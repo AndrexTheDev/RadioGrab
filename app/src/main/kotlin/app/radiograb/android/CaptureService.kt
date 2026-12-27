@@ -85,7 +85,8 @@ class CaptureService : Service() {
         // Stations-API nur, wenn der Nutzer sie will — und nur für *diesen* Sender.
         val nowPlaying: ((TrackInfo) -> NowPlaying?)? = if (settings.state.value.useStationApi) {
             val service = NowPlayingService(nowPlayingRegistry)
-            { _: TrackInfo -> service.fetch(station) }
+            val provider: (TrackInfo) -> NowPlaying? = { _ -> service.fetch(station) }
+            provider
         } else {
             null
         }
