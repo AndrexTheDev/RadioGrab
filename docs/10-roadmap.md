@@ -127,7 +127,10 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   wird in eine temporäre Datei geschrieben, Audiolänge geprüft, atomar ausgetauscht, ursprüngliche
   Änderungszeit zurückgesetzt (sonst würde die Aufnahme in der Sortierung „neu“); Cover, Sender und
   Stream-URL bleiben erhalten (`TagRewriter`-Fälle in `WriterTests`, `TrackTags.Tags` um
-  `streamUrl`/`rawTitle` erweitert). **Offen:** Tagesansicht, Genres als eigene Achse, „Needs review“ füllen (Confidence), M3U/JSON-
+  `streamUrl`/`rawTitle` erweitert). **Tagesansicht implementiert:** Gruppierung „Tage“ mit
+  chronologischer Reihenfolge; der Tag („26.12.2026“) ist gleichzeitig Suchbegriff, damit „n
+  anzeigen“ die Aufnahmen dieses Tages zeigt (`LibraryQueryTest`). **Offen:** Genres als eigene
+  Achse, „Needs review“ füllen (Confidence), M3U/JSON-
   Manifest pro Tag.
 * **Dubletten implementiert** (`DuplicateScan` + `Mp3Probe`): Die Regel war fertig (`Dedup` im
   Kern), es fehlten Bitrate und Dauer — die stehen im MPEG-Frame-Kopf und werden beim Einlesen

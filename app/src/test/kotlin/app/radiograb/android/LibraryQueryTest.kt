@@ -1,6 +1,7 @@
 package app.radiograb.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -112,6 +113,23 @@ class LibraryQueryTest {
         val byStation = LibraryQuery.groups(list, LibraryGroup.STATION)
         assertEquals(3, byStation.sumOf { it.count })
         assertTrue(LibraryQuery.groups(list, LibraryGroup.NONE).isEmpty())
+    }
+
+    @Test
+    fun `Tagesansicht gruppiert chronologisch`() {
+        val day1 = entry("a.mp3", "So What", secondsAgo = 90_000)
+        val day2 = entry("b.mp3", "Blue in Green", secondsAgo = 0)
+        val rows = LibraryQuery.groups(listOf(day1, day2), LibraryGroup.DAY)
+        assertEquals(2, rows.size)
+        // Neuester Tag zuerst.
+        assertNotEquals(rows[0].label, rows[1].label)
+        assertTrue(
+            "Tagesformat",
+            Regex("""\d{2}\.\d{2}\.\d{4}""").matches(rows[0].label),
+        )
+
+        // Der Tag ist auch ein Suchbegriff — sonst würde „12 anzeigen“ nichts finden.
+        assertEquals(1, LibraryQuery.filter(listOf(day1, day2), rows[0].label).size)
     }
 
     @Test

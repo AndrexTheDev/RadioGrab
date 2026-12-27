@@ -82,6 +82,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         /** Kleines Etikett für Sendungen („MIX“/„SHOW“), sonst `null`. */
         val kindLabel: String? get() = tags?.kind?.uppercase(Locale.ROOT)
 
+        /** „26.12.2026“ — Tag der Aufnahme, wie er im Ordnernamen steht. */
+        val dayLabel: String get() = LibraryQuery.dayLabel(recordedAt)
+
         /** „3:45“ aus der CBR-Schätzung, sonst `null`. */
         val durationLabel: String? get() = durationMs.takeIf { it > 0 }?.let(ResumePolicy::timecode)
 

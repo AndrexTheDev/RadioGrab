@@ -1,5 +1,9 @@
 package app.radiograb.android
 
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 /**
  * Suchen und sortieren in der Bibliothek (`docs/08`, M4).
  *
@@ -18,6 +22,7 @@ enum class LibraryFilter(val label: String) {
 /** Gruppierung der Bibliothek (docs/10, M4: „Artists/Albums/Genres“). */
 enum class LibraryGroup(val label: String) {
     NONE("Keine"),
+    DAY("Tage"),
     ARTIST("Künstler"),
     ALBUM("Alben"),
     STATION("Sender"),
@@ -25,6 +30,12 @@ enum class LibraryGroup(val label: String) {
 
 /** Eine Gruppe in der Übersicht: Beschriftung plus Anzahl der Aufnahmen. */
 data class LibraryGroupRow(val label: String, val count: Int)
+
+private val DAY_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN)
+
+/** „26.12.2026“ — dieselbe Tagesbeschriftung wie im Ordnernamen (`docs/07`). */
+internal fun dayLabel(instant: java.time.Instant): String =
+    DAY_FORMAT.format(instant.atZone(ZoneId.systemDefault()))
 
 enum class LibrarySort(val label: String, val hint: String) {
     NEWEST("Neueste", "zuletzt aufgenommen zuerst"),
@@ -77,6 +88,8 @@ object LibraryQuery {
         val counts = LinkedHashMap<String, Int>()
         for (entry in entries) {
             val label = when (group) {
+                // Tagesansicht: dieselbe Tagesstruktur, nach der der Dienst ablegt (docs/07).
+                LibraryGroup.DAY -> dayLabel(entry.recordedAt)
                 LibraryGroup.ARTIST -> entry.artist ?: entry.station
                 LibraryGroup.ALBUM -> entry.album
                 LibraryGroup.STATION -> entry.station ?: entry.tags?.station
@@ -87,9 +100,16 @@ object LibraryQuery {
             }
             counts[label] = (counts[label] ?: 0) + 1
         }
-        return counts.entries
-            .map { LibraryGroupRow(it.key, it.value) }
-            .sortedWith(compareByDescending<LibraryGroupRow> { it.count }.thenBy { it.label })
+        val rows = counts.entries.map { LibraryGroupRow(it.key, it.value) }
+        // Tage gehören chronologisch sortiert (neueste zuerst), alles andere nach Anzahl.
+        return if (group == LibraryGroup.DAY) {
+            // „dd.MM.yyyy“ → „yyyyMMdd“, damit chronologisch sortiert wird statt alphabetisch.
+            rows.sortedByDescending { row ->
+                row.label.substring(6) + row.label.substring(3, 5) + row.label.substring(0, 2)
+            }
+        } else {
+            rows.sortedWith(compareByDescending<LibraryGroupRow> { it.count }.thenBy { it.label })
+        }
     }
 
     fun filter(entries: List<LibraryViewModel.Entry>, query: String): List<LibraryViewModel.Entry> {
@@ -101,6 +121,7 @@ object LibraryQuery {
                 append(entry.byline.orEmpty()).append(' ')
                 append(entry.station.orEmpty()).append(' ')
                 append(entry.album.orEmpty()).append(' ')
+                append(dayLabel(entry.recordedAt)).append(' ')
                 append(entry.showTitle.orEmpty()).append(' ')
                 append(entry.file.name)
             }.lowercase()
