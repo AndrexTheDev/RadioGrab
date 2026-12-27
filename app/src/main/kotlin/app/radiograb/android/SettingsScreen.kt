@@ -285,6 +285,100 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        // ---------------------------------------------------------------- Über
+        Text("Über", style = MaterialTheme.typography.titleMedium)
+        var showLicense by remember { mutableStateOf(false) }
+        var showSources by remember { mutableStateOf(false) }
+        var showPrivacy by remember { mutableStateOf(false) }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "RadioGrab ${AboutInfo.versionName(context)} · ${AboutInfo.LICENSE_NAME}",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    "Ohne Konten, ohne Cloud, ohne Tracking. Aufnahmen bleiben auf dem Gerät, " +
+                        "solange Sie sie nicht selbst exportieren.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { showLicense = true }) { Text("Lizenz") }
+                    OutlinedButton(onClick = { showSources = true }) { Text("Quellen") }
+                    OutlinedButton(onClick = { showPrivacy = true }) { Text("Datenschutz") }
+                }
+            }
+        }
+
+        if (showLicense) {
+            val full = remember { AboutInfo.fullLicense(context) }
+            AlertDialog(
+                onDismissRequest = { showLicense = false },
+                title = { Text("Apache License 2.0") },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            full ?: AboutInfo.licenseSummary(),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showLicense = false }) { Text("Schließen") }
+                },
+            )
+        }
+
+        if (showSources) {
+            AlertDialog(
+                onDismissRequest = { showSources = false },
+                title = { Text("Quellen und Komponenten") },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AboutInfo.attributions.forEach { (name, note) ->
+                            Column {
+                                Text(name, style = MaterialTheme.typography.bodyMedium)
+                                Text(note, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showSources = false }) { Text("Schließen") }
+                },
+            )
+        }
+
+        if (showPrivacy) {
+            AlertDialog(
+                onDismissRequest = { showPrivacy = false },
+                title = { Text("Datenschutz") },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AboutInfo.privacySummary.forEach { line ->
+                            Text("• $line", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showPrivacy = false }) { Text("Schließen") }
+                },
+            )
+        }
+
         if (showScheduleDialog) {
             ScheduleDialog(
                 stations = favoriteStations,

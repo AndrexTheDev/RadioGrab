@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Dunkles Fenster-Theme: Compose zeichnet die Oberfläche, aber vor dem ersten Frame (und im
+      Task-Switcher) sieht man das XML-Theme. Ohne diese Datei blitzt im Dunkelmodus ein weißes
+      Fenster auf.
+    -->
+    <style name="Theme.RadioGrab" parent="android:Theme.Material.NoActionBar" />
+</resources>

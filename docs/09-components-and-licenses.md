@@ -64,15 +64,19 @@
 
 ## 3. Lizenzpflichten-Checkliste (Release)
 
-- [ ] `About → Open source licenses` mit vollständigen Lizenztexten (Apache-2.0, MIT, BSD, **LGPL-2.1**).
+- [x] `Einstellungen → Über` mit Lizenztext (Apache-2.0, vollständig aus `assets/LICENSE.txt`),
+      Quellen/Komponenten und Datenschutz-Kurzfassung (`AboutInfo`). Einzelne Fremdlizenztexte
+      (MIT/BSD der transitiv eingebundenen Bibliotheken) fehlen noch — Apache-2.0-Teil ist da.
 - [ ] LAME: Quellen (unverändert) + Build-Skript im Release-Archiv; Hinweis „LAME is licensed under
       the GNU LGPL v2.1“; dynamisches Linken nachweisen (separate `.so`).
 - [ ] Chromaprint (falls aktiviert): gleiche LGPL-Pflichten.
-- [ ] MusicBrainz-Attribution: „Metadata provided by MusicBrainz (CC0 / CC BY-NC-SA)“ + Link.
-- [ ] radio-browser-Hinweis: „Station directory by radio-browser.info“.
+- [x] MusicBrainz-Attribution: „Metadata provided by MusicBrainz (CC0 / CC BY-NC-SA)“ + Link
+      (in `NOTICE` und in der App unter „Quellen“).
+- [x] radio-browser-Hinweis: „Station directory by radio-browser.info“ (ebenda).
 - [ ] Keine GPL-Komponenten, wenn die App nicht GPL sein soll (sonst kompletter Quellcode).
-- [ ] Marken-Hinweis: „Station names and logos are trademarks of their respective owners.“
-- [ ] Keine Analytics/Tracking → Datenschutzerklärung kurz und ehrlich.
+- [x] Marken-Hinweis: „Station names and logos are trademarks of their respective owners.“
+- [x] Keine Analytics/Tracking → Datenschutzerklärung kurz und ehrlich (in der App unter
+      „Datenschutz“).
 
 ## 4. Variante „GPL-Fork“ (Alternative zur Neuentwicklung)
 

@@ -59,6 +59,13 @@ jobs:
           set -o pipefail
           gradle :app:assembleDebug --stacktrace --console=plain 2>&1 | tee gradle-app.log
 
+      # Release-Konfiguration mitprüfen: Signatur kommt aus der Umgebung (hier absichtlich leer),
+      # der Lauf belegt damit, dass `assembleRelease` ohne Keystore und ohne R8-Fehler durchläuft.
+      - name: App bauen (Release, unsigniert)
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --stacktrace --console=plain 2>&1 | tee gradle-release.log
+
       - name: APK ablegen
         uses: actions/upload-artifact@v4
         with:

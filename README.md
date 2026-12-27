@@ -187,3 +187,28 @@ in der App, QR-Code und Zugriffsschutz im LAN-Server, `m3u`-Import **aus Dateien
    nur eingeschränkt (promotional use), Fingerprinting (Chromaprint/AcoustID) als optionale Stufe 2.
 5. **Aufwand:** ~10–14 Personenwochen für einen Entwickler bis zu einer polierten v1
    (MVP in ~4 Wochen), ohne Store-Review-Iterationen.
+
+## Lizenz, Signatur, Veröffentlichung
+
+**Lizenz:** Apache-2.0 (`LICENSE`), Copyright 2026 AndrexTheDev; Hinweise zu eingebundenen
+Komponenten und Quellen in `NOTICE`. Kein Copyleft — der Quellcode darf auch in abgewandelter Form
+weitergegeben werden, solange Lizenz- und Urheberhinweise bleiben (siehe `docs/09` § 3).
+
+**Release bauen** (Signatur kommt ausschließlich aus der Umgebung, nie aus dem Repo):
+
+```bash
+export RADIOGRAB_KEYSTORE=/pfad/zum/keystore.jks
+export RADIOGRAB_KEYSTORE_PASSWORD=…
+export RADIOGRAB_KEY_ALIAS=…
+export RADIOGRAB_KEY_PASSWORD=…
+./gradlew :app:assembleRelease      # app/build/outputs/apk/release/
+```
+
+Ohne diese Variablen entsteht ein **unsigniertes** Release-APK — das ist der Weg für F-Droid, das
+selbst signiert. R8/Minify ist bewusst noch aus: Ohne Gerätetest wären Regeln für Room, Media3 und
+Compose blind geraten (`docs/10`, M6).
+
+**F-Droid:** Die Metadaten liegen unter `fastlane/metadata/android/{de-DE,en-US}/` (Titel,
+Kurzbeschreibung, ausführliche Beschreibung). Was noch fehlt, steht ehrlich in `docs/10` § M6:
+Signatur-Workflow mit Keystore, Lizenz-Screen in der App („Open source licenses“), A11y-Pass,
+Performance-Messung.
