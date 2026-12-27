@@ -67,8 +67,10 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
   `MainActivity`, geteilter `LivePlayerViewModel`). Vollbild-Player mit Slider: **offen**.
 * MediaSession-Integration **implementiert** (Lockscreen, Kopfhörer-/Bluetooth-Tasten kommen von
   Media3 mit). Android Auto: `res/xml/automotive_app_desc.xml` (`<uses name="media"/>`) und der
-  Meta-Data-Eintrag im Manifest sind da — die App erscheint damit als Medien-App im Auto;
-  **offen** ist das Browsing (Senderliste im Auto) über `MediaLibraryService`.
+  Meta-Data-Eintrag im Manifest sind da. **Browsing implementiert** (`AutoLibrary` + `PlaybackService`
+  als `MediaLibraryService`): im Auto erscheint „RadioGrab“ mit „Zuletzt gehört“ und „Alle Aufnahmen“
+  (max. 200 Einträge, 30-Sekunden-Scan-Cache, stabile IDs ohne Pfade). **Offen:** Favoriten als
+  eigener Ordner, Alphabet-Index, Cover-Bilder im Auto (`setArtworkUri`).
 * **Tempo implementiert:** 1,25×/1,5×/2× über `PlaybackParameters` (Tonhöhe unverändert) —
   gedacht für Talk-Sender.
 * **Sleep-Timer implementiert** (15/30/60/90 min): die Uhr läuft im `PlaybackService`

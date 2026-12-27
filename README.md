@@ -136,7 +136,8 @@ Was die App in diesem Schnitt kann:
 * **Status live**: Verbindung, aktueller Titel, erkannte Sendung, fertige Dateien/Bytes.
 * **Bibliothek**: Aufnahmen auflisten — Titel, Künstler und **Cover** aus dem **ID3-Tag** (nicht aus
   dem Dateinamen), Etikett `MIX`/`SHOW` bei Sendungen — abspielen/pausieren (Media3/ExoPlayer),
-  exportieren, löschen, **weiterhören** an der letzten Stelle („ab 12:30“, Knopf „Von vorn“).
+  exportieren, löschen, in **Android Auto** durchblättern („Zuletzt gehört“, „Alle Aufnahmen“),
+  **weiterhören** an der letzten Stelle („ab 12:30“, Knopf „Von vorn“).
   **Suche** über Titel/Künstler/Sender/Dateiname und **Sortierung** (neueste, älteste, meist
   gehört, größte).
 * **Zeitpläne**: „Mo–Fr 7:30 für 90 Minuten Sender X“ — Sender aus den Favoriten, Wochentage,
@@ -163,10 +164,9 @@ Was die App in diesem Schnitt kann:
   Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“ (Musikordner,
   eigener SAF-Ordner) — die Schnittregeln wirken ab der nächsten Aufnahme.
 
-Noch nicht drin (Reihenfolge siehe `docs/10`): einmalige Zeitpläne mit Datum, Bibliotheks-Browsing
-für Android Auto (`MediaLibraryService`), QR-Code und Zugriffsschutz im LAN-Server, `m3u`-Import
-**aus Dateien**, der `UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die Stille-Suche,
-AAC/Ogg-Transcode.
+Noch nicht drin (Reihenfolge siehe `docs/10`): einmalige Zeitpläne mit Datum, Alben/Künstler-Ansicht
+in der App, QR-Code und Zugriffsschutz im LAN-Server, `m3u`-Import **aus Dateien**, der
+`UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die Stille-Suche, AAC/Ogg-Transcode.
 
 ## Kurzfassung in fünf Sätzen
 
