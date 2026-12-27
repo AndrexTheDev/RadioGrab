@@ -117,7 +117,10 @@ Was die App in diesem Schnitt kann:
 * **Favoriten & eigene URL**: Sender mit dem Stern merken; die Liste steht in Aufnahme- und
   Live-Tab ganz oben und ist **ohne Netz** da (kleines JSON in den Einstellungen, bis die
   Room-Datenbank kommt). Streams, die der Katalog nicht kennt, lassen sich als `http(s)`-Adresse
-  direkt eingeben („Eigene URL“) — mit oder ohne Favoriten-Stern.
+  direkt eingeben („Eigene URL“) — mit oder ohne Favoriten-Stern. Zeigt die Adresse auf eine
+  **Wiedergabeliste** (`.pls`/`.m3u`/`.xspf`/`.asx`), wird sie vor dem Aufnehmen über
+  `PlaylistResolver` aufgelöst; HLS (`.m3u8`) wird klar abgelehnt statt still eine Textdatei
+  aufzunehmen.
 * **Live hören** (`mediaPlayback`-Dienst, Media3 `MediaSessionService`): Sender aus dem Katalog
   antippen und zuhören — mit Benachrichtigung, Lockscreen- und Kopfhörertasten; läuft weiter, wenn
   die App im Hintergrund ist. Aufnehmen und Mithören sind getrennte Dienste, also gleichzeitig
@@ -155,10 +158,10 @@ Was die App in diesem Schnitt kann:
   Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“ (Musikordner,
   eigener SAF-Ordner) — die Schnittregeln wirken ab der nächsten Aufnahme.
 
-Noch nicht drin (Reihenfolge siehe `docs/10`): Verlauf und Bibliotheks-Datenbank (Room),
-`m3u`/`pls`-Import, Bibliotheks-Browsing für Android Auto (`MediaLibraryService`), Tempo-Regler,
-Zeitpläne, QR-Code + ZIP-Download im LAN-Server, der `UIDT`-Aufnahmejob (API 34+),
-MediaCodec-Brücke für die Stille-Suche.
+Noch nicht drin (Reihenfolge siehe `docs/10`): Zeitpläne (Aufnahme nach Uhrzeit), Bibliotheks-
+Browsing für Android Auto (`MediaLibraryService`), QR-Code und Zugriffsschutz im LAN-Server,
+`m3u`-Import **aus Dateien**, der `UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die
+Stille-Suche, AAC/Ogg-Transcode.
 
 ## Kurzfassung in fünf Sätzen
 

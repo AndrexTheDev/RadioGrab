@@ -47,8 +47,12 @@ sauberem Stop + Resume-Hinweis, kein Crash.
   Aufnahme- und Live-Tab, ohne Netz verfügbar. Ablage bewusst klein: JSON in `SharedPreferences`
   (`FavoritesViewModel`, max. 200 Sender) — die Tabelle zieht mit, sobald die Bibliothek ihre
   Room-Datenbank bekommt. **Eigene URL implementiert:** Dialog „Eigene URL“ (HTTP/HTTPS-Pflicht,
-  Name optional, „als Favorit merken“) startet die Aufnahme sofort. **Offen:** `m3u`/`pls`-Import,
-  Sender-Detail (Codec/Bitrate/HLS-Badge/Homepage).
+  Name optional, „als Favorit merken“) startet die Aufnahme sofort. **Playlist-Auflösung
+  implementiert** (`StreamResolver`): sieht die Adresse nach Liste aus (`.pls`, `.m3u`, `.xspf`,
+  `.asx`, `.txt`, ohne Pfad), werden die ersten 64 kB geholt und über den getesteten
+  `PlaylistResolver` des Kerns aufgelöst; HLS wird mit klarer Meldung abgelehnt
+  (`StreamResolverTest`). **Offen:** Import **aus Dateien** (`m3u`-Datei wählen), Sender-Detail
+  (Codec/Bitrate/HLS-Badge/Homepage).
 * Duplikat-Erkennung im Katalog (implementiert: `CatalogStation.dedupeKey()` normalisiert
   `url_resolved`; im UI wird sie inzwischen über `RadioBrowserClient.dedupe` genutzt).
 
