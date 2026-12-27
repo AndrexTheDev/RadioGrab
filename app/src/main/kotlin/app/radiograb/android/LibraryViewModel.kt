@@ -3,6 +3,7 @@ package app.radiograb.android
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -14,6 +15,8 @@ import app.radiograb.capture.TagRewriter
 import app.radiograb.json.Json
 import app.radiograb.json.JsonValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -121,6 +124,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val exporting: Boolean = false,
         /** Ergebniszeile nach einem Export, sonst `null`. */
         val message: String? = null,
+        /** Aktuelle Wiedergabeposition in Millisekunden (für Regler und Zeitangabe). */
+        val playbackPositionMs: Long = 0,
+        /** Länge der laufenden Datei in Millisekunden (`0`, solange unbekannt). */
+        val playbackDurationMs: Long = 0,
         /** Suchtext der Bibliothek (Titel/Künstler/Sender/Dateiname). */
         val query: String = "",
         /** Sortierung der Liste. */
@@ -143,6 +150,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** Metadaten-Cache und Zustand (Export, Wiedergaben) — die Dateien bleiben die Wahrheit. */
     private val database by lazy { RadioGrabDatabase.get(getApplication()) }
+
+    /** Pollt Position/Länge für den Regler, solange etwas läuft. */
+    private var progressJob: Job? = null
 
     private val player: ExoPlayer by lazy {
         ExoPlayer.Builder(application).build().apply {
@@ -252,6 +262,44 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
      * @param startMs `-1` = automatisch (weiterhören, wenn sinnvoll — `ResumePolicy`),
      *   sonst exakt diese Position (Kapitel).
      */
+    /**
+     * Regler-Position setzen (Nutzer zieht den Slider oder springt 15 s zurück).
+     *
+     * Begrenzt auf die bekannte Länge: `seekTo` hinter das Ende würde die Datei beenden.
+     */
+    fun seekTo(positionMs: Long) {
+        val duration = _state.value.playbackDurationMs
+        val target = positionMs.coerceAtLeast(0L).let { if (duration > 0) it.coerceAtMost(duration) else it }
+        runCatching { player.seekTo(target) }
+        _state.update { it.copy(playbackPositionMs = target) }
+    }
+
+    /** Vor-/Zurückspringen (negativ = zurück), z. B. −15 s / +30 s für Podcasts. */
+    fun skipBy(deltaMs: Long) {
+        val current = if (_state.value.playbackDurationMs > 0) {
+            runCatching { player.currentPosition }.getOrDefault(_state.value.playbackPositionMs)
+        } else {
+            _state.value.playbackPositionMs
+        }
+        seekTo(current + deltaMs)
+    }
+
+    /** Startet das Nachführen der Position; endet von selbst, wenn nichts mehr läuft. */
+    private fun startProgressUpdates() {
+        progressJob?.cancel()
+        progressJob = viewModelScope.launch {
+            while (_state.value.playing != null) {
+                val duration = runCatching { player.duration }.getOrDefault(0L)
+                    .takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
+                val position = runCatching { player.currentPosition }.getOrDefault(0L)
+                _state.update {
+                    it.copy(playbackPositionMs = position, playbackDurationMs = duration)
+                }
+                delay(PROGRESS_INTERVAL_MS)
+            }
+        }
+    }
+
     fun play(entry: Entry, startMs: Long = -1L) {
         savePosition() // was bisher lief, merken
         val start = if (startMs >= 0) startMs else ResumePolicy.resumeAt(entry.positionMs)
@@ -263,6 +311,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(entry.file)), start)
         player.prepare()
         player.play()
+        startProgressUpdates()
     }
 
     /** Von vorn abspielen — der Gegenknopf zu „weiterhören“. */
@@ -406,6 +455,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun pause() {
         savePosition()
         player.pause()
+        progressJob?.cancel()
         _state.update { it.copy(isPlaying = false) }
     }
 
@@ -416,6 +466,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun stop() {
         savePosition()
         player.stop()
+        progressJob?.cancel()
+        _state.update { it.copy(playbackPositionMs = 0, playbackDurationMs = 0) }
         _state.update { it.copy(playing = null, isPlaying = false) }
     }
 
@@ -489,6 +541,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     override fun onCleared() {
+        progressJob?.cancel()
         player.release()
         super.onCleared()
     }
@@ -499,6 +552,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     companion object {
         /** SQLite bindet nur begrenzt viele Platzhalter pro Abfrage. */
         private const val PATH_CHUNK = 500
+
+        /** Zwei Aktualisierungen pro Sekunde reichen für einen Regler — und kosten kaum Akku. */
+        private const val PROGRESS_INTERVAL_MS = 500L
 
         /** Alle MP3s unterhalb [dir], neueste zuerst; Ordnerstruktur bleibt egal. */
         fun scan(dir: File): List<Entry> {

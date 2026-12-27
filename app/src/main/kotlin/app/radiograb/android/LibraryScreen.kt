@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -90,6 +91,72 @@ private fun CoverBox(cover: ImageBitmap?, label: String) {
  * soll (falscher Künstler, Sendername als Titel). Der Hinweis darunter sagt offen, dass die Datei
  * umgeschrieben wird — inklusive Erhalt von Cover und Herkunft.
  */
+/**
+ * Wiedergabeleiste der Bibliothek (`docs/08`).
+ *
+ * Warum mit Regler: Bei einer 90-Minuten-Sendung ist „Abspielen“ allein nutzlos — man will an eine
+ * Stelle. Der Regler schreibt erst beim Loslassen (`onValueChangeFinished`), sonst würde jeder
+ * Pixel Zug ein `seekTo` auslösen und die Wiedergabe stottern.
+ */
+@Composable
+private fun PlayerBar(
+    entry: LibraryViewModel.Entry,
+    positionMs: Long,
+    durationMs: Long,
+    isPlaying: Boolean,
+    onSeek: (Long) -> Unit,
+    onSkip: (Long) -> Unit,
+    onToggle: () -> Unit,
+    onStop: () -> Unit,
+) {
+    var dragging by remember(entry.relativePath) { mutableStateOf<Float?>(null) }
+    val range = if (durationMs > 0) durationMs.toFloat() else 1f
+    val value = (dragging ?: positionMs.toFloat()).coerceIn(0f, range)
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                entry.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Slider(
+                value = value,
+                onValueChange = { dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let { onSeek(it.toLong()) }
+                    dragging = null
+                },
+                valueRange = 0f..range,
+                enabled = durationMs > 0,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "${ResumePolicy.timecode(value.toLong())} / " +
+                        if (durationMs > 0) ResumePolicy.timecode(durationMs) else "–",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onSkip(-15_000L) }) { Text("−15 s") }
+                    OutlinedButton(onClick = { onSkip(30_000L) }) { Text("+30 s") }
+                    OutlinedButton(onClick = onToggle) { Text(if (isPlaying) "Pause" else "Weiter") }
+                    OutlinedButton(onClick = onStop) { Text("Stop") }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun TagEditDialog(
     entry: LibraryViewModel.Entry,
@@ -298,6 +365,21 @@ fun LibraryScreen(
             if (state.query.isNotBlank() && state.visible.isEmpty()) {
                 Text("Keine Aufnahme passt zu „${state.query}“.", style = MaterialTheme.typography.bodySmall)
             }
+        }
+
+        // Laufende Datei: Regler, Zeitangabe und Sprungknöpfe (Podcast/Sendung).
+        val playingEntry = state.playing?.let { file -> state.entries.firstOrNull { it.file == file } }
+        if (playingEntry != null) {
+            PlayerBar(
+                entry = playingEntry,
+                positionMs = state.playbackPositionMs,
+                durationMs = state.playbackDurationMs,
+                isPlaying = state.isPlaying,
+                onSeek = viewModel::seekTo,
+                onSkip = viewModel::skipBy,
+                onToggle = { viewModel.toggle(playingEntry) },
+                onStop = viewModel::stop,
+            )
         }
 
         state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
