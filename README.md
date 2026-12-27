@@ -166,7 +166,7 @@ Was die App in diesem Schnitt kann:
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): einmalige Zeitpläne mit Datum, Alben/Künstler-Ansicht
 in der App, QR-Code und Zugriffsschutz im LAN-Server, `m3u`-Import **aus Dateien**, der
-`UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die Stille-Suche, AAC/Ogg-Transcode.
+`UIDT`-Aufnahmejob (API 34+), AAC/Ogg-Transcode, `prepad`/`postpad`-Feinjustage der Stille-Suche.
 
 ## Kurzfassung in fünf Sätzen
 

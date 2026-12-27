@@ -149,6 +149,10 @@ behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Sc
 * **Post-Processing „Trennung des Nachlaufs“** (implementiert, JVM): `MixTailSplitter` trennt den
   letzten Eintrag mit Stille davor (≥ 20 s) beim Schließen ab — neue Datei, gleiche Bytes, Set-Datei
   mit korrigierter Dauer und Kapitelzahl; aus per `splitShowTail = false` (`TailSplitTests`).
+* **Stille-Suche angebunden (implementiert):** `MediaCodecPcmDecoder` (Android, MP3 → PCM) +
+  `PcmMixdown` (Kern, im Selbsttest geprüft: Stereo→Mono-Mittelwert, Vorzeichen, halbe Frames).
+  Aktiv nur im Modus „Titel + Stille“; ein Gerät ohne MP3-Dekoder fällt still auf den
+  Metadaten-Schnitt zurück. Offen: Messung auf echten Geräten, `prepad`/`postpad`.
 * **Sonderfälle**: Sendung endet am Tagesende; Sender liefert keine Metadaten (bleibt
   `FIXED_INTERVAL` + Hinweis im UI); Sendername wechselt mitten im Set.
 * UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“

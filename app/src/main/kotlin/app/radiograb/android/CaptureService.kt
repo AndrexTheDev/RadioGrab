@@ -17,6 +17,7 @@ import app.radiograb.capture.CaptureSupervisor
 import app.radiograb.capture.FileTrackWriterFactory
 import app.radiograb.capture.IcyHttpClient
 import app.radiograb.capture.ReconnectPolicy
+import app.radiograb.capture.SplitMode
 import app.radiograb.capture.SplitPolicy
 import app.radiograb.capture.StationRef
 import app.radiograb.capture.StreamOpener
@@ -64,6 +65,9 @@ class CaptureService : Service() {
     private var exportTargets: RecordingExport.Targets = RecordingExport.Targets.NONE
     @Volatile
     private var sessionStartedAtMs: Long = 0
+
+    /** MP3-Dekoder für die Stille-Suche; `null`, wenn das Gerät keinen hat oder der Modus ihn nicht braucht. */
+    private var pcmDecoder: MediaCodecPcmDecoder? = null
 
     /** Beendet die Aufnahme nach einer festen Dauer — für Zeitpläne. */
     private val stopHandler = Handler(Looper.getMainLooper())
@@ -168,6 +172,15 @@ class CaptureService : Service() {
             null
         }
 
+        // Ein Dekoder pro Aufnahme; er lebt genau so lange wie die Aufnahme.
+        pcmDecoder?.close()
+        val decoder = if (settings.toPolicy().mode == SplitMode.METADATA_AND_SILENCE) {
+            runCatching { MediaCodecPcmDecoder() }.getOrNull()
+        } else {
+            null
+        }
+        pcmDecoder = decoder
+
         val running = CaptureSupervisor(
             opener = StreamOpener(IcyHttpClient(readTimeoutMs = 30_000)),
             writerFactory = FileTrackWriterFactory(
@@ -179,7 +192,9 @@ class CaptureService : Service() {
             ),
             policy = settings.toPolicy(),
             reconnect = ReconnectPolicy(),
-            pcmDecoder = null, // MediaCodec-Brücke folgt; ohne sie schneidet die Engine nur auf Metadaten
+            // Stille-Suche nur im Modus „Titel + Stille“: Dort verfeinert sie den Schnitt auf die
+            // Stille vor der Ansage (docs/03 § 4). Ohne System-Dekoder bleibt es beim Metadaten-Schnitt.
+            pcmDecoder = decoder,
             events = { event -> onCaptureEvent(event) },
         )
         supervisor = running
@@ -215,6 +230,8 @@ class CaptureService : Service() {
 
     private fun stopCapture(reason: String) {
         stopHandler.removeCallbacksAndMessages(null)
+        pcmDecoder?.close()
+        pcmDecoder = null
         if (!interrupted) SessionMarker.markStopped(this)
         recordSession(reason)
         supervisor?.stop()

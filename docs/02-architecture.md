@@ -258,10 +258,12 @@ ExoPlayer (Titel/Künstler aus dem ID3-Tag, `MIX`/`SHOW`-Etikett), der **MediaSt
 Einstellungen für Schnitt/Stations-API/Cover/Ablage (Musikordner + SAF-Ordner), Favoriten und
 eigene Stream-Adressen (JSON in `SharedPreferences`, bis Room kommt), Kapitel aus der Titelliste,
 Mini-Leiste + Sleep-Timer und die Cover-Kette bis in den ID3-Tag. Die **Room-Datenbank** (`data/`) hält den Metadaten-Cache und den Zustand, den eine Datei nicht
-tragen kann (exportiert, gehört, „prüfen“); die Dateien bleiben die Wahrheit. Offen sind Verlauf und
-Dedup-Kandidaten sowie die MediaCodec-Brücke.
+tragen kann (exportiert, gehört, „prüfen“, „weiterhören“); die Dateien bleiben die Wahrheit. Der
+**Sitzungsverlauf** liegt in `sessions`, die **Stille-Suche** ist über den Android-Dekoder
+(`MediaCodecPcmDecoder`) angeschlossen, die Byte-Wandlung (`PcmMixdown`) prüft der Kern-Selbsttest.
+Offen sind Dedup-Kandidaten und die Quarantäne.
 
-**Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), SAF-Auto-Export,
+**Noch nicht umgesetzt** (bewusst M1b/M2/M4b): SAF-Auto-Export,
 AAC-/Ogg-/HLS-Pfad, Cover aus MusicBrainz/CAA (zweite Quelle), Ringpuffer für den Player,
 Deduplizierung — sowie aus M4b die
 die Player-Kapitel und der UI-Umschalter

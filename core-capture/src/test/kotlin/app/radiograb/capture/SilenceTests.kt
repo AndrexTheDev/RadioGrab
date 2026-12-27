@@ -13,6 +13,31 @@ object SilenceTests {
     private fun silence(ms: Int): ShortArray = ShortArray(RATE * ms / 1000) { 0 }
 
     fun register() {
+        T.test("pcm: Stereo wird zu Mono gemittelt") {
+            // L = 0x1000 (4096), R = 0x2000 (8192) → Mittelwert 0x1800
+            val stereo = byteArrayOf(0x00, 0x10, 0x00, 0x20)
+            val mono = PcmMixdown.toMono(stereo, channels = 2)
+            T.eq(mono.size, 1, "ein Frame")
+            T.eq(mono[0].toInt(), 0x1800, "Mittelwert")
+        }
+
+        T.test("pcm: negative Werte bleiben negativ") {
+            // 0x8000 = -32768 in beiden Kanälen
+            val stereo = byteArrayOf(0x00, 0x80.toByte(), 0x00, 0x80.toByte())
+            T.eq(PcmMixdown.toMono(stereo, 2)[0].toInt(), -32768, "Vorzeichen")
+        }
+
+        T.test("pcm: unvollständige Frames werden verworfen") {
+            val threeBytes = byteArrayOf(0x00, 0x10, 0x00)
+            T.eq(PcmMixdown.toMono(threeBytes, channels = 2).size, 0, "kein ganzer Frame")
+            T.eq(PcmMixdown.toMono(ByteArray(0), channels = 2).size, 0, "leer")
+        }
+
+        T.test("pcm: Mono bleibt Mono") {
+            val mono = byteArrayOf(0xFF.toByte(), 0x7F) // 32767
+            T.eq(PcmMixdown.toMono(mono, channels = 1)[0].toInt(), 32767, "unverändert")
+        }
+
         T.test("silence: Stille zwischen zwei Tönen wird gefunden") {
             val pcm = tone(1000) + silence(500) + tone(1000)
             val span = requireNotNull(SilenceDetector.longestSilence(pcm, RATE))

@@ -158,7 +158,9 @@ Wenn der Sender keine Crossfades nutzt (Mehrheit der Jazz-/Klassik-/Talk-Sender)
 zwei Titeln Stille. Also:
 
 1. Dekodiere den Bereich `[cut − 2 s, cut + 2 s]` in PCM (MediaCodec MP3-Decoder, ~4 s Audio
-   ≈ 700 kB RAM, < 20 ms CPU).
+   ≈ 700 kB RAM, < 20 ms CPU). **Implementiert:** `MediaCodecPcmDecoder` (Android) + `PcmMixdown`
+   (Kern, getestet) — der Dekoder wird pro Aufnahme einmal erzeugt, zwischen zwei Fenstern
+   `flush()`t er; fehlt der System-Dekoder, schneidet die Engine weiter auf Metadaten.
 2. Berechne RMS in 20-ms-Fenstern.
 3. Finde das **längste zusammenhängende Fenster** unter der Schwelle (−45 dBFS Default).
 4. Schneide in dessen **Mitte**, aber auf Frame-Grenzen gerundet.
