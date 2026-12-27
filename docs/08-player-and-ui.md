@@ -180,6 +180,12 @@ Alles andere (Genre, Station, Roh-Titel) unter „Advanced“.
 
 * Ziel: **TalkBack-vollständig**, 48 dp Mindestgröße, `contentDescription` für Icon-Buttons,
   sinnvolle Fokus-Reihenfolge, `Modifier.semantics { heading() }` für Abschnitte.
+* **Umgesetzt (ohne Gerätetest):** Abschnittstitel in den Einstellungen und der Aufnahmestatus sind
+  Überschriften (`heading()`); der Positionsregler heißt „Position in der Aufnahme“; die
+  Knopfreihe der Wiedergabeleiste bricht bei großer Schrift um (`FlowRow` statt `Row`); Cover haben
+  Beschreibungen. Die App benutzt keine Icon-Buttons ohne Text — es gibt deshalb nichts zu
+  beschriften, was nicht schon Text ist. **Offen und nur am Gerät prüfbar:** TalkBack-Durchlauf
+  aller Flows, 200 %-Schrift in jeder Ansicht, Kontrastmessung.
 * Kontrast ≥ 4,5:1; Schriftskalierung bis 200 % ohne Abschneiden (Test!).
 * Strings **nur** aus `strings.xml`, `values/` = Englisch (Default). Weitere Sprachen später ohne
   Codeänderung; Datum/Zeit über `DateTimeFormatter.ofLocalized…`.

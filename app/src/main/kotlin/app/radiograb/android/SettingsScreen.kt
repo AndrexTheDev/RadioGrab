@@ -33,6 +33,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.radiograb.android.schedule.ScheduleTimes
@@ -73,7 +75,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.Start,
     ) {
-        Text("Schnitt", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Schnitt")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SplitMode.entries.forEach { mode ->
@@ -98,7 +100,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Text("Stille-Suche", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Stille-Suche")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -124,7 +126,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Text("Sendungen und Mixe", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Sendungen und Mixe")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ToggleRow(
@@ -142,7 +144,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Text("Metadaten", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Metadaten")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp)) {
                 ToggleRow(
@@ -162,7 +164,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        Text("Ablage", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Ablage")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ToggleRow(
@@ -213,7 +215,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         )
 
         // ---------------------------------------------------------------- Zeitpläne
-        Text("Zeitpläne", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Zeitpläne")
         val schedules: SchedulesViewModel = viewModel()
         val scheduleRows by schedules.rows.collectAsState()
         val exactAllowed by schedules.exactAlarmsAllowed.collectAsState()
@@ -286,7 +288,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
 
         // ---------------------------------------------------------------- Über
-        Text("Über", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Über")
         var showLicense by remember { mutableStateOf(false) }
         var showSources by remember { mutableStateOf(false) }
         var showPrivacy by remember { mutableStateOf(false) }
@@ -592,4 +594,19 @@ private fun hintOf(mode: SplitMode): String = when (mode) {
     SplitMode.METADATA_AND_SILENCE -> "Schneidet am Titelwechsel, verfeinert in die Stille davor."
     SplitMode.METADATA -> "Für Sender, deren Titel zuverlässig stimmen (ohne Stille-Suche)."
     SplitMode.FIXED_INTERVAL -> "Für Sender ohne Titel: gleich lange Blöcke."
+}
+
+/**
+ * Abschnittstitel mit `heading()`-Semantik.
+ *
+ * Ohne das liest TalkBack die Überschriften als gewöhnlichen Text vor — mit ihr springt die
+ * Überschriften-Navigation der Einstellungen Punkt für Punkt. Die Optik bleibt unverändert.
+ */
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.semantics { heading() },
+    )
 }

@@ -230,8 +230,11 @@ Aufnahme starten und stoppen ohne Sicht.
   `darkColorScheme()`/`lightColorScheme()` nach Systemeinstellung.
 * **„Über“ implementiert:** Version, Apache-2.0-Volltext (aus Assets), Quellen/Komponenten und
   Datenschutz-Kurzfassung in der App (`AboutInfo`, Dialoge in den Einstellungen).
-* **A11y angefangen:** Cover-Bilder haben TalkBack-Beschreibungen („Cover von …“). Offen: kompletter
-  TalkBack-Durchlauf, 200 %-Schrift, Fokus-Reihenfolge, Lizenz-Screen.
+* **A11y ausgebaut (ohne Gerät):** Cover-Beschreibungen („Cover von …“), `heading()` für
+  Abschnittstitel (Einstellungen) und den Aufnahmestatus, benannter Positionsregler,
+  `FlowRow` in der Wiedergabeleiste (200 %-Schrift bricht um statt abzuschneiden). **Offen und nur
+  am Gerät prüfbar:** kompletter TalkBack-Durchlauf, 200 %-Schrift aller Ansichten,
+  Fokus-Reihenfolge, Kontrastmessung.
 * R8/Minify bleibt aus, bis ein Gerätetest die Regeln belegen kann.
 
 * Perf-Budget-Messung (Kap. 06.7) auf 3 Geräteklassen, Baseline Profile.
