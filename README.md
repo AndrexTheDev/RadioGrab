@@ -136,7 +136,8 @@ Was die App in diesem Schnitt kann:
 * **Status live**: Verbindung, aktueller Titel, erkannte Sendung, fertige Dateien/Bytes.
 * **Bibliothek**: Aufnahmen auflisten — Titel, Künstler und **Cover** aus dem **ID3-Tag** (nicht aus
   dem Dateinamen), Etikett `MIX`/`SHOW` bei Sendungen — abspielen/pausieren (Media3/ExoPlayer),
-  exportieren, löschen.
+  exportieren, löschen. **Suche** über Titel/Künstler/Sender/Dateiname und **Sortierung**
+  (neueste, älteste, meist gehört, größte).
 * **Zeitpläne**: „Mo–Fr 7:30 für 90 Minuten Sender X“ — Sender aus den Favoriten, Wochentage,
   Dauer; der Wecker (`setAlarmClock`) weckt die Aufnahme auch aus dem Standby, nach der geplanten
   Zeit stoppt sie selbst. Alles landet im Verlauf, auch ein von Android blockierter Start.
