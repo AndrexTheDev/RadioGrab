@@ -12,17 +12,24 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +70,7 @@ fun RecordScreen(
     val favoriteStations by favorites.favorites.collectAsState()
     val recoveryState by recovery.state.collectAsState()
     val context = LocalContext.current
+    var showCustom by rememberSaveable { mutableStateOf(false) }
 
     // Beim ersten Anzeigen beliebte Sender laden; scheitert das, bleiben Favoriten und Beispiele.
     LaunchedEffect(Unit) { viewModel.loadPopular() }
@@ -121,6 +129,20 @@ fun RecordScreen(
             OutlinedButton(onClick = { viewModel.search() }, enabled = !catalog.loading) {
                 Text("Suchen")
             }
+        }
+
+        // Sender, die der Katalog nicht kennt: Direkt-URL (docs/10, M2).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                "Sender fehlt? Stream-Adresse direkt eingeben.",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedButton(onClick = { showCustom = true }) { Text("Eigene URL") }
         }
 
         if (catalog.loading) {
@@ -183,6 +205,86 @@ fun RecordScreen(
             }
         }
     }
+
+    if (showCustom) {
+        CustomStationDialog(
+            onDismiss = { showCustom = false },
+            onSubmit = { station, saveAsFavorite ->
+                if (saveAsFavorite) favorites.add(station)
+                CaptureService.start(context, station)
+                showCustom = false
+            },
+        )
+    }
+}
+
+/**
+ * Direkteingabe eines Streams (`docs/10`, M2 „eigene URL“): Name optional, Adresse Pflicht.
+ *
+ * Absichtlich nur `http(s)` — `file:`/`content:`-URIs ergeben beim Aufnehmen keinen Sinn, und
+ * `m3u`/`pls`-Playlists löst der Kern erst später auf.
+ */
+@Composable
+private fun CustomStationDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (StationRef, Boolean) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var url by rememberSaveable { mutableStateOf("") }
+    var favorite by rememberSaveable { mutableStateOf(true) }
+    val trimmedUrl = url.trim()
+    val valid = trimmedUrl.startsWith("http://") || trimmedUrl.startsWith("https://")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Eigene Stream-Adresse") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Name (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = { Text("Stream-URL (http/https)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("Als Favorit merken", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = favorite, onCheckedChange = { favorite = it })
+                }
+                if (!valid && trimmedUrl.isNotEmpty()) {
+                    Text(
+                        "Die Adresse muss mit http:// oder https:// beginnen.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val station = StationRef(
+                        uuid = trimmedUrl,
+                        name = name.trim().ifEmpty { trimmedUrl.substringAfter("://") },
+                        streamUrl = trimmedUrl,
+                    )
+                    onSubmit(station, favorite)
+                },
+                enabled = valid,
+            ) { Text("Aufnehmen") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
 }
 
 /** Hinweis nach Prozess-Kill oder Zeitbudget: fortsetzen oder verwerfen (`docs/06` § 6). */

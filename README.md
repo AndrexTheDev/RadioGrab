@@ -114,14 +114,19 @@ Was die App in diesem Schnitt kann:
 * **Aufnehmen** über einen `dataSync`-Vordergrunddienst (`CaptureService`) mit Benachrichtigung
   (Stop-Aktion) — die Arbeit macht `CaptureSupervisor` im Worker-Thread, also derselbe Code, der
   im Kern getestet ist.
-* **Favoriten**: Sender mit dem Stern merken — die Liste steht in Aufnahme- und Live-Tab ganz oben
-  und ist **ohne Netz** da (kleines JSON in den Einstellungen, bis die Room-Datenbank kommt).
+* **Favoriten & eigene URL**: Sender mit dem Stern merken; die Liste steht in Aufnahme- und
+  Live-Tab ganz oben und ist **ohne Netz** da (kleines JSON in den Einstellungen, bis die
+  Room-Datenbank kommt). Streams, die der Katalog nicht kennt, lassen sich als `http(s)`-Adresse
+  direkt eingeben („Eigene URL“) — mit oder ohne Favoriten-Stern.
 * **Live hören** (`mediaPlayback`-Dienst, Media3 `MediaSessionService`): Sender aus dem Katalog
   antippen und zuhören — mit Benachrichtigung, Lockscreen- und Kopfhörertasten; läuft weiter, wenn
   die App im Hintergrund ist. Aufnehmen und Mithören sind getrennte Dienste, also gleichzeitig
   möglich. **Mini-Leiste** über der Navigation (Titel, Play/Pause, Stop) und **Sleep-Timer**
   (15/30/60/90 min) — die Uhr läuft im Dienst, nicht in der Oberfläche, und pausiert auch bei
   geschlossener App.
+* **Im WLAN am PC**: Die Bibliothek kann einen kleinen HTTP-Server starten (`LanServer`,
+  Standardport 8080) — Adresse im Browser öffnen, Dateiliste mit `Range`-Support, ohne Kabel,
+  Cloud oder Konto. Läuft nur, solange die App läuft.
 * **Absturz-Rettung**: bleibt nach einem Prozess-Kill oder dem Android-15-Zeitbudget (6 h) eine
   `*.part`-Datei liegen, wird sie beim nächsten Start zu einem abspielbaren Track
   (`RadioGrab/_recovered/…`); die unterbrochene Sitzung erscheint als Karte mit „Fortsetzen“.
@@ -145,9 +150,10 @@ Was die App in diesem Schnitt kann:
   Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“ (Musikordner,
   eigener SAF-Ordner) — die Schnittregeln wirken ab der nächsten Aufnahme.
 
-Noch nicht drin (Reihenfolge siehe `docs/10`): SAF-Auto-Export in einen selbstgewählten Ordner,
-Verlauf und Bibliotheks-Datenbank (Room), eigene URL/m3u-Import, Android-Auto-Manifest, Sleep-Timer
-und Tempo-Regler, der `UIDT`-Aufnahmejob (API 34+), MediaCodec-Brücke für die Stille-Suche.
+Noch nicht drin (Reihenfolge siehe `docs/10`): Verlauf und Bibliotheks-Datenbank (Room),
+`m3u`/`pls`-Import, Bibliotheks-Browsing für Android Auto (`MediaLibraryService`), Tempo-Regler,
+Zeitpläne, QR-Code + ZIP-Download im LAN-Server, der `UIDT`-Aufnahmejob (API 34+),
+MediaCodec-Brücke für die Stille-Suche.
 
 ## Kurzfassung in fünf Sätzen
 

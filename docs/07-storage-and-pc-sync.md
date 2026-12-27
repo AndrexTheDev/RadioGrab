@@ -78,6 +78,15 @@ der Aufnahme:
   Wiederholung nach Fehlern) — heute ist der Export best-effort und wird beim nächsten Lauf
   erneut versucht.
 
+### 2b. LAN-Server in der App („Open on computer“)
+
+`app/…/LanServer.kt` — ein kleiner HTTP-Server (ein Thread pro Verbindung, `Connection: close`),
+der den Aufnahmeordner im Heimnetz lesbar macht: Dateiliste unter `/`, MP3s mit
+`Range`-Unterstützung (206 + `Content-Range`), nichts anderes. Bewusst **nur lesen**, keine
+Uploads, kein Löschen; `..`-Pfade werden aufgelöst und abgewiesen (`resolve()`), `GET`/`HEAD` sind
+die einzigen Methoden. Der Server läuft, solange die App läuft (`LanServerViewModel`), Port 8080,
+Anzeige der Adresse in der Bibliothek. Offen: QR-Code, ZIP-Download des Tages, Zugriffsschutz.
+
 ## 3. SAF-Auto-Export (der „Cloud ohne Cloud“-Trick)
 
 **Umsetzungsstand (App):** `app/…/SafExport.kt` — `ActivityResultContracts.OpenDocumentTree` in den

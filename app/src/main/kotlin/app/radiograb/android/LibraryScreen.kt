@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -77,8 +78,13 @@ private fun CoverBox(cover: ImageBitmap?) {
 }
 
 @Composable
-fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = viewModel()) {
+fun LibraryScreen(
+    modifier: Modifier = Modifier,
+    viewModel: LibraryViewModel = viewModel(),
+    lan: LanServerViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsState()
+    val lanState by lan.state.collectAsState()
     var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var chapterFile by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -113,6 +119,29 @@ fun LibraryScreen(modifier: Modifier = Modifier, viewModel: LibraryViewModel = v
                 }
                 OutlinedButton(onClick = viewModel::refresh, enabled = !state.loading) {
                     Text("Aktualisieren")
+                }
+            }
+        }
+
+        // „Open on computer“: derselbe Ordner, nur über WLAN im Browser (docs/07 § 5).
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text("Im WLAN am PC", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    lanState.url ?: "Server aus. Starten, dann die Adresse im Browser öffnen — " +
+                        "Dateiliste und Abspielen direkt im Browser, ohne Kabel und ohne Cloud.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = lan::toggle) {
+                        Text(if (lanState.running) "Server stoppen" else "Server starten")
+                    }
+                    lanState.error?.let { message ->
+                        Text(message, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
