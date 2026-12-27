@@ -168,6 +168,9 @@ zwei Titeln Stille. Also:
 
 Das ist im Kern Streamrippers `--xs_*`-Mechanik inklusive `prepad`/`postpad` (Standard: 0 s/0 s;
 wer keine Anfänge verlieren will, nimmt 0,3 s Prepad und akzeptiert 0,3 s Überlappung).
+**Implementiert:** `SplitPolicy.silencePrepadMs`/`silencePostpadMs` (0–2000 ms, in den Einstellungen
+unter „Stille-Suche“) verschieben den Schnittpunkt; der Refiner klemmt das Ergebnis auf das
+Suchfenster, damit ein großer Wert nichts kaputt macht (`SilenceTests`).
 
 ```kotlin
 class SilenceRefiner(private val decoder: Mp3Decoder) {

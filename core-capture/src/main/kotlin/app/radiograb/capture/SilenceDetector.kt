@@ -93,6 +93,10 @@ interface PcmDecoder {
 class SilenceRefiner(
     private val decoder: PcmDecoder,
     private val windowMs: Int = 20,
+    /** Verschiebt den Schnitt um diese Zeit nach **vorn** (kein verlorener erster Ton). */
+    private val prepadMs: Long = 0,
+    /** Verschiebt den Schnitt um diese Zeit nach **hinten** (kein abgeschnittener Nachklang). */
+    private val postpadMs: Long = 0,
 ) {
 
     /**
@@ -111,7 +115,8 @@ class SilenceRefiner(
         val span = SilenceDetector.longestSilence(pcm, decoder.sampleRate, thresholdDbfs, windowMs) ?: return null
         // Nur kurze Stille ist ein Titelschnitt; 1 ms „Stille“ mitten im Song ist Zufall.
         if (span.durationMs < MIN_SILENCE_MS) return null
-        val refinedUs = windowStartUs + span.centerMs * 1000
+        val shiftedMs = span.centerMs - prepadMs + postpadMs
+        val refinedUs = windowStartUs + shiftedMs * 1000
         return refinedUs.coerceIn(windowStartUs, windowEndUs)
     }
 

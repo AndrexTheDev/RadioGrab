@@ -83,6 +83,30 @@ object SilenceTests {
             T.check(refined < nominalUs, "Schnitt vor dem nominellen Punkt")
         }
 
+        T.test("silence: Prepad verschiebt den Schnitt nach vorn, Postpad nach hinten") {
+            // Frames 10..17 still; Mitte der Stille ≈ Frame 13,5.
+            val frames = List(40) { index -> Fixtures.mp3Frame(loud = index !in 10..17) }
+            val frameUs = 1_152 * 1_000_000L / RATE
+            val windowEndUs = 40 * frameUs
+            fun refine(prepadMs: Long, postpadMs: Long): Long = requireNotNull(
+                SilenceRefiner(
+                    decoder = PayloadPcmDecoder(),
+                    prepadMs = prepadMs,
+                    postpadMs = postpadMs,
+                ).refine(frames, 0L, windowEndUs, -45.0),
+            )
+
+            val center = refine(0, 0)
+            val earlier = refine(200, 0)
+            val later = refine(0, 200)
+            T.eq(center - earlier, 200_000L, "200 ms früher")
+            T.eq(later - center, 200_000L, "200 ms später")
+
+            // Ein Prepad größer als das Fenster darf nicht aus dem Fenster laufen.
+            T.check(refine(5_000, 0) >= 0L, "nicht vor den Fensteranfang")
+            T.check(refine(0, 5_000) <= windowEndUs, "nicht hinter das Fensterende")
+        }
+
         T.test("silence: Refiner liefert null, wenn keine Stille vorhanden ist") {
             val frames = List(20) { Fixtures.mp3Frame(loud = true) }
             val frameUs = 1_152 * 1_000_000L / RATE

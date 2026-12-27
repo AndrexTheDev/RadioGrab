@@ -166,7 +166,7 @@ Was die App in diesem Schnitt kann:
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): einmalige Zeitpläne mit Datum, Alben/Künstler-Ansicht
 in der App, QR-Code und Zugriffsschutz im LAN-Server, `m3u`-Import **aus Dateien**, der
-`UIDT`-Aufnahmejob (API 34+), AAC/Ogg-Transcode, `prepad`/`postpad`-Feinjustage der Stille-Suche.
+`UIDT`-Aufnahmejob (API 34+), AAC/Ogg-Transcode.
 
 ## Kurzfassung in fünf Sätzen
 
@@ -175,7 +175,7 @@ in der App, QR-Code und Zugriffsschutz im LAN-Server, `m3u`-Import **aus Dateien
    < 1 % CPU). Nur AAC/HE-AAC-, Ogg- und HLS-Streams brauchen eine Umkodierung (LAME im NDK).
 2. **Geschnitten wird an MP3-Frames, nicht an Byte-Positionen**, und die Wahrheit über den
    Titelwechsel kommt aus dem ICY-`StreamTitle` – verfeinert durch eine Stille-Suche im
-   ±2-s-Fenster (Algorithmus wie Streamripper).
+   ±2-s-Fenster (Algorithmus wie Streamripper, inklusive wählbarem Vor-/Nachlauf).
 3. **Hintergrundarbeit ist der riskanteste Teil.** `dataSync`- und `mediaProcessing`-Vordergrund-
    dienste sind ab Android 15 auf **6 h pro 24 h** begrenzt; nur `mediaPlayback` ist unbegrenzt.
    Lösung: Aufnahme als *user-initiated data transfer job* (API 34+), Fallback-Kette dokumentiert.

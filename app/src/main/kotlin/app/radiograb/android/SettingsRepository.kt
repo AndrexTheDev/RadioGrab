@@ -36,6 +36,12 @@ class SettingsRepository(context: Context) {
         /** Feste Intervalllänge für Sender ohne Metadaten. */
         val fixedIntervalMinutes: Int = 15,
         /**
+         * Vorlauf/Nachlauf um die gefundene Stille in Millisekunden (0–2000, Standard 0).
+         * Nur im Modus „Titel + Stille“ wirksam (`docs/03` § 4).
+         */
+        val silencePrepadMs: Int = 0,
+        val silencePostpadMs: Int = 0,
+        /**
          * Jede fertige Datei zusätzlich in den Musikordner kopieren (`MediaStoreExport`).
          * Standard **an**: sonst findet der Nutzer seine Aufnahmen in keiner Musik-App und die
          * App wirkt „leer“ (Antwort auf die offene Frage in `docs/11` § 7).
@@ -61,6 +67,8 @@ class SettingsRepository(context: Context) {
         useStationApi = prefs.getBoolean(KEY_STATION_API, true),
         embedCover = prefs.getBoolean(KEY_EMBED_COVER, true),
         fixedIntervalMinutes = prefs.getInt(KEY_FIXED_INTERVAL, 15).coerceIn(1, 180),
+        silencePrepadMs = prefs.getInt(KEY_SILENCE_PREPAD, 0).coerceIn(0, 2_000),
+        silencePostpadMs = prefs.getInt(KEY_SILENCE_POSTPAD, 0).coerceIn(0, 2_000),
         exportToMediaStore = prefs.getBoolean(KEY_EXPORT_MEDIASTORE, true),
         exportToSaf = prefs.getBoolean(KEY_EXPORT_SAF, false),
     )
@@ -74,6 +82,8 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_STATION_API, next.useStationApi)
             .putBoolean(KEY_EMBED_COVER, next.embedCover)
             .putInt(KEY_FIXED_INTERVAL, next.fixedIntervalMinutes.coerceIn(1, 180))
+            .putInt(KEY_SILENCE_PREPAD, next.silencePrepadMs.coerceIn(0, 2_000))
+            .putInt(KEY_SILENCE_POSTPAD, next.silencePostpadMs.coerceIn(0, 2_000))
             .putBoolean(KEY_EXPORT_MEDIASTORE, next.exportToMediaStore)
             .putBoolean(KEY_EXPORT_SAF, next.exportToSaf)
             .apply()
@@ -86,6 +96,8 @@ class SettingsRepository(context: Context) {
         fixedIntervalMs = _state.value.fixedIntervalMinutes * 60_000L,
         detectShows = _state.value.detectShows,
         splitShowTail = _state.value.splitShowTail,
+        silencePrepadMs = _state.value.silencePrepadMs.toLong(),
+        silencePostpadMs = _state.value.silencePostpadMs.toLong(),
         zone = zone,
     )
 
@@ -97,6 +109,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_STATION_API = "station_api"
         private const val KEY_EMBED_COVER = "embed_cover"
         private const val KEY_FIXED_INTERVAL = "fixed_interval_minutes"
+        private const val KEY_SILENCE_PREPAD = "silence_prepad_ms"
+        private const val KEY_SILENCE_POSTPAD = "silence_postpad_ms"
         // Schlüssel bewusst stabil ("auto_export"): alte Installationen behalten ihre Einstellung.
         private const val KEY_EXPORT_MEDIASTORE = "auto_export"
         private const val KEY_EXPORT_SAF = "export_to_saf"
