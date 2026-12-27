@@ -60,6 +60,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val playCount: Int = 0,
         /** Aus der Datenbank: „bitte prüfen“ (niedrige Confidence, kaputter Tag). */
         val needsReview: Boolean = false,
+        /** Aus der Datenbank: letzte Wiedergabeposition (0 = von vorn). */
+        val positionMs: Long = 0,
     ) {
         val sizeLabel: String get() = "%.1f MB".format(sizeBytes / 1024.0 / 1024.0)
 
@@ -78,6 +80,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 if (exportedAtMs != null) add("exportiert")
                 if (needsReview) add("prüfen")
                 if (playCount > 0) add("${playCount}× gehört")
+                if (positionMs >= ResumePolicy.MIN_RESUME_MS) {
+                    add("ab ${ResumePolicy.timecode(positionMs)}")
+                }
             }
         val timeLabel: String
             get() = DateTimeFormatter.ofPattern("dd.MM. HH:mm", Locale.GERMAN)
@@ -121,6 +126,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playbackState == Player.STATE_ENDED) {
+                        // Durchgehört: beim nächsten Mal wieder von vorn.
+                        forgetPosition()
                         _state.update { it.copy(isPlaying = false, playing = null) }
                     }
                 }
@@ -159,6 +166,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                             exportedAtMs = row.exportedAtMs,
                             playCount = row.playCount,
                             needsReview = row.needsReview,
+                            positionMs = row.positionMs,
                         )
                     }
                 }
@@ -204,21 +212,65 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return dao.all().associateBy { it.path }
     }
 
-    fun play(entry: Entry, startMs: Long = 0L) {
+    /**
+     * @param startMs `-1` = automatisch (weiterhören, wenn sinnvoll — `ResumePolicy`),
+     *   sonst exakt diese Position (Kapitel).
+     */
+    fun play(entry: Entry, startMs: Long = -1L) {
+        savePosition() // was bisher lief, merken
+        val start = if (startMs >= 0) startMs else ResumePolicy.resumeAt(entry.positionMs)
         _state.update { it.copy(playing = entry.file, isPlaying = true) }
         viewModelScope.launch(Dispatchers.IO) {
             runCatching { database.recordings().markPlayed(entry.relativePath, System.currentTimeMillis()) }
         }
         // startPositionMs direkt beim Setzen: kein hörbarer Sprung vom Anfang in das Kapitel.
-        player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(entry.file)), startMs)
+        player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(entry.file)), start)
         player.prepare()
         player.play()
+    }
+
+    /** Von vorn abspielen — der Gegenknopf zu „weiterhören“. */
+    fun playFromStart(entry: Entry) {
+        rememberPosition(entry, 0L)
+        play(entry, startMs = 0L)
+    }
+
+    /** Position der laufenden Datei sichern (Pause, Stopp, Wechsel, Löschen). */
+    private fun savePosition() {
+        val current = _state.value.playing ?: return
+        val entry = _state.value.entries.firstOrNull { it.file == current } ?: return
+        val position = runCatching { player.currentPosition }.getOrDefault(0L)
+        rememberPosition(entry, position.coerceAtLeast(0L))
+    }
+
+    private fun rememberPosition(entry: Entry, positionMs: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                database.recordings()
+                    .savePosition(entry.relativePath, positionMs, System.currentTimeMillis())
+            }
+        }
+        _state.update { state ->
+            state.copy(
+                entries = state.entries.map {
+                    if (it.file == entry.file) it.copy(positionMs = positionMs) else it
+                },
+            )
+        }
+    }
+
+    /** Nach dem Durchhören: Position vergessen (nicht in der Liste „ab …“ anzeigen). */
+    private fun forgetPosition() {
+        val current = _state.value.playing ?: return
+        val entry = _state.value.entries.firstOrNull { it.file == current } ?: return
+        rememberPosition(entry, 0L)
     }
 
     /** Kapitel einer Sendung anspringen (`docs/08` § 7b). */
     fun playChapter(entry: Entry, chapter: Chapter) = play(entry, chapter.offsetMs)
 
     fun pause() {
+        savePosition()
         player.pause()
         _state.update { it.copy(isPlaying = false) }
     }
@@ -228,6 +280,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun stop() {
+        savePosition()
         player.stop()
         _state.update { it.copy(playing = null, isPlaying = false) }
     }

@@ -111,6 +111,9 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   dem Dateisystem bei jedem `refresh()` (`docs/07` § 1a). **Verlauf implementiert:**
   `SessionEntity`/`SessionDao` (Version 2), geschrieben vom Dienst beim Beenden, angezeigt als
   „Letzte Sitzungen“ im Aufnahme-Tab (`SessionsViewModel`, `prune` bei 200 Zeilen).
+  **Weiterhören implementiert** (`ResumePolicy`, DB-Version 3 mit `positionMs`): Position wird bei
+  Pause/Stopp/Wechsel/Löschen gesichert, unter 30 s und am Ende der Datei bewusst nicht fortgesetzt,
+  „Von vorn“ als Gegenknopf.
   **Suche + Sortierung implementiert** (`LibraryQuery`, `LibraryQueryTest`): Volltext über Titel,
   Künstler, Sender, Sendungstitel und Dateiname (mehrere Wörter = UND), Sortierung Neueste/Älteste/
   Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`. **Offen:**

@@ -250,6 +250,12 @@ fun LibraryScreen(
                                 OutlinedButton(onClick = { viewModel.toggle(entry) }) {
                                     Text(if (isCurrent && state.isPlaying) "Pause" else "Abspielen")
                                 }
+                                // „ab 1:02:30“ in der Zeile: hier bewusst von vorn starten.
+                                if (entry.positionMs >= ResumePolicy.MIN_RESUME_MS) {
+                                    OutlinedButton(onClick = { viewModel.playFromStart(entry) }) {
+                                        Text("Von vorn")
+                                    }
+                                }
                                 if (entry.chapters.isNotEmpty()) {
                                     OutlinedButton(onClick = {
                                         chapterFile = entry.file.absolutePath
