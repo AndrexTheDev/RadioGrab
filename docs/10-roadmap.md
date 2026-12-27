@@ -96,8 +96,11 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   implementiert; das Verdrahten in Room („Needs review“, Quarantäne) folgt mit der Bibliothek.
 * ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template
   (implementiert).
-* Room-Schema, Tagesansicht, Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“,
-  Dedup + „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag (offen).
+* **Room-Grundgerüst (implementiert):** `RecordingEntity`/`RecordingDao`/`RadioGrabDatabase` —
+  Metadaten-Cache plus `exportedAtMs`, `playCount`, `lastPlayedAtMs`, `needsReview`; Abgleich mit
+  dem Dateisystem bei jedem `refresh()` (`docs/07` § 1a). **Offen:** Tagesansicht,
+  Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“ füllen (Confidence), Dedup +
+  „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag.
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
   Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
   `MIX`/`SHOW`, Abspielen/Pause/Löschen, Export einzeln und für alle.

@@ -134,6 +134,9 @@ Was die App in diesem Schnitt kann:
 * **Bibliothek**: Aufnahmen auflisten — Titel, Künstler und **Cover** aus dem **ID3-Tag** (nicht aus
   dem Dateinamen), Etikett `MIX`/`SHOW` bei Sendungen — abspielen/pausieren (Media3/ExoPlayer),
   exportieren, löschen.
+* **Datenbank (Room)**: Metadaten-Cache plus Zustand je Aufnahme — schon exportiert?, wie oft
+  gehört, „prüfen“ — abgeglichen mit dem Dateisystem bei jedem Aktualisieren. Die Dateien bleiben
+  die Wahrheit, die Datenbank ist abgeleitet.
 * **Kapitel bei Sendungen**: `…​.tracklist.json` neben der Datei wird gelesen; „Kapitel“ öffnet die
   Titelliste, ein Tipp springt an die Stelle (Setzen der Startposition, kein hörbarer Sprung).
 * **Export**: jede fertige Datei geht (abschaltbar) in **zwei** mögliche Ziele, beide idempotent —

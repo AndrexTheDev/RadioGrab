@@ -52,6 +52,24 @@ Regeln:
   verbindlich sind die Werte im ID3-Tag der Datei. Der MediaStore-Eintrag ist Komfort
   (Sortierung/Anzeige), nicht die Quelle der Wahrheit.
 
+### 1a. Datenbank (Room) — Zustand, den eine Datei nicht tragen kann
+
+`app/…/data/` (Room 2.7, KSP): eine Tabelle `recordings`.
+
+| Spalte | Zweck |
+|---|---|
+| `path` (PK) | Pfad **relativ** zu `filesDir/RadioGrab` — stabil über Backups/Restores |
+| `title`/`artist`/`album`/`station`/`kind` | Metadaten-Cache aus dem ID3-Tag (die Liste muss nicht bei jedem Öffnen alle Tags lesen) |
+| `sizeBytes`, `recordedAtMs` | Anzeige/Sortierung |
+| `exportedAtMs` | wann zuletzt exportiert (MediaStore/SAF) — `null` = noch nicht |
+| `playCount`, `lastPlayedAtMs` | wie oft gehört (Basis für „zuletzt gehört“/Verlauf) |
+| `needsReview` | Platzhalter für „Needs review“ aus der Confidence-Logik |
+
+Regeln: Die Datenbank ist **abgeleitet** — `refresh()` scannt den Ordner und gleicht ab
+(`prune` löscht Zeilen ohne Datei, neue Dateien werden eingetragen, vorhandener Zustand bleibt).
+Deshalb `fallbackToDestructiveMigration(true)`: Metadaten verlieren ist billiger als eine App, die
+nach einem Update nicht startet. Verlauf/Dedup-Tabellen kommen mit eigener Migration (M5).
+
 ### 2a. Umsetzung in der App (Stand M1b/M4)
 
 `app/…/MediaStoreExport.kt` setzt § 2 um — bewusst **nach** dem Schließen der Datei, nie während

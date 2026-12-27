@@ -20,7 +20,7 @@
 :core:capture               ICY-Demuxer, Mp3FrameSplitter, AdtsSplitter, SilentPointFinder
 :core:metadata              Titel-Parsing, Stations-Connectoren, MusicBrainz/CAA/Deezer-Client
 :core:tagging               ID3v2.3-Writer, Cover-Download, Datei-Benennung
-:core:storage               Room, DataStore, MediaStore-Export, SAF-Export
+:core:storage               Room (Metadaten-Cache), DataStore/Preferences, MediaStore-Export, SAF-Export
 :core:playback              Media3-Wrapper, Ringpuffer-DataSource, MediaSession-Callbacks
 :feature:player             Live-Player-Screen + Mini-Player
 :feature:record             Aufnahme-Konfiguration, laufende Aufnahmen, Schedules
@@ -257,8 +257,9 @@ ExoPlayer (Titel/Künstler aus dem ID3-Tag, `MIX`/`SHOW`-Etikett), der **MediaSt
 `Music/RadioGrab/<Datum>/` (API 29+ mit `IS_PENDING`, Legacy-Pfad mit `MediaScannerConnection`) und
 Einstellungen für Schnitt/Stations-API/Cover/Ablage (Musikordner + SAF-Ordner), Favoriten und
 eigene Stream-Adressen (JSON in `SharedPreferences`, bis Room kommt), Kapitel aus der Titelliste,
-Mini-Leiste + Sleep-Timer und die Cover-Kette bis in den ID3-Tag. Noch ohne Room-Datenbank und
-MediaCodec-Brücke.
+Mini-Leiste + Sleep-Timer und die Cover-Kette bis in den ID3-Tag. Die **Room-Datenbank** (`data/`) hält den Metadaten-Cache und den Zustand, den eine Datei nicht
+tragen kann (exportiert, gehört, „prüfen“); die Dateien bleiben die Wahrheit. Offen sind Verlauf und
+Dedup-Kandidaten sowie die MediaCodec-Brücke.
 
 **Noch nicht umgesetzt** (bewusst M1b/M2/M4b): Android-`PcmDecoder` (MediaCodec), SAF-Auto-Export,
 AAC-/Ogg-/HLS-Pfad, Cover aus MusicBrainz/CAA (zweite Quelle), Ringpuffer für den Player,
