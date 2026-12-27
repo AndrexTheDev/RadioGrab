@@ -99,16 +99,22 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   gefährden (`docs/05` § 7.3). **Offen:** MusicBrainz/CAA als zweite Cover-Quelle, Skalieren auf
   600×600 als Standard (heute 500 px wegen der 64-kB-Reserve).
 * Confidence (`Confidence.score`, Formel Kap. 05 § 10) und Dedup/Qualitätswahl (`Dedup`) sind
-  implementiert; das Verdrahten in Room („Needs review“, Quarantäne) folgt mit der Bibliothek.
+  implementiert. **„Needs review“ implementiert** (`ReviewHeuristic`): Die Zahl aus dem Kern landet
+  bewusst nicht im Tag, deshalb bewertet die Bibliothek beim Einlesen das Ergebnis (kein Tag, kein
+  Titel, Titel = Sendername, weder Künstler noch Sender) und schreibt das Urteil in
+  `recordings.needsReview` fort; die Liste hat einen Filter „prüfen (n)“. **Offen:** Quarantäne,
+  Dedup-Sicht und „keep best copy“ in der Oberfläche.
 * ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template
   (implementiert).
 * **Room-Grundgerüst (implementiert):** `RecordingEntity`/`RecordingDao`/`RadioGrabDatabase` —
   Metadaten-Cache plus `exportedAtMs`, `playCount`, `lastPlayedAtMs`, `needsReview`; Abgleich mit
   dem Dateisystem bei jedem `refresh()` (`docs/07` § 1a). **Verlauf implementiert:**
   `SessionEntity`/`SessionDao` (Version 2), geschrieben vom Dienst beim Beenden, angezeigt als
-  „Letzte Sitzungen“ im Aufnahme-Tab (`SessionsViewModel`, `prune` bei 200 Zeilen). **Offen:**
-  Tagesansicht,
-  Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“ füllen (Confidence), Dedup +
+  „Letzte Sitzungen“ im Aufnahme-Tab (`SessionsViewModel`, `prune` bei 200 Zeilen).
+  **Suche + Sortierung implementiert** (`LibraryQuery`, `LibraryQueryTest`): Volltext über Titel,
+  Künstler, Sender, Sendungstitel und Dateiname (mehrere Wörter = UND), Sortierung Neueste/Älteste/
+  Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`. **Offen:**
+  Tagesansicht, Artists/Albums/Genres, Edit-Dialog, „Needs review“ füllen (Confidence), Dedup +
   „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag.
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
   Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
@@ -153,8 +159,14 @@ liefert exakt das alte Verhalten.
 
 ## M5 — Zeitpläne, Export, Transcode, Feinschliff (2 Wochen)
 
-* Schedules (einmalig/wöchentlich, über Mitternacht, mehrere Sender), `setAlarmClock` +
-  `SCHEDULE_EXACT_ALARM`-Flow + Boot-Rebuild.
+* **Zeitpläne implementiert** (`schedule/`): Sender aus den Favoriten, Startzeit, Dauer
+  (5–720 min), Wochentage (keine Auswahl = täglich), mehrere Pläne parallel; `setAlarmClock` mit
+  `SCHEDULE_EXACT_ALARM`-Flow (Fallback `setAndAllowWhileIdle` + Hinweis in den Einstellungen),
+  Boot-/Update-Rebuild (`ScheduleReceiver`), Aufnahmeende nach der geplanten Dauer
+  (`CaptureService` `stopAfterMs`, Grund „Zeitplan beendet“ im Verlauf), Startblockade landet als
+  Verlaufseintrag statt im Nichts. Logik getestet (`ScheduleTest`: Wochentage, „heute vorbei“,
+  Mitternacht, JSON, Normalisierung). **Offen:** einmalige Termine mit Datum, Feiertags-Ausnahmen,
+  Zeitpläne direkt aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag.
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,

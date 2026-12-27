@@ -8,7 +8,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import app.radiograb.capture.CaptureEvent
 import app.radiograb.capture.CaptureSupervisor
@@ -62,6 +64,9 @@ class CaptureService : Service() {
     private var exportTargets: RecordingExport.Targets = RecordingExport.Targets.NONE
     @Volatile
     private var sessionStartedAtMs: Long = 0
+
+    /** Beendet die Aufnahme nach einer festen Dauer — für Zeitpläne. */
+    private val stopHandler = Handler(Looper.getMainLooper())
     private var embedCover: Boolean = false
 
     private var supervisor: CaptureSupervisor? = null
@@ -111,7 +116,7 @@ class CaptureService : Service() {
             }
             else -> {
                 val station = stationFrom(intent)
-                startCapture(station)
+                startCapture(station, intent?.getLongExtra(EXTRA_STOP_AFTER_MS, 0L) ?: 0L)
             }
         }
         return START_NOT_STICKY
@@ -126,7 +131,7 @@ class CaptureService : Service() {
 
     // ---------------------------------------------------------------- Aufnahme
 
-    private fun startCapture(target: StationRef) {
+    private fun startCapture(target: StationRef, stopAfterMs: Long = 0L) {
         if (supervisor != null) return
         startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.capture_running), target.name))
         CaptureStatus.markStarted(target)
@@ -198,9 +203,18 @@ class CaptureService : Service() {
             updateNotification(message)
             stopSelf()
         }, "radiograb-capture").apply { start() }
+
+        // Zeitplan: nach der gewünschten Dauer von selbst aufhören („Sendung vorbei“).
+        if (stopAfterMs > 0) {
+            stopHandler.postDelayed(
+                { stopCapture(reason = "Zeitplan beendet") },
+                stopAfterMs,
+            )
+        }
     }
 
     private fun stopCapture(reason: String) {
+        stopHandler.removeCallbacksAndMessages(null)
         if (!interrupted) SessionMarker.markStopped(this)
         recordSession(reason)
         supervisor?.stop()
@@ -385,6 +399,9 @@ class CaptureService : Service() {
         const val EXTRA_NAME = "app.radiograb.extra.NAME"
         const val EXTRA_UUID = "app.radiograb.extra.UUID"
 
+        /** > 0: Aufnahme nach dieser Zeit selbst beenden (Zeitplan, `docs/10`). */
+        const val EXTRA_STOP_AFTER_MS = "app.radiograb.extra.STOP_AFTER_MS"
+
         /** Fallback, falls die App ohne Sender startet (Play-Button auf der Hauptseite). */
         val DEMO_STATION = StationRef(
             uuid = "demo",
@@ -392,11 +409,16 @@ class CaptureService : Service() {
             streamUrl = "http://stream.example/jazz",
         )
 
-        fun start(context: Context, station: StationRef) {
+        /**
+         * @param stopAfterMs > 0 beendet die Aufnahme nach dieser Dauer von selbst (Zeitpläne);
+         *   0 bedeutet: läuft, bis der Nutzer stoppt oder der Stream endet.
+         */
+        fun start(context: Context, station: StationRef, stopAfterMs: Long = 0L) {
             val intent = Intent(context, CaptureService::class.java)
                 .putExtra(EXTRA_URL, station.streamUrl)
                 .putExtra(EXTRA_NAME, station.name)
                 .putExtra(EXTRA_UUID, station.uuid)
+                .putExtra(EXTRA_STOP_AFTER_MS, stopAfterMs)
             context.startForegroundService(intent)
         }
 

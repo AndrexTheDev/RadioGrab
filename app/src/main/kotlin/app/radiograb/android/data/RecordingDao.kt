@@ -33,6 +33,17 @@ interface RecordingDao {
     suspend fun delete(path: String)
 
     /** Zeilen löschen, deren Datei es nicht mehr gibt (Papierkorb, Neuinstallation der Datei). */
-    @Query("DELETE FROM recordings WHERE path NOT IN (:keep)")
-    suspend fun prune(keep: List<String>)
+    /**
+     * Löscht Zeilen zu Dateien, die es nicht mehr gibt.
+     *
+     * Warum nicht „NOT IN (:keep)“: SQLite hat eine Obergrenze für Platzhalter (~999). Bei einer
+     * Bibliothek mit tausenden Aufnahmen würde die Abfrage scheitern — hier übergibt der Aufrufer
+     * die veralteten Pfade in Häppchen.
+     */
+    @Query("DELETE FROM recordings WHERE path IN (:paths)")
+    suspend fun deletePaths(paths: List<String>)
+
+    /** Wird beim Einlesen fortgeschrieben: Die Bewertung hängt am Tag, nicht am Nutzer. */
+    @Query("UPDATE recordings SET needsReview = :needsReview WHERE path = :path")
+    suspend fun setNeedsReview(path: String, needsReview: Boolean)
 }
