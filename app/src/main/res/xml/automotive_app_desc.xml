@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android Auto / Automotive: Die App bringt eine MediaSession mit (PlaybackService) und darf damit
+  auf dem Fahrzeugbildschirm erscheinen. Bewusst nur "media" — kein Browsing-Baum
+  (MediaLibraryService) und keine Karten-/Nachrichten-Rolle.
+-->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>

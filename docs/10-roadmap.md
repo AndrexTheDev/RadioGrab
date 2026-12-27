@@ -46,8 +46,9 @@ sauberem Stop + Resume-Hinweis, kein Crash.
 * **Favoriten (implementiert, App):** Stern in der Senderzeile (`StationCard`), Liste ganz oben in
   Aufnahme- und Live-Tab, ohne Netz verfügbar. Ablage bewusst klein: JSON in `SharedPreferences`
   (`FavoritesViewModel`, max. 200 Sender) — die Tabelle zieht mit, sobald die Bibliothek ihre
-  Room-Datenbank bekommt. **Offen:** eigene URL, `m3u`/`pls`-Import, Sender-Detail
-  (Codec/Bitrate/HLS-Badge/Homepage).
+  Room-Datenbank bekommt. **Eigene URL implementiert:** Dialog „Eigene URL“ (HTTP/HTTPS-Pflicht,
+  Name optional, „als Favorit merken“) startet die Aufnahme sofort. **Offen:** `m3u`/`pls`-Import,
+  Sender-Detail (Codec/Bitrate/HLS-Badge/Homepage).
 * Duplikat-Erkennung im Katalog (implementiert: `CatalogStation.dedupeKey()` normalisiert
   `url_resolved`; im UI wird sie inzwischen über `RadioBrowserClient.dedupe` genutzt).
 
@@ -61,7 +62,9 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
   vgl. `docs/06` § 2.1). **Mini-Leiste** über den Tabs **implementiert** (`MiniPlayer` in
   `MainActivity`, geteilter `LivePlayerViewModel`). Vollbild-Player mit Slider: **offen**.
 * MediaSession-Integration **implementiert** (Lockscreen, Kopfhörer-/Bluetooth-Tasten kommen von
-  Media3 mit), Android Auto (`automotive_app_desc.xml`) **offen**.
+  Media3 mit). Android Auto: `res/xml/automotive_app_desc.xml` (`<uses name="media"/>`) und der
+  Meta-Data-Eintrag im Manifest sind da — die App erscheint damit als Medien-App im Auto;
+  **offen** ist das Browsing (Senderliste im Auto) über `MediaLibraryService`.
 * **Sleep-Timer implementiert** (15/30/60/90 min): die Uhr läuft im `PlaybackService`
   (`Handler.postDelayed` → `player.pause()`), damit sie auch bei geschlossener App greift; die
   Oberfläche setzt sie per Intent. „Play recordings“ und Speed für Talk **offen**. Audio-Fokus und

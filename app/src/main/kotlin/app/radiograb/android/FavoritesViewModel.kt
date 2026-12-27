@@ -45,6 +45,15 @@ class FavoritesViewModel(application: Application) : AndroidViewModel(applicatio
         prefs.edit().putString(KEY, StationJson.encodeList(next)).apply()
     }
 
+    /** Stern setzen, ohne umzuschalten (z. B. „eigene URL“ merken). */
+    fun add(station: StationRef) {
+        val current = _favorites.value
+        if (current.any { it.streamUrl == station.streamUrl }) return
+        val next = (current + station).takeLast(MAX_ENTRIES)
+        _favorites.value = next
+        prefs.edit().putString(KEY, StationJson.encodeList(next)).apply()
+    }
+
     private fun load(): List<StationRef> = StationJson.decodeList(prefs.getString(KEY, null))
 
     companion object {
