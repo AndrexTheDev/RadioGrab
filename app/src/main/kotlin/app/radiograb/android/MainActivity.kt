@@ -47,9 +47,10 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Zwei Bereiche reichen für den ersten Schnitt: aufnehmen und nachhören. */
-private enum class Tab(val label: String) {
-    RECORD("Aufnehmen"),
-    LIBRARY("Bibliothek"),
+private enum class Tab(val label: String, val icon: String) {
+    RECORD("Aufnehmen", "●"),
+    LIBRARY("Bibliothek", "≡"),
+    SETTINGS("Einstellungen", "⚙"),
 }
 
 @Composable
@@ -64,7 +65,7 @@ private fun RadioGrabApp() {
                     NavigationBarItem(
                         selected = tab == entry,
                         onClick = { tab = entry },
-                        icon = { Text(if (entry == Tab.RECORD) "●" else "≡") },
+                        icon = { Text(entry.icon) },
                         label = { Text(entry.label) },
                     )
                 }
@@ -74,6 +75,7 @@ private fun RadioGrabApp() {
         when (tab) {
             Tab.RECORD -> RecordScreen(modifier = Modifier.padding(padding))
             Tab.LIBRARY -> LibraryScreen(modifier = Modifier.padding(padding))
+            Tab.SETTINGS -> SettingsScreen(modifier = Modifier.padding(padding))
         }
     }
 }

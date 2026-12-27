@@ -1,0 +1,141 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package app.radiograb.android
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.radiograb.capture.SplitMode
+
+/**
+ * Einstellungen (`docs/08`): was geschnitten wird, ob Sendungen bleiben, ob Stations-APIs gefragt
+ * werden. Alle Schalter wirken **ab der nächsten Aufnahme** — mitten im Lauf würde ein Wechsel
+ * nur Schnitte an Zufallsstellen erzeugen.
+ */
+@Composable
+fun SettingsScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val repository = androidx.compose.runtime.remember {
+        SettingsRepository(context.applicationContext)
+    }
+    val settings by repository.state.collectAsState()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Text("Schnitt", style = MaterialTheme.typography.titleMedium)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SplitMode.entries.forEach { mode ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        androidx.compose.material3.RadioButton(
+                            selected = settings.splitMode == mode,
+                            onClick = { repository.update { it.copy(splitMode = mode) } },
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(labelOf(mode), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                hintOf(mode),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Text("Sendungen und Mixe", style = MaterialTheme.typography.titleMedium)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ToggleRow(
+                    title = "DJ-Sets als eine Datei behalten",
+                    hint = "Erkennt durchgehende Sendungen und schneidet sie nicht in Einzeltitel.",
+                    checked = settings.detectShows,
+                    onChange = { value -> repository.update { it.copy(detectShows = value) } },
+                )
+                ToggleRow(
+                    title = "Nachlauf abtrennen",
+                    hint = "Rutscht der erste Titel nach dem Set in die Datei, wird er wieder abgetrennt.",
+                    checked = settings.splitShowTail,
+                    onChange = { value -> repository.update { it.copy(splitShowTail = value) } },
+                )
+            }
+        }
+
+        Text("Metadaten", style = MaterialTheme.typography.titleMedium)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                ToggleRow(
+                    title = "Stations-API abfragen",
+                    hint = "Liefert Album und Cover (AzuraCast, Icecast, SHOUTcast, SomaFM).",
+                    checked = settings.useStationApi,
+                    onChange = { value -> repository.update { it.copy(useStationApi = value) } },
+                )
+            }
+        }
+
+        Text(
+            "Änderungen gelten ab der nächsten Aufnahme.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    title: String,
+    hint: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+private fun labelOf(mode: SplitMode): String = when (mode) {
+    SplitMode.METADATA_AND_SILENCE -> "Titel + Stille (empfohlen)"
+    SplitMode.METADATA -> "Nur Titelansagen"
+    SplitMode.FIXED_INTERVAL -> "Feste Intervalle"
+}
+
+private fun hintOf(mode: SplitMode): String = when (mode) {
+    SplitMode.METADATA_AND_SILENCE -> "Schneidet am Titelwechsel, verfeinert in die Stille davor."
+    SplitMode.METADATA -> "Für Sender, deren Titel zuverlässig stimmen (ohne Stille-Suche)."
+    SplitMode.FIXED_INTERVAL -> "Für Sender ohne Titel: gleich lange Blöcke."
+}

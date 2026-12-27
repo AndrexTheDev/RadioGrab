@@ -16,10 +16,13 @@ import app.radiograb.capture.FileTrackWriterFactory
 import app.radiograb.capture.IcyHttpClient
 import app.radiograb.capture.ReconnectPolicy
 import app.radiograb.capture.SplitPolicy
-import app.radiograb.capture.SplitMode
 import app.radiograb.capture.StationRef
 import app.radiograb.capture.StreamOpener
+import app.radiograb.capture.TrackInfo
 import app.radiograb.capture.TrackNaming
+import app.radiograb.metadata.ConnectorRegistry
+import app.radiograb.metadata.NowPlaying
+import app.radiograb.metadata.NowPlayingService
 import java.io.File
 import java.time.ZoneId
 
@@ -39,6 +42,9 @@ class CaptureService : Service() {
 
     private var supervisor: CaptureSupervisor? = null
     private var worker: Thread? = null
+
+    /** Ein Registry-Objekt pro Dienst; die Connectoren sind zustandslos. */
+    private val nowPlayingRegistry by lazy { ConnectorRegistry.defaults() }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -73,14 +79,26 @@ class CaptureService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.capture_running), station.name))
         CaptureStatus.markStarted(station)
 
+        val settings = SettingsRepository(this)
         val target = File(filesDir, "RadioGrab")
+
+        // Stations-API nur, wenn der Nutzer sie will — und nur für *diesen* Sender.
+        val nowPlaying: ((TrackInfo) -> NowPlaying?)? = if (settings.state.value.useStationApi) {
+            val service = NowPlayingService(nowPlayingRegistry)
+            { _: TrackInfo -> service.fetch(station) }
+        } else {
+            null
+        }
+
         val running = CaptureSupervisor(
             opener = StreamOpener(IcyHttpClient(readTimeoutMs = 30_000)),
             writerFactory = FileTrackWriterFactory(
                 directory = target,
                 naming = TrackNaming(zone = ZoneId.systemDefault()),
+                nowPlaying = nowPlaying,
+                splitShowTail = settings.state.value.splitShowTail,
             ),
-            policy = SplitPolicy(mode = SplitMode.METADATA_AND_SILENCE),
+            policy = settings.toPolicy(),
             reconnect = ReconnectPolicy(),
             pcmDecoder = null, // MediaCodec-Brücke folgt; ohne sie schneidet die Engine nur auf Metadaten
             events = { event -> onCaptureEvent(event) },
