@@ -209,6 +209,17 @@ fun LibraryScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                // Gruppieren nach Künstler/Alben/Sender — die Auswahl wird zur Suche.
+                LibraryGroup.entries.filter { it != LibraryGroup.NONE }.forEach { group ->
+                    OutlinedButton(onClick = {
+                        viewModel.setGroup(if (state.group == group) LibraryGroup.NONE else group)
+                    }) {
+                        Text(
+                            if (state.group == group) "▾ ${group.label}" else group.label,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
                 // „Keep best copy“: die Verlierer in einem Rutsch löschen (nach Rückfrage).
                 if (state.filter == LibraryFilter.DUPLICATES && state.duplicateCount > 0) {
                     OutlinedButton(onClick = { confirmDeleteDuplicates = true }) {
@@ -233,7 +244,41 @@ fun LibraryScreen(
             style = MaterialTheme.typography.bodySmall,
         )
 
-        LazyColumn(
+        val groups = remember(state.entries, state.group) {
+            LibraryQuery.groups(state.entries, state.group)
+        }
+        if (state.group != LibraryGroup.NONE) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(groups, key = { "${state.group.name}:${it.label}" }) { group ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                group.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = {
+                                viewModel.setQuery(group.label)
+                                viewModel.setGroup(LibraryGroup.NONE)
+                            }) { Text("${group.count} anzeigen") }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.group == LibraryGroup.NONE) LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

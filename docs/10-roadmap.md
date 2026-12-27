@@ -121,7 +121,9 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   **Suche + Sortierung implementiert** (`LibraryQuery`, `LibraryQueryTest`): Volltext über Titel,
   Künstler, Sender, Sendungstitel und Dateiname (mehrere Wörter = UND), Sortierung Neueste/Älteste/
   Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`. **Offen:**
-  Tagesansicht, Artists/Albums/Genres, Edit-Dialog, „Needs review“ füllen (Confidence), M3U/JSON-
+  **Gruppierung implementiert** (`LibraryQuery.groups`): Künstler/Alben/Sender als Übersichtskarten
+  mit Anzahl; ein Tipp setzt die Gruppe als Suchbegriff (eine Filterlogik, nicht zwei).
+  **Offen:** Tagesansicht, Genres als eigene Achse, Edit-Dialog, „Needs review“ füllen (Confidence), M3U/JSON-
   Manifest pro Tag.
 * **Dubletten implementiert** (`DuplicateScan` + `Mp3Probe`): Die Regel war fertig (`Dedup` im
   Kern), es fehlten Bitrate und Dauer — die stehen im MPEG-Frame-Kopf und werden beim Einlesen

@@ -15,6 +15,17 @@ enum class LibraryFilter(val label: String) {
     DUPLICATES("Dubletten"),
 }
 
+/** Gruppierung der Bibliothek (docs/10, M4: „Artists/Albums/Genres“). */
+enum class LibraryGroup(val label: String) {
+    NONE("Keine"),
+    ARTIST("Künstler"),
+    ALBUM("Alben"),
+    STATION("Sender"),
+}
+
+/** Eine Gruppe in der Übersicht: Beschriftung plus Anzahl der Aufnahmen. */
+data class LibraryGroupRow(val label: String, val count: Int)
+
 enum class LibrarySort(val label: String, val hint: String) {
     NEWEST("Neueste", "zuletzt aufgenommen zuerst"),
     OLDEST("Älteste", "älteste Aufnahme zuerst"),
@@ -52,6 +63,35 @@ object LibraryQuery {
         return filtered.sortedWith(comparator.thenBy { it.file.name })
     }
 
+    /**
+     * Gruppen für die Übersicht — nach Anzahl absteigend, dann alphabetisch.
+     *
+     * Die Gruppe wird beim Antippen zur **Suche** (`setQuery`): Damit gibt es genau eine Stelle,
+     * die Listen filtert, statt einer zweiten Filterlogik neben der Suche.
+     */
+    fun groups(
+        entries: List<LibraryViewModel.Entry>,
+        group: LibraryGroup,
+    ): List<LibraryGroupRow> {
+        if (group == LibraryGroup.NONE) return emptyList()
+        val counts = LinkedHashMap<String, Int>()
+        for (entry in entries) {
+            val label = when (group) {
+                LibraryGroup.ARTIST -> entry.artist ?: entry.station
+                LibraryGroup.ALBUM -> entry.album
+                LibraryGroup.STATION -> entry.station ?: entry.tags?.station
+                LibraryGroup.NONE -> null
+            }?.trim()?.takeIf { it.isNotEmpty() } ?: when (group) {
+                LibraryGroup.ALBUM -> "Ohne Album"
+                else -> "Unbekannt"
+            }
+            counts[label] = (counts[label] ?: 0) + 1
+        }
+        return counts.entries
+            .map { LibraryGroupRow(it.key, it.value) }
+            .sortedWith(compareByDescending<LibraryGroupRow> { it.count }.thenBy { it.label })
+    }
+
     fun filter(entries: List<LibraryViewModel.Entry>, query: String): List<LibraryViewModel.Entry> {
         val needles = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
         if (needles.isEmpty()) return entries
@@ -60,6 +100,7 @@ object LibraryQuery {
                 append(entry.title).append(' ')
                 append(entry.byline.orEmpty()).append(' ')
                 append(entry.station.orEmpty()).append(' ')
+                append(entry.album.orEmpty()).append(' ')
                 append(entry.showTitle.orEmpty()).append(' ')
                 append(entry.file.name)
             }.lowercase()

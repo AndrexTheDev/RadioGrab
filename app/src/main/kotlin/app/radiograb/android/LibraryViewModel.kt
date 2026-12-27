@@ -47,6 +47,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val artist: String? = null,
         /** Sender aus `TXXX:RADIO_STATION` — fehlt bei Fremddateien ohne Tag. */
         val station: String? = null,
+        /** Album aus dem Tag (`TALB`) — Basis der Alben-Ansicht. */
+        val album: String? = null,
         /** Gelesene Tags; `null`, wenn die Datei keinen (lesbaren) ID3v2.3-Tag hat. */
         val tags: TrackTags.Tags? = null,
         /** Pfad relativ zum Aufnahmeordner (`2026-12-26/13-45 ….mp3`) — Schlüssel der Datenbank. */
@@ -120,6 +122,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val sort: LibrarySort = LibrarySort.NEWEST,
         /** Filter (alle / zu prüfen / Dubletten). */
         val filter: LibraryFilter = LibraryFilter.ALL,
+        /** Gruppierung: zeigt statt der Liste Gruppen (Künstler/Alben/Sender). */
+        val group: LibraryGroup = LibraryGroup.NONE,
     ) {
         /** Was die Liste tatsächlich zeigt: gefiltert und sortiert (`LibraryQuery`). */
         val visible: List<Entry> get() = LibraryQuery.apply(entries, query, sort, filter)
@@ -166,6 +170,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     fun setFilter(filter: LibraryFilter) {
         _state.update { it.copy(filter = filter) }
+    }
+
+    fun setGroup(group: LibraryGroup) {
+        _state.update { it.copy(group = group) }
     }
 
     fun refresh() {
@@ -459,6 +467,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         title = tags?.title ?: file.name.removeSuffix(".mp3"),
                         artist = tags?.artist,
                         station = tags?.station,
+                        album = tags?.album,
                         tags = tags,
                         showTitle = tracklist?.showTitle,
                         chapters = tracklist?.chapters ?: emptyList(),
