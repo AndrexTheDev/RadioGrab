@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -106,6 +107,8 @@ fun LibraryScreen(
                 when {
                     state.loading -> "Lade …"
                     state.entries.isEmpty() -> "Noch keine Aufnahmen"
+                    state.visible.size != state.entries.size ->
+                        "${state.visible.size} von ${state.entries.size} Aufnahmen"
                     else -> "${state.entries.size} Aufnahmen"
                 },
                 style = MaterialTheme.typography.titleMedium,
@@ -146,6 +149,31 @@ fun LibraryScreen(
             }
         }
 
+        // Suche + Sortierung: die Liste wächst mit der Zeit, der Filter läuft über die geladenen
+        // Einträge (`LibraryQuery` — dieselbe Regel, die später in die Datenbank wandert).
+        if (state.entries.isNotEmpty()) {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = viewModel::setQuery,
+                label = { Text("Suchen (Titel, Künstler, Sender)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LibrarySort.entries.forEach { sort ->
+                    OutlinedButton(onClick = { viewModel.setSort(sort) }) {
+                        Text(
+                            if (state.sort == sort) "▾ ${sort.label}" else sort.label,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+            if (state.query.isNotBlank() && state.visible.isEmpty()) {
+                Text("Keine Aufnahme passt zu „${state.query}“.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+
         state.error?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         Text(
@@ -159,7 +187,7 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(state.entries, key = { it.file.absolutePath }) { entry ->
+            items(state.visible, key = { it.file.absolutePath }) { entry ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier

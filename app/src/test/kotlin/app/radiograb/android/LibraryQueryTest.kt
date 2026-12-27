@@ -1,0 +1,86 @@
+package app.radiograb.android
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+import java.time.Instant
+
+/** Suche und Sortierung der Bibliothek — reine Logik, ohne Dateisystem. */
+class LibraryQueryTest {
+
+    private fun entry(
+        name: String,
+        title: String,
+        artist: String? = null,
+        station: String? = null,
+        showTitle: String? = null,
+        sizeBytes: Long = 1_000,
+        played: Int = 0,
+        secondsAgo: Long = 0,
+    ) = LibraryViewModel.Entry(
+        file = File("/tmp/RadioGrab/2026-12-26/$name"),
+        name = name,
+        sizeBytes = sizeBytes,
+        recordedAt = Instant.ofEpochSecond(1_800_000_000 - secondsAgo),
+        title = title,
+        artist = artist,
+        station = station,
+        relativePath = "2026-12-26/$name",
+        showTitle = showTitle,
+        playCount = played,
+    )
+
+    private val jazz = entry("a.mp3", "So What", artist = "Miles Davis", secondsAgo = 300)
+    private val show = entry(
+        "b.mp3",
+        "Late Night Mix",
+        station = "Radio Beispiel",
+        showTitle = "Late Night",
+        sizeBytes = 50_000,
+        played = 7,
+        secondsAgo = 100,
+    )
+    private val quiet = entry("c.mp3", "Nachtstunde", station = "DLF Kultur", secondsAgo = 0)
+    private val all = listOf(jazz, show, quiet)
+
+    @Test
+    fun `leere Suche zeigt alles`() {
+        assertEquals(all, LibraryQuery.filter(all, "   "))
+    }
+
+    @Test
+    fun `Suchbegriff findet Titel und Kuenstler`() {
+        assertEquals(listOf(jazz), LibraryQuery.filter(all, "miles"))
+        assertEquals(listOf(quiet), LibraryQuery.filter(all, "nachtstunde"))
+    }
+
+    @Test
+    fun `mehrere Woerter muessen alle passen`() {
+        assertEquals(listOf(show), LibraryQuery.filter(all, "radio late"))
+        assertEquals(emptyList<LibraryViewModel.Entry>(), LibraryQuery.filter(all, "radio miles"))
+    }
+
+    @Test
+    fun `Dateiname und Sendungstitel zaehlen mit`() {
+        assertEquals(listOf(jazz), LibraryQuery.filter(all, "a.mp3"))
+        assertEquals(listOf(show), LibraryQuery.filter(all, "late night mix"))
+    }
+
+    @Test
+    fun `Sortierung neueste und aelteste`() {
+        assertEquals(listOf(quiet, show, jazz), LibraryQuery.apply(all, "", LibrarySort.NEWEST))
+        assertEquals(listOf(jazz, show, quiet), LibraryQuery.apply(all, "", LibrarySort.OLDEST))
+    }
+
+    @Test
+    fun `Sortierung nach Wiedergaben und Groesse`() {
+        assertEquals(show, LibraryQuery.apply(all, "", LibrarySort.PLAYED).first())
+        assertEquals(show, LibraryQuery.apply(all, "", LibrarySort.SIZE).first())
+    }
+
+    @Test
+    fun `Sortierung bleibt innerhalb der Suche`() {
+        val hits = LibraryQuery.apply(all, "radio", LibrarySort.NEWEST)
+        assertEquals(listOf(show), hits)
+    }
+}

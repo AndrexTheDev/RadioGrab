@@ -106,9 +106,11 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   Metadaten-Cache plus `exportedAtMs`, `playCount`, `lastPlayedAtMs`, `needsReview`; Abgleich mit
   dem Dateisystem bei jedem `refresh()` (`docs/07` § 1a). **Verlauf implementiert:**
   `SessionEntity`/`SessionDao` (Version 2), geschrieben vom Dienst beim Beenden, angezeigt als
-  „Letzte Sitzungen“ im Aufnahme-Tab (`SessionsViewModel`, `prune` bei 200 Zeilen). **Offen:**
-  Tagesansicht,
-  Artists/Albums/Genres, Suche, Edit-Dialog, „Needs review“ füllen (Confidence), Dedup +
+  „Letzte Sitzungen“ im Aufnahme-Tab (`SessionsViewModel`, `prune` bei 200 Zeilen).
+  **Suche + Sortierung implementiert** (`LibraryQuery`, `LibraryQueryTest`): Volltext über Titel,
+  Künstler, Sender, Sendungstitel und Dateiname (mehrere Wörter = UND), Sortierung Neueste/Älteste/
+  Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`. **Offen:**
+  Tagesansicht, Artists/Albums/Genres, Edit-Dialog, „Needs review“ füllen (Confidence), Dedup +
   „keep best copy“ (Logik fertig: `Dedup`), M3U/JSON-Manifest pro Tag.
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
   Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und

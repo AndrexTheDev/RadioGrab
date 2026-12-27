@@ -95,7 +95,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val exporting: Boolean = false,
         /** Ergebniszeile nach einem Export, sonst `null`. */
         val message: String? = null,
-    )
+        /** Suchtext der Bibliothek (Titel/Künstler/Sender/Dateiname). */
+        val query: String = "",
+        /** Sortierung der Liste. */
+        val sort: LibrarySort = LibrarySort.NEWEST,
+    ) {
+        /** Was die Liste tatsächlich zeigt: gefiltert und sortiert (`LibraryQuery`). */
+        val visible: List<Entry> get() = LibraryQuery.apply(entries, query, sort)
+    }
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -121,6 +128,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** Ordner, in den der Dienst schreibt (`CaptureService`). */
     fun recordingsDir(): File = File(getApplication<Application>().filesDir, "RadioGrab")
+
+    fun setQuery(query: String) {
+        _state.update { it.copy(query = query) }
+    }
+
+    fun setSort(sort: LibrarySort) {
+        _state.update { it.copy(sort = sort) }
+    }
 
     fun refresh() {
         viewModelScope.launch {
