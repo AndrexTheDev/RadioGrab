@@ -33,6 +33,8 @@ import java.util.Locale
 class LanServer(
     private val root: File,
     private val port: Int = DEFAULT_PORT,
+    /** Ablage für das ZIP (wird nach dem Senden gelöscht) — Default neben dem Aufnahmeordner. */
+    private val workDir: File = File(root.parentFile ?: root, "zip"),
 ) {
 
     @Volatile
@@ -105,6 +107,10 @@ class LanServer(
                 }
 
                 val rawPath = URLDecoder.decode(parts[1].substringBefore('?'), "UTF-8")
+                if (rawPath == "/zip") {
+                    sendZip(output, headOnly = method == "HEAD")
+                    return
+                }
                 val target = resolve(rawPath)
                 if (rawPath == "/" || rawPath.isEmpty()) {
                     respondText(output, 200, "OK", indexHtml(), contentType = "text/html; charset=utf-8")
@@ -131,6 +137,47 @@ class LanServer(
             candidate == base -> base
             candidate.path.startsWith(base.path + File.separator) -> candidate
             else -> null
+        }
+    }
+
+    /**
+     * Alle Aufnahmen als ZIP. Wird **auf die Platte** gebaut (nie in den Heap) und nach dem Senden
+     * gelöscht; zu große Sammlungen beantworten wir mit `413` statt mit einem Abbruch mitten im
+     * Download.
+     */
+    private fun sendZip(output: OutputStream, headOnly: Boolean) {
+        val candidates = ZipExport.candidates(root)
+        if (candidates.isEmpty()) {
+            respondText(output, 404, "Not Found", "Keine Aufnahmen vorhanden.")
+            return
+        }
+        workDir.mkdirs()
+        // Alte Archive aufräumen (abgebrochene Downloads).
+        val cutoff = System.currentTimeMillis() - 60 * 60 * 1000L
+        workDir.listFiles()?.forEach { if (it.isFile && it.lastModified() < cutoff) it.delete() }
+
+        val dest = File(workDir, "radiograb-${System.currentTimeMillis()}.zip")
+        try {
+            try {
+                ZipExport.build(candidates, root, dest)
+            } catch (e: ZipExport.TooLargeException) {
+                dest.delete()
+                respondText(output, 413, "Payload Too Large", e.message ?: "Zu groß für ein ZIP.")
+                return
+            }
+            val fileName = "RadioGrab-${java.time.LocalDate.now()}.zip"
+            val header = "HTTP/1.1 200 OK\r\n" +
+                "Content-Type: application/zip\r\n" +
+                "Content-Length: ${dest.length()}\r\n" +
+                "Content-Disposition: attachment; filename=\"$fileName\"\r\n" +
+                "Connection: close\r\n\r\n"
+            output.write(header.toByteArray(Charsets.ISO_8859_1))
+            if (!headOnly) {
+                dest.inputStream().use { input -> input.copyTo(output, 64 * 1024) }
+            }
+            output.flush()
+        } finally {
+            dest.delete()
         }
     }
 
@@ -208,7 +255,8 @@ class LanServer(
         out.append(
             "<!doctype html><meta charset=\"utf-8\"><title>RadioGrab</title>" +
                 "<h1>RadioGrab — Aufnahmen</h1>" +
-                "<p>${files.size} Dateien in ${escape(root.name)}. Direkt im Browser abspielbar.</p><ul>",
+                "<p>${files.size} Dateien in ${escape(root.name)}. Direkt im Browser abspielbar — " +
+                "oder <a href=\"/zip\">alles als ZIP</a> herunterladen.</p><ul>",
         )
         for (file in files) {
             val relative = file.relativeTo(root).path.replace(File.separatorChar, '/')

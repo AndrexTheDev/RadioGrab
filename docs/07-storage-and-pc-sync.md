@@ -109,7 +109,10 @@ der den Aufnahmeordner im Heimnetz lesbar macht: Dateiliste unter `/`, MP3s mit
 `Range`-Unterstützung (206 + `Content-Range`), nichts anderes. Bewusst **nur lesen**, keine
 Uploads, kein Löschen; `..`-Pfade werden aufgelöst und abgewiesen (`resolve()`), `GET`/`HEAD` sind
 die einzigen Methoden. Der Server läuft, solange die App läuft (`LanServerViewModel`), Port 8080,
-Anzeige der Adresse in der Bibliothek. Offen: QR-Code, ZIP-Download des Tages, Zugriffsschutz.
+Anzeige der Adresse in der Bibliothek. **ZIP-Download implementiert:** `/zip` baut das Archiv über
+`ZipExport` auf die Platte (nie in den Heap), Grenzen 2 000 Dateien / 2 GB (`413` statt Abbruch),
+`Content-Disposition` mit Tagesdatum, Archiv wird nach dem Senden gelöscht. Offen: QR-Code,
+Zugriffsschutz, ZIP je Tag.
 
 ## 3. SAF-Auto-Export (der „Cloud ohne Cloud“-Trick)
 

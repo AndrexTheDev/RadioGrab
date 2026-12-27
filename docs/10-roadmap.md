@@ -65,6 +65,8 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
   Media3 mit). Android Auto: `res/xml/automotive_app_desc.xml` (`<uses name="media"/>`) und der
   Meta-Data-Eintrag im Manifest sind da — die App erscheint damit als Medien-App im Auto;
   **offen** ist das Browsing (Senderliste im Auto) über `MediaLibraryService`.
+* **Tempo implementiert:** 1,25×/1,5×/2× über `PlaybackParameters` (Tonhöhe unverändert) —
+  gedacht für Talk-Sender.
 * **Sleep-Timer implementiert** (15/30/60/90 min): die Uhr läuft im `PlaybackService`
   (`Handler.postDelayed` → `player.pause()`), damit sie auch bei geschlossener App greift; die
   Oberfläche setzt sie per Intent. „Play recordings“ und Speed für Talk **offen**. Audio-Fokus und
@@ -152,8 +154,9 @@ liefert exakt das alte Verhalten.
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,
-  Dateiliste, `docs/07` § 2b; **offen**: QR-Code, ZIP-Download, Zugriffsschutz), „Open on
-  computer“ (implementiert als Adressanzeige in der Bibliothek).
+  Dateiliste, `docs/07` § 2b), ZIP-Download (`ZipExport`: `/zip`, Grenzen 2 000 Dateien / 2 GB,
+  `ZipExportTest`); **offen**: QR-Code, Zugriffsschutz, ZIP je Tag), „Open on computer“
+  (implementiert als Adressanzeige in der Bibliothek).
 * AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
 * Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
 

@@ -121,12 +121,12 @@ Was die App in diesem Schnitt kann:
 * **Live hören** (`mediaPlayback`-Dienst, Media3 `MediaSessionService`): Sender aus dem Katalog
   antippen und zuhören — mit Benachrichtigung, Lockscreen- und Kopfhörertasten; läuft weiter, wenn
   die App im Hintergrund ist. Aufnehmen und Mithören sind getrennte Dienste, also gleichzeitig
-  möglich. **Mini-Leiste** über der Navigation (Titel, Play/Pause, Stop) und **Sleep-Timer**
-  (15/30/60/90 min) — die Uhr läuft im Dienst, nicht in der Oberfläche, und pausiert auch bei
-  geschlossener App.
+  möglich. **Mini-Leiste** über der Navigation (Titel, Play/Pause, Stop), **Sleep-Timer**
+  (15/30/60/90 min — die Uhr läuft im Dienst, nicht in der Oberfläche) und **Tempo** (1,25×/1,5×/2×
+  für Talk-Sender, Tonhöhe bleibt gleich).
 * **Im WLAN am PC**: Die Bibliothek kann einen kleinen HTTP-Server starten (`LanServer`,
-  Standardport 8080) — Adresse im Browser öffnen, Dateiliste mit `Range`-Support, ohne Kabel,
-  Cloud oder Konto. Läuft nur, solange die App läuft.
+  Standardport 8080) — Adresse im Browser öffnen, Dateiliste mit `Range`-Support und **„alles als
+  ZIP“**, ohne Kabel, Cloud oder Konto. Läuft nur, solange die App läuft.
 * **Absturz-Rettung**: bleibt nach einem Prozess-Kill oder dem Android-15-Zeitbudget (6 h) eine
   `*.part`-Datei liegen, wird sie beim nächsten Start zu einem abspielbaren Track
   (`RadioGrab/_recovered/…`); die unterbrochene Sitzung erscheint als Karte mit „Fortsetzen“.
