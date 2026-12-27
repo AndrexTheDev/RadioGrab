@@ -7,9 +7,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStreamReader
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -50,7 +48,13 @@ class LanServerHttpTest {
 
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }
 
-    /** Rohe HTTP-Anfrage; liefert Statuszeile und Kopfzeilen plus die restlichen Bytes. */
+    /**
+     * Rohe HTTP-Anfrage; liefert Kopfzeilen (inklusive `__status`) und die Nutzdaten.
+     *
+     * Bewusst **byteweise** statt über einen `BufferedReader`: Der puffert voraus und würde die
+     * ersten Bytes der Nutzdaten verschlucken. Der Server schließt die Verbindung nach jeder
+     * Antwort (`Connection: close`), deshalb liest man bis EOF und trennt dann am Leerzeilen-Ende.
+     */
     private fun request(raw: String): Pair<Map<String, String>, ByteArray> {
         Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
             socket.soTimeout = 5_000
@@ -58,28 +62,34 @@ class LanServerHttpTest {
                 write(raw.toByteArray(Charsets.ISO_8859_1))
                 flush()
             }
-            val input = socket.getInputStream()
-            val reader = BufferedReader(InputStreamReader(input, Charsets.ISO_8859_1))
-            val statusLine = reader.readLine() ?: error("keine Antwort")
+            val all = socket.getInputStream().readBytes()
+            val separator = findHeaderEnd(all)
+            val head = String(all, 0, separator.first, Charsets.ISO_8859_1)
+            val body = all.copyOfRange(separator.second, all.size)
+            val lines = head.split("\r\n")
             val headers = LinkedHashMap<String, String>()
-            while (true) {
-                val line = reader.readLine() ?: break
-                if (line.isEmpty()) break
+            headers["__status"] = lines.firstOrNull().orEmpty()
+            lines.drop(1).forEach { line ->
                 val idx = line.indexOf(':')
-                if (idx > 0) headers[line.substring(0, idx).trim().lowercase()] =
-                    line.substring(idx + 1).trim()
+                if (idx > 0) {
+                    headers[line.substring(0, idx).trim().lowercase()] =
+                        line.substring(idx + 1).trim()
+                }
             }
-            headers["__status"] = statusLine
-            val length = headers["content-length"]?.toIntOrNull() ?: 0
-            val body = ByteArray(length)
-            var read = 0
-            while (read < length) {
-                val n = input.read(body, read, length - read)
-                if (n < 0) break
-                read += n
-            }
-            return headers to body.copyOf(read)
+            return headers to body
         }
+    }
+
+    /** Index des doppelten Zeilenumbruchs: (letztes Kopf-Byte, erstes Nutzdaten-Byte). */
+    private fun findHeaderEnd(bytes: ByteArray): Pair<Int, Int> {
+        for (i in 0 until bytes.size - 3) {
+            if (bytes[i] == '\r'.code.toByte() && bytes[i + 1] == '\n'.code.toByte() &&
+                bytes[i + 2] == '\r'.code.toByte() && bytes[i + 3] == '\n'.code.toByte()
+            ) {
+                return i to (i + 4)
+            }
+        }
+        return bytes.size to bytes.size
     }
 
     @Test
