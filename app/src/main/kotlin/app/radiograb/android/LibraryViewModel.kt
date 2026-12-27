@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import app.radiograb.android.data.RadioGrabDatabase
 import app.radiograb.android.data.RecordingEntity
+import app.radiograb.capture.Mp3Probe
 import app.radiograb.json.Json
 import app.radiograb.json.JsonValue
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +47,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val artist: String? = null,
         /** Sender aus `TXXX:RADIO_STATION` — fehlt bei Fremddateien ohne Tag. */
         val station: String? = null,
+        /** Album aus dem Tag (`TALB`) — Basis der Alben-Ansicht. */
+        val album: String? = null,
         /** Gelesene Tags; `null`, wenn die Datei keinen (lesbaren) ID3v2.3-Tag hat. */
         val tags: TrackTags.Tags? = null,
         /** Pfad relativ zum Aufnahmeordner (`2026-12-26/13-45 ….mp3`) — Schlüssel der Datenbank. */
@@ -62,6 +65,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val needsReview: Boolean = false,
         /** Aus der Datenbank: letzte Wiedergabeposition (0 = von vorn). */
         val positionMs: Long = 0,
+        /** Bitrate aus dem MPEG-Kopf (`Mp3Probe`); `0`, wenn unbekannt. */
+        val bitrateKbps: Int = 0,
+        /** Aus der Dateigröße geschätzte Dauer in Millisekunden (`0`, wenn unbekannt). */
+        val durationMs: Long = 0,
+        /** Ergebnis der Dubletten-Prüfung (`DuplicateScan`), `null` = keine Dublette. */
+        val copyStatus: DuplicateScan.Status? = null,
     ) {
         val sizeLabel: String get() = "%.1f MB".format(sizeBytes / 1024.0 / 1024.0)
 
@@ -71,6 +80,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         /** Kleines Etikett für Sendungen („MIX“/„SHOW“), sonst `null`. */
         val kindLabel: String? get() = tags?.kind?.uppercase(Locale.ROOT)
 
+        /** „3:45“ aus der CBR-Schätzung, sonst `null`. */
+        val durationLabel: String? get() = durationMs.takeIf { it > 0 }?.let(ResumePolicy::timecode)
+
+        /** „192 kbit/s“, sonst `null`. */
+        val bitrateLabel: String? get() = bitrateKbps.takeIf { it > 0 }?.let { "$it kbit/s" }
+
         /** „12 Kapitel“ für die Listenzeile, sonst `null`. */
         val chapterLabel: String? get() = chapters.size.takeIf { it > 0 }?.let { "$it Kapitel" }
 
@@ -79,6 +94,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             get() = buildList {
                 if (exportedAtMs != null) add("exportiert")
                 if (needsReview) add("prüfen")
+                if (copyStatus == DuplicateScan.Status.DUPLICATE) add("Duplikat")
                 if (playCount > 0) add("${playCount}× gehört")
                 if (positionMs >= ResumePolicy.MIN_RESUME_MS) {
                     add("ab ${ResumePolicy.timecode(positionMs)}")
@@ -104,11 +120,17 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val query: String = "",
         /** Sortierung der Liste. */
         val sort: LibrarySort = LibrarySort.NEWEST,
-        /** Nur Aufnahmen, die einen Blick brauchen („Needs review“). */
-        val onlyReview: Boolean = false,
+        /** Filter (alle / zu prüfen / Dubletten). */
+        val filter: LibraryFilter = LibraryFilter.ALL,
+        /** Gruppierung: zeigt statt der Liste Gruppen (Künstler/Alben/Sender). */
+        val group: LibraryGroup = LibraryGroup.NONE,
     ) {
         /** Was die Liste tatsächlich zeigt: gefiltert und sortiert (`LibraryQuery`). */
-        val visible: List<Entry> get() = LibraryQuery.apply(entries, query, sort, onlyReview)
+        val visible: List<Entry> get() = LibraryQuery.apply(entries, query, sort, filter)
+
+        val reviewCount: Int get() = entries.count { it.needsReview }
+
+        val duplicateCount: Int get() = entries.count { it.copyStatus == DuplicateScan.Status.DUPLICATE }
     }
 
     private val _state = MutableStateFlow(UiState())
@@ -146,8 +168,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _state.update { it.copy(sort = sort) }
     }
 
-    fun setOnlyReview(onlyReview: Boolean) {
-        _state.update { it.copy(onlyReview = onlyReview) }
+    fun setFilter(filter: LibraryFilter) {
+        _state.update { it.copy(filter = filter) }
+    }
+
+    fun setGroup(group: LibraryGroup) {
+        _state.update { it.copy(group = group) }
     }
 
     fun refresh() {
@@ -171,7 +197,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     }
                 }
             }
-            _state.update { it.copy(loading = false, entries = entries) }
+            // Dubletten einmal pro Aktualisierung bestimmen; die Anzeige liest nur noch nach.
+            val duplicates = DuplicateScan.scan(entries)
+            val withStatus = entries.map { entry ->
+                entry.copy(copyStatus = duplicates.statusOf(entry.relativePath))
+            }
+            _state.update { it.copy(loading = false, entries = withStatus) }
         }
     }
 
@@ -264,6 +295,58 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val current = _state.value.playing ?: return
         val entry = _state.value.entries.firstOrNull { it.file == current } ?: return
         rememberPosition(entry, 0L)
+    }
+
+    /**
+     * „Keep best copy“ (`docs/10`, M4): alle als Duplikat markierten Dateien löschen.
+     *
+     * Die Auswahl kommt aus `DuplicateScan` (Bitrate/Dauer/Alter, Kern-Regel `Dedup`) — hier wird
+     * nichts nachgeschätzt. Aufgerufen wird das nur nach einer Rückfrage in der Oberfläche.
+     */
+    fun deleteDuplicates() {
+        val victims = _state.value.entries.filter { it.copyStatus == DuplicateScan.Status.DUPLICATE }
+        if (victims.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val dao = database.recordings()
+            var deleted = 0
+            val gone = mutableSetOf<File>()
+            for (entry in victims) {
+                runCatching { dao.delete(entry.relativePath) }
+                if (runCatching { entry.file.delete() }.getOrDefault(false)) {
+                    deleted++
+                    gone += entry.file
+                }
+            }
+            // Neue Dateiliste heißt neue Gruppen: Bewertung frisch rechnen.
+            val rescanned = _state.value.entries
+                .filterNot { it.file in gone }
+                .let { entries ->
+                    val statuses = DuplicateScan.scan(entries)
+                    entries.map { it.copy(copyStatus = statuses.statusOf(it.relativePath)) }
+                }
+            _state.update { state ->
+                state.copy(
+                    entries = rescanned,
+                    filter = if (rescanned.any { it.copyStatus == DuplicateScan.Status.DUPLICATE }) {
+                        state.filter
+                    } else {
+                        LibraryFilter.ALL
+                    },
+                    message = if (deleted > 0) {
+                        "$deleted ${if (deleted == 1) "Dublette" else "Dubletten"} gelöscht"
+                    } else {
+                        null
+                    },
+                    error = if (deleted < victims.size) {
+                        "Einige Dateien konnten nicht gelöscht werden."
+                    } else {
+                        null
+                    },
+                    playing = if (state.playing in gone) null else state.playing,
+                    isPlaying = if (state.playing in gone) false else state.isPlaying,
+                )
+            }
+        }
     }
 
     /** Kapitel einer Sendung anspringen (`docs/08` § 7b). */
@@ -373,6 +456,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 .filter { it.isFile && it.name.endsWith(".mp3", ignoreCase = true) }
                 .map { file ->
                     val tags = runCatching { TrackTags.read(file) }.getOrNull()
+                    val probe = runCatching { probeFile(file) }.getOrNull()
                     val tracklist = runCatching { tracklistOf(file) }.getOrNull()
                     Entry(
                         relativePath = file.relativeTo(dir).path.replace(File.separatorChar, '/'),
@@ -383,14 +467,25 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         title = tags?.title ?: file.name.removeSuffix(".mp3"),
                         artist = tags?.artist,
                         station = tags?.station,
+                        album = tags?.album,
                         tags = tags,
                         showTitle = tracklist?.showTitle,
                         chapters = tracklist?.chapters ?: emptyList(),
                         needsReview = ReviewHeuristic.assess(tags, tags?.station),
+                        bitrateKbps = probe?.bitrateKbps ?: 0,
+                        durationMs = probe?.estimateDurationMs(file.length()) ?: 0,
                     )
                 }
                 .sortedByDescending { it.recordedAt }
                 .toList()
+        }
+
+        /** Bitrate/Samplerate aus den ersten 16 kB — billig, weil nur der Frame-Kopf gelesen wird. */
+        private fun probeFile(file: File): Mp3Probe.Info? {
+            val head = ByteArray(Mp3Probe.MAX_SCAN_BYTES)
+            val read = file.inputStream().use { input -> input.read(head) }
+            if (read <= 0) return null
+            return Mp3Probe.probe(if (read == head.size) head else head.copyOf(read))
         }
 
         /** Inhalt der Titelliste neben der Aufnahme (`…​.tracklist.json`, geschrieben vom Kern). */

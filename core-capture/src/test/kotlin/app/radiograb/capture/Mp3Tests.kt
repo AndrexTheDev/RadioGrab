@@ -4,6 +4,37 @@ package app.radiograb.capture
 object Mp3Tests {
 
     fun register() {
+        T.test("mp3: Probe findet Bitrate und Samplerate im ersten Frame") {
+            val info = requireNotNull(Mp3Probe.probe(Fixtures.mp3Frame(bitrateKbps = 128)))
+            T.eq(info.bitrateKbps, 128, "bitrate")
+            T.eq(info.sampleRateHz, 44_100, "sample rate")
+            T.check(info.frameLength > 0, "Frame-Länge ${info.frameLength}")
+        }
+
+        T.test("mp3: Probe überspringt einen ID3v2-Tag") {
+            val frame = Fixtures.mp3Frame(bitrateKbps = 192)
+            // ID3v2.3-Header mit Syncsafe-Größe 40 (0x28) und 40 Byte Nutzdaten.
+            val tag = ByteArray(50)
+            tag[0] = 'I'.code.toByte(); tag[1] = 'D'.code.toByte(); tag[2] = '3'.code.toByte()
+            tag[3] = 3; tag[4] = 0; tag[5] = 0
+            tag[6] = 0; tag[7] = 0; tag[8] = 0; tag[9] = 40
+            val info = requireNotNull(Mp3Probe.probe(tag + frame))
+            T.eq(info.bitrateKbps, 192, "bitrate hinter dem Tag")
+            T.eq(Mp3Probe.audioStart(tag + frame), 50, "Audio beginnt nach dem Tag")
+        }
+
+        T.test("mp3: Probe liefert null bei Müll") {
+            T.eq(Mp3Probe.probe(ByteArray(64) { 0x42 }), null, "kein Frame")
+            T.eq(Mp3Probe.probe(ByteArray(0)), null, "leer")
+        }
+
+        T.test("mp3: Dauer-Schätzung aus der Größe") {
+            val info = Mp3Probe.Info(bitrateKbps = 128, sampleRateHz = 44_100, frameLength = 417)
+            // 10 MB bei 128 kbit/s ≈ 625 s
+            T.eq(info.estimateDurationMs(10L * 1024 * 1024), 655_360L, "10 MiB")
+            T.eq(info.estimateDurationMs(0), 0L, "leer")
+        }
+
         T.test("mp3: Header MPEG-1 128k/44.1k stereo") {
             val header = requireNotNull(Mp3FrameHeader.parse(Mp3FrameHeader.encode()))
             T.eq(header.version, Mp3FrameHeader.MpegVersion.MPEG_1, "version")

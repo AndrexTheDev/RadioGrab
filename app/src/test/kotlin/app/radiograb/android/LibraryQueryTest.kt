@@ -1,6 +1,7 @@
 package app.radiograb.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.time.Instant
@@ -79,11 +80,47 @@ class LibraryQueryTest {
     }
 
     @Test
-    fun `nur-pruefen-Filter`() {
+    fun `Filter prüfen und Dubletten`() {
         val needsReview = quiet.copy(needsReview = true)
-        val list = listOf(jazz, show, needsReview)
-        assertEquals(listOf(needsReview), LibraryQuery.apply(list, "", LibrarySort.NEWEST, onlyReview = true))
-        assertEquals(3, LibraryQuery.apply(list, "", LibrarySort.NEWEST, onlyReview = false).size)
+        val duplicate = show.copy(copyStatus = DuplicateScan.Status.DUPLICATE)
+        val list = listOf(jazz, duplicate, needsReview)
+        assertEquals(
+            listOf(needsReview),
+            LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.REVIEW),
+        )
+        assertEquals(
+            listOf(duplicate),
+            LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.DUPLICATES),
+        )
+        assertEquals(3, LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.ALL).size)
+    }
+
+    @Test
+    fun `Gruppen nach Kuenstler, Album und Sender`() {
+        val art = entry("a.mp3", "So What", artist = "Miles Davis")
+        val art2 = entry("b.mp3", "Blue in Green", artist = "Miles Davis")
+        val noArtist = entry("c.mp3", "Nachtstunde", artist = null, station = "DLF Kultur")
+        val list = listOf(art, art2, noArtist)
+
+        val byArtist = LibraryQuery.groups(list, LibraryGroup.ARTIST)
+        assertEquals(LibraryGroupRow("Miles Davis", 2), byArtist.first())
+        assertEquals(2, byArtist.size)
+
+        val byAlbum = LibraryQuery.groups(list, LibraryGroup.ALBUM)
+        assertEquals(listOf(LibraryGroupRow("Ohne Album", 3)), byAlbum)
+
+        val byStation = LibraryQuery.groups(list, LibraryGroup.STATION)
+        assertEquals(3, byStation.sumOf { it.count })
+        assertTrue(LibraryQuery.groups(list, LibraryGroup.NONE).isEmpty())
+    }
+
+    @Test
+    fun `Gruppe als Suche findet alle Aufnahmen der Gruppe`() {
+        val art = entry("a.mp3", "So What", artist = "Miles Davis")
+        val art2 = entry("b.mp3", "Blue in Green", artist = "Miles Davis")
+        val other = entry("c.mp3", "Nachtstunde", station = "DLF Kultur")
+        val hits = LibraryQuery.filter(listOf(art, art2, other), "Miles Davis")
+        assertEquals(2, hits.size)
     }
 
     @Test

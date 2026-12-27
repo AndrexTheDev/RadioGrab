@@ -88,6 +88,7 @@ fun LibraryScreen(
     val lanState by lan.state.collectAsState()
     var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var chapterFile by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmDeleteDuplicates by rememberSaveable { mutableStateOf(false) }
 
     // Beim Öffnen und nach jeder Aufnahme neu einlesen — das Verzeichnis ist klein.
     LaunchedEffect(Unit) { viewModel.refresh() }
@@ -169,20 +170,65 @@ fun LibraryScreen(
                     }
                 }
             }
-            // „Needs review“: Aufnahmen, bei denen der Tag nichts Brauchbares hergibt.
-            val reviewCount = state.entries.count { it.needsReview }
-            OutlinedButton(
-                onClick = { viewModel.setOnlyReview(!state.onlyReview) },
-                enabled = reviewCount > 0 || state.onlyReview,
-            ) {
-                Text(
-                    when {
-                        state.onlyReview -> "✓ nur prüfen ($reviewCount)"
-                        reviewCount > 0 -> "prüfen ($reviewCount)"
-                        else -> "nichts zu prüfen"
+            // Filterleiste: „prüfen“ (Tag taugt nichts) und „Dubletten“ (gleichnamige Kopien).
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        viewModel.setFilter(
+                            if (state.filter == LibraryFilter.REVIEW) LibraryFilter.ALL
+                            else LibraryFilter.REVIEW,
+                        )
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                    enabled = state.reviewCount > 0 || state.filter == LibraryFilter.REVIEW,
+                ) {
+                    Text(
+                        when {
+                            state.filter == LibraryFilter.REVIEW -> "✓ prüfen (${state.reviewCount})"
+                            state.reviewCount > 0 -> "prüfen (${state.reviewCount})"
+                            else -> "nichts zu prüfen"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        viewModel.setFilter(
+                            if (state.filter == LibraryFilter.DUPLICATES) LibraryFilter.ALL
+                            else LibraryFilter.DUPLICATES,
+                        )
+                    },
+                    enabled = state.duplicateCount > 0 || state.filter == LibraryFilter.DUPLICATES,
+                ) {
+                    Text(
+                        when {
+                            state.filter == LibraryFilter.DUPLICATES ->
+                                "✓ Dubletten (${state.duplicateCount})"
+                            state.duplicateCount > 0 -> "Dubletten (${state.duplicateCount})"
+                            else -> "keine Dubletten"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                // Gruppieren nach Künstler/Alben/Sender — die Auswahl wird zur Suche.
+                LibraryGroup.entries.filter { it != LibraryGroup.NONE }.forEach { group ->
+                    OutlinedButton(onClick = {
+                        viewModel.setGroup(if (state.group == group) LibraryGroup.NONE else group)
+                    }) {
+                        Text(
+                            if (state.group == group) "▾ ${group.label}" else group.label,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                // „Keep best copy“: die Verlierer in einem Rutsch löschen (nach Rückfrage).
+                if (state.filter == LibraryFilter.DUPLICATES && state.duplicateCount > 0) {
+                    OutlinedButton(onClick = { confirmDeleteDuplicates = true }) {
+                        Text(
+                            "Duplikate löschen (${state.duplicateCount})",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
             }
             if (state.query.isNotBlank() && state.visible.isEmpty()) {
                 Text("Keine Aufnahme passt zu „${state.query}“.", style = MaterialTheme.typography.bodySmall)
@@ -198,7 +244,41 @@ fun LibraryScreen(
             style = MaterialTheme.typography.bodySmall,
         )
 
-        LazyColumn(
+        val groups = remember(state.entries, state.group) {
+            LibraryQuery.groups(state.entries, state.group)
+        }
+        if (state.group != LibraryGroup.NONE) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(groups, key = { "${state.group.name}:${it.label}" }) { group ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                group.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onClick = {
+                                viewModel.setQuery(group.label)
+                                viewModel.setGroup(LibraryGroup.NONE)
+                            }) { Text("${group.count} anzeigen") }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.group == LibraryGroup.NONE) LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -234,6 +314,8 @@ fun LibraryScreen(
                                     listOfNotNull(
                                         entry.timeLabel,
                                         entry.sizeLabel,
+                                        entry.durationLabel,
+                                        entry.bitrateLabel,
                                         entry.kindLabel,
                                         entry.chapterLabel,
                                     ) + entry.stateLabels
@@ -313,6 +395,28 @@ fun LibraryScreen(
                 },
             )
         }
+    }
+
+    if (confirmDeleteDuplicates) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteDuplicates = false },
+            title = { Text("Dubletten löschen?") },
+            text = {
+                Text(
+                    "${state.duplicateCount} gleichnamige Kopien werden gelöscht. Behalten wird je " +
+                        "Titel die bessere Aufnahme (Bitrate, Dauer, Alter) — diese Dateien bleiben.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteDuplicates()
+                    confirmDeleteDuplicates = false
+                }) { Text("Löschen") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteDuplicates = false }) { Text("Abbrechen") }
+            },
+        )
     }
 
     pendingDelete?.let { path ->
