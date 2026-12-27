@@ -11,12 +11,12 @@ import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.util.Futures
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.google.common.collect.ImmutableList
+import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.io.File
 
@@ -99,7 +99,7 @@ class PlaybackService : MediaLibraryService() {
                     LibraryResult.ofItem(AutoLibrary.folder(mediaId, title), null),
                 )
             }
-            return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.ERROR_BAD_VALUE))
+            return Futures.immediateFuture(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
         }
 
         override fun onGetChildren(
