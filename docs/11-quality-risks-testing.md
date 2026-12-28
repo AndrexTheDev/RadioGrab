@@ -7,8 +7,13 @@
 | **Unit (JVM)** | `StreamTitleParser`, `Mp3Header`, JunkFilter, ID3-Writer, Dateinamen-Sanitizer, Dedup-Logik, `HttpHeaderParser`, Ringpuffer | JUnit 5, Kotest, Property-Tests | ~55 % |
 | **Fixture/Integration (JVM)** | kompletter Capture-Lauf gegen `testdata/*.bin`, Golden-Files | JUnit + temporäre Ordner | ~15 % |
 | **App-Unit (JVM)** | JSON-Ablage (Favoriten/Sitzungs-Marker), Tag-Lesen (`TrackTags`), Export-Ziele und Tagesordner (`RecordingExport`, `MediaStoreExport.dayFolder`) | JUnit 4, `gradle :app:testDebugUnitTest` (in der CI) | wachsend |
-| **Instrumentiert (Gerät)** | MediaStore-Export, SAF, MediaCodec/MediaMuxer, Room-Migrationen, Service-Lifecycle | AndroidX Test, Robolectric für Teile | ~20 % |
+| **Instrumentiert (Gerät)** | **Skelett vorhanden** (`src/androidTest`: Compose-Smoke-Test über die vier Tabs, LAN-Server über echtes `HttpURLConnection`, Pfad-Guard), dazu künftig MediaStore-Export, SAF, MediaCodec/MediaMuxer, Room-Migrationen, Service-Lifecycle | AndroidX Test, Compose `ui-test-junit4` | ~20 % |
 | **E2E / manuell** | echte Sender, Hintergrund, Doze, OEMs, Auto | Checkliste (Abschnitt 4) | ~10 % |
+
+**Gerätetests in der CI:** `gradle :app:assembleDebugAndroidTest` **kompiliert** die Tests in jedem
+Lauf (ohne Emulator, ohne Kosten) — dadurch verrottet der Testcode nicht unbemerkt. Ausgeführt
+werden sie erst auf Hardware (`gradle :app:connectedDebugAndroidTest`). Die Reihenfolge ist Absicht:
+lieber ein Test, der auf dem Gerät noch nie lief, als einer, der seit Monaten nicht mehr kompiliert.
 
 ## 2. Fixture-Korpus (das wichtigste Asset)
 
