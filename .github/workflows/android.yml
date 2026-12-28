@@ -81,20 +81,21 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # GitHub behält nur wenige Annotationen pro Schritt — deshalb **eine** kompakte Meldung mit
+      # den wichtigsten Zeilen aus allen Logs statt vieler Einzelzeilen.
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
-          annotate() { sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do echo "::error::$line"; done; }
+          digest=""
           for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log; do
             [ -f "$log" ] || continue
-            echo "$log: Treffer" | annotate
-            grep -nE "^(e:|w: .*error|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger|> A failure occurred)" -A3 "$log" \
-              | head -60 | annotate
-            # Immer die letzten Zeilen mitgeben: Manche Fehler (Gradle-Konfiguration, KSP) passen auf
-            # kein Muster — ohne Schwanz wäre die Annotation dann leer.
-            echo "--- letzte Zeilen $log ---" | annotate
-            tail -25 "$log" | annotate
+            hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -12)
+            [ -n "$hits" ] || hits=$(tail -8 "$log")
+            digest="$digest ### $log: $(echo "$hits" | tr '\n' ' ' | tr -s ' ')"
           done
+          [ -n "$digest" ] || digest="kein Gradle-Log gefunden"
+          short=$(printf '%s' "$digest" | cut -c1-900 | sed -e 's/%/%25/g' -e 's/\r//g')
+          echo "::error::$short"
 
       - name: Berichte bei Fehlern
         if: failure()
