@@ -116,8 +116,12 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   implementiert. **„Needs review“ implementiert** (`ReviewHeuristic`): Die Zahl aus dem Kern landet
   bewusst nicht im Tag, deshalb bewertet die Bibliothek beim Einlesen das Ergebnis (kein Tag, kein
   Titel, Titel = Sendername, weder Künstler noch Sender) und schreibt das Urteil in
-  `recordings.needsReview` fort; die Liste hat einen Filter „prüfen (n)“. **Offen:** Quarantäne,
-  Dedup-Sicht und „keep best copy“ in der Oberfläche.
+  `recordings.needsReview` fort; die Liste hat einen Filter „prüfen (n)“. **Quarantäne
+  implementiert** (`Quarantine` im Kern + Fach „Quarantäne (n)“ in der Bibliothek): Verschieben nach
+  `_quarantine/<Datum>/…` statt Löschen, Ordnerstruktur bleibt, Namenskollisionen werden
+  durchnummeriert, „Zurückholen“ ist der Gegenweg; der DAO-Pfad wird umgeschrieben, damit
+  Wiedergabezähler und Export-Zeitpunkt den Umzug überleben. Sechs Kern-Fälle in
+  `QuarantineTests`, Filterfall in `LibraryQueryTest`. **Offen:** Dedup-Sicht in Room.
 * ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template
   (implementiert).
 * **Room-Grundgerüst (implementiert):** `RecordingEntity`/`RecordingDao`/`RadioGrabDatabase` —
@@ -151,8 +155,8 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   (`DuplicateScanTest`: Bitrate gewinnt, Versionszusatz zählt nicht, abgebrochene Kopie verliert,
   Gleichstand → ältere Aufnahme). **„Keep best copy“ implementiert:** im Dubletten-Filter löscht
   ein Knopf (mit Rückfrage) alle markierten Verlierer, die Bewertung wird danach neu gerechnet und
-  ein laufender Player auf einer gelöschten Datei gestoppt. Offen: Quarantäne statt Löschen,
-  Dedup-Tabelle in Room.
+  ein laufender Player auf einer gelöschten Datei gestoppt. **Quarantäne statt Löschen
+  implementiert** (siehe oben); offen bleibt nur die Dedup-Tabelle in Room.
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
   Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
   `MIX`/`SHOW`, Abspielen/Pause/Löschen, Export einzeln und für alle.

@@ -151,6 +151,9 @@ Was die App in diesem Schnitt kann:
   `dataSync`-Dienstes mit 6-Stunden-Budget läuft die Aufnahme als *lange Aufnahme* (user-initiated
   Job); die Karte zeigt, welcher Weg genommen wurde, und ein nicht angenommener Job fällt sichtbar
   auf den Dienst zurück.
+  **Quarantäne statt Löschen**: Eine verdächtige Aufnahme lässt sich in ein eigenes Fach
+  verschieben (`_quarantine/…`, Ordnerstruktur bleibt) und von dort zurückholen — Wiedergabezähler
+  und Export-Zeitpunkt wandern mit.
   **Wiedergabeleiste** mit Regler, Zeitangabe und −15 s/+30 s (für Sendungen und Podcasts).
   **Tags bearbeiten**: Titel,
   Künstler und Album werden in den ID3-Tag der Datei geschrieben (Cover, Sender und Aufnahmezeit
