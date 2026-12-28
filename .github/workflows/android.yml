@@ -175,6 +175,11 @@ jobs:
       # Kein `| tee`: In einer Pipe käme der Exit-Code von `tee`, ein roter Testlauf wäre also ein
       # grüner Schritt. Log in eine Datei, bei Fehler den Schwanz ausgeben und mit dem Code enden.
       - name: Emulator + Instrumented-Tests
+        id: geraetetests
+        # Der Emulator-Action meldet auch dann rot, wenn nur das Herunterfahren hakt („Tests 6/6
+        # completed, BUILD SUCCESSFUL“, Schritt trotzdem rot). Das Urteil kommt deshalb aus den
+        # Ergebnissen im nächsten Schritt, nicht aus dem Exit-Code dieser Action.
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -212,10 +217,10 @@ jobs:
       # Annotation ausgegeben (die vollständigen Logs liegen im Blob-Storage, der von manchen
       # Umgebungen nicht erreichbar ist).
       - name: Testergebnisse zählen (kein stiller „0 Tests“-Erfolg)
-        if: success()
+        if: always()
         run: |
           python3 - <<'PY'
-          import glob, re, sys
+          import glob, os, re, sys
 
           files = glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)
           rows, total, failed = [], 0, 0
@@ -232,6 +237,13 @@ jobs:
                   total += count
                   failed += bad
                   rows.append(f"{(name.group(1) if name else '?').split('.')[-1]}: {count} Tests, {bad} Fehler")
+          if total == 0 and os.path.exists('gradle-connected.log'):
+              # Zweite Quelle: die Zeile des Runners ("Tests 6/6 completed. (0 skipped) (0 failed)").
+              log = open('gradle-connected.log', encoding='utf-8', errors='ignore').read()
+              line = re.search(r'Tests (\d+)/(\d+) completed\. \((\d+) skipped\) \((\d+) failed\)', log)
+              if line:
+                  total, failed = int(line.group(2)), int(line.group(4))
+                  rows.append(f"Runner: {line.group(0)}")
           summary = f"Gerätetests: {total} Tests, {failed} Fehler — " + ("; ".join(rows) if rows else "keine XML gefunden")
           print(summary)
           print(f"::warning::{summary.replace('%', '%25').replace(chr(10), ' ')}")
