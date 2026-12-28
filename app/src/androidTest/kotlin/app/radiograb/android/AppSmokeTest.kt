@@ -2,8 +2,10 @@ package app.radiograb.android
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
@@ -52,25 +54,33 @@ class AppSmokeTest {
     @Test
     fun app_startet_und_zeigt_alle_vier_bereiche() {
         // Der Start-Tab ist „Aufnehmen“; die Navigationsleiste trägt alle vier Beschriftungen.
+        //
+        // `onAllNodesWithText(...).onFirst()`: Wörter wie „Aufnehmen“ stehen mehrfach auf dem
+        // Schirm (Tab, Knopf, Überschrift) — `onNodeWithText` würde an der Mehrdeutigkeit scheitern.
         waitFor("Aufnehmen")
-        rule.onNodeWithText("Aufnehmen").assertIsDisplayed()
-        rule.onNodeWithText("Live").assertIsDisplayed()
-        rule.onNodeWithText("Bibliothek").assertIsDisplayed()
-        rule.onNodeWithText("Einstellungen").assertIsDisplayed()
+        rule.onAllNodesWithText("Aufnehmen").onFirst().assertIsDisplayed()
+        rule.onAllNodesWithText("Live").onFirst().assertIsDisplayed()
+        rule.onAllNodesWithText("Bibliothek").onFirst().assertIsDisplayed()
+        rule.onAllNodesWithText("Einstellungen").onFirst().assertIsDisplayed()
     }
 
     @Test
     fun einstellungen_lassen_sich_oeffnen() {
         waitFor("Einstellungen")
-        rule.onNodeWithText("Einstellungen").performClick()
-        // Ein Abschnittstitel, der nur in den Einstellungen existiert (`SectionTitle`).
-        rule.onNodeWithText("Zeitpläne").assertIsDisplayed()
+        rule.onAllNodesWithText("Einstellungen").onFirst().performClick()
+        // Ein Abschnittstitel, der nur in den Einstellungen existiert (`SectionTitle`) — die Liste
+        // ist scrollbar, deshalb `assertExists` statt `assertIsDisplayed`.
+        waitFor("Zeitpläne")
+        rule.onAllNodesWithText("Zeitpläne").onFirst().assertExists()
+        // Ganz oben steht „Schnitt“ — sichtbar ohne Scrollen.
+        rule.onNodeWithText("Schnitt").assertIsDisplayed()
     }
 
     @Test
     fun bibliothek_zeigt_ihre_filterleiste() {
         waitFor("Bibliothek")
-        rule.onNodeWithText("Bibliothek").performClick()
-        rule.onNodeWithText("Aktualisieren").assertIsDisplayed()
+        rule.onAllNodesWithText("Bibliothek").onFirst().performClick()
+        waitFor("Aktualisieren")
+        rule.onAllNodesWithText("Aktualisieren").onFirst().assertIsDisplayed()
     }
 }
