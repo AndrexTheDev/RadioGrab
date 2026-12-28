@@ -81,42 +81,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      # Ein grüner `connectedDebugAndroidTest` kann auch heißen: „0 Tests gefunden“. Das ist die
-      # stille Variante eines kaputten Test-Setups, deshalb wird hier gezählt — und das Ergebnis als
-      # Annotation ausgegeben (die vollständigen Logs liegen im Blob-Storage, der von manchen
-      # Umgebungen nicht erreichbar ist).
-      - name: Testergebnisse zählen (kein stiller „0 Tests“-Erfolg)
-        if: success()
-        run: |
-          python3 - <<'PY'
-          import glob, re, sys
-
-          files = glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)
-          rows, total, failed = [], 0, 0
-          for path in files:
-              text = open(path, encoding='utf-8', errors='ignore').read()
-              for match in re.finditer(r'<testsuite\b[^>]*>', text):
-                  tag = match.group(0)
-                  name = re.search(r'name="([^"]*)"', tag)
-                  tests = re.search(r'tests="(\d+)"', tag)
-                  fails = re.search(r'failures="(\d+)"', tag)
-                  errors = re.search(r'errors="(\d+)"', tag)
-                  count = int(tests.group(1)) if tests else 0
-                  bad = (int(fails.group(1)) if fails else 0) + (int(errors.group(1)) if errors else 0)
-                  total += count
-                  failed += bad
-                  rows.append(f"{(name.group(1) if name else '?').split('.')[-1]}: {count} Tests, {bad} Fehler")
-          summary = f"Gerätetests: {total} Tests, {failed} Fehler — " + ("; ".join(rows) if rows else "keine XML gefunden")
-          print(summary)
-          escaped = summary.replace('%', '%25').replace('\n', ' ')
-          print(f"::warning::{escaped}")
-          if total == 0:
-              print("::error::Es lief kein einziger Gerätetest — der Emulator oder der Runner ist kaputt.")
-              sys.exit(1)
-          if failed > 0:
-              sys.exit(1)
-          PY
-
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
@@ -145,8 +109,9 @@ jobs:
           retention-days: 7
 
   # ---------------------------------------------------------------------------------------------
-  # Gerätetests auf einem echten Android-Runtime — kostenlos, weil der Emulator auf den
-  # GitHub-Runnern hardwarebeschleunigt läuft (KVM ist auf ubuntu-latest verfügbar).
+  # Gerätetests auf einem echten Android-Runtime
+  # kostenlos, weil der Emulator auf den GitHub-Runnern hardwarebeschleunigt läuft (KVM ist auf
+  # ubuntu-latest verfügbar).
   #
   # Warum als eigener Job und nicht im Build: Emulator booten + Tests dauern einige Minuten. Bei
   # Pull Requests bleibt der schnelle Build-Job der Prüfstein; auf `main` und auf Zuruf läuft
@@ -191,6 +156,9 @@ jobs:
 
       # API 34 ist die Schwelle für den user-initiated Job (`docs/06` § 2.2) — genau dort liegt der
       # riskanteste, bisher ungetestete Pfad.
+      #
+      # Kein `| tee`: In einer Pipe käme der Exit-Code von `tee`, ein roter Testlauf wäre also ein
+      # grüner Schritt. Log in eine Datei, bei Fehler den Schwanz ausgeben und mit dem Code enden.
       - name: Emulator + Instrumented-Tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -204,8 +172,6 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
             -camera-back none -camera-front none
-          # Kein `| tee`: In einer Pipe kommt der Exit-Code von `tee`, ein roter Testlauf wäre also
-          # ein grüner Schritt. Log in eine Datei, bei Fehler den Schwanz ausgeben und mit 1 enden.
           script: |
             echo "== adb =="; adb devices -l || true
             echo "== gradle =="; command -v gradle || echo "gradle nicht im PATH"
@@ -217,6 +183,43 @@ jobs:
             tail -120 gradle-connected.log
             exit $status
 
+      # Ein grüner `connectedDebugAndroidTest` kann auch heißen: „0 Tests gefunden“. Das ist die
+      # stille Variante eines kaputten Test-Setups, deshalb wird hier gezählt — und das Ergebnis als
+      # Annotation ausgegeben (die vollständigen Logs liegen im Blob-Storage, der von manchen
+      # Umgebungen nicht erreichbar ist).
+      - name: Testergebnisse zählen (kein stiller „0 Tests“-Erfolg)
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import glob, re, sys
+
+          files = glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)
+          rows, total, failed = [], 0, 0
+          for path in files:
+              text = open(path, encoding='utf-8', errors='ignore').read()
+              for match in re.finditer(r'<testsuite\b[^>]*>', text):
+                  tag = match.group(0)
+                  name = re.search(r'name="([^"]*)"', tag)
+                  tests = re.search(r'tests="(\d+)"', tag)
+                  fails = re.search(r'failures="(\d+)"', tag)
+                  errors = re.search(r'errors="(\d+)"', tag)
+                  count = int(tests.group(1)) if tests else 0
+                  bad = (int(fails.group(1)) if fails else 0) + (int(errors.group(1)) if errors else 0)
+                  total += count
+                  failed += bad
+                  rows.append(f"{(name.group(1) if name else '?').split('.')[-1]}: {count} Tests, {bad} Fehler")
+          summary = f"Gerätetests: {total} Tests, {failed} Fehler — " + ("; ".join(rows) if rows else "keine XML gefunden")
+          print(summary)
+          print(f"::warning::{summary.replace('%', '%25').replace(chr(10), ' ')}")
+          if total == 0:
+              print("::error::Es lief kein einziger Gerätetest — Emulator oder Runner ist kaputt.")
+              sys.exit(1)
+          if failed > 0:
+              sys.exit(1)
+          PY
+
+      # Ohne diesen Schritt bleibt bei einem roten Lauf nur „No compose hierarchies“ — der Grund
+      # (Absturz beim Start, fehlende Berechtigung) steht ausschließlich in logcat.
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
@@ -224,10 +227,8 @@ jobs:
             sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do echo "::error::$line"; done
           }
           echo "Geräte: $(adb devices 2>/dev/null | tr '\n' ' ')" | annotate
-          # Der Absturzgrund steht nur in logcat; ohne diesen Dump ist „No compose hierarchies“ blind.
-          echo "--- logcat: FATAL/radiograb ---" | annotate
           adb logcat -d -b crash 2>/dev/null | tail -60 | annotate
-          adb logcat -d 2>/dev/null | grep -iE "FATAL|radiograb.*(Exception|Error)|AndroidRuntime" | tail -60 | annotate
+          adb logcat -d 2>/dev/null | grep -iE "FATAL|AndroidRuntime|radiograb" | tail -60 | annotate
           for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -10); do
             grep -h -A6 '<failure' "$xml" | head -40 | annotate
           done
