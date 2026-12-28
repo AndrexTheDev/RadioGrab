@@ -225,6 +225,8 @@ fun RecordScreen(
         } else {
             DEMO_STATIONS
         }
+        // Katalogwissen je Adresse: Favoriten sind nur Adressen, ihre Details kommen von hier.
+        val detailsByUrl = catalog.stations.associateBy { it.streamUrl }
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
@@ -242,6 +244,7 @@ fun RecordScreen(
                         actionLabel = "Aufnehmen",
                         onAction = { CaptureRuntime.start(context, station) },
                         actionEnabled = !status.running,
+                        details = detailsByUrl[station.streamUrl],
                     )
                 }
             }
@@ -260,6 +263,7 @@ fun RecordScreen(
                     actionLabel = "Aufnehmen",
                     onAction = { CaptureRuntime.start(context, station) },
                     actionEnabled = !status.running,
+                    details = detailsByUrl[station.streamUrl],
                 )
             }
         }

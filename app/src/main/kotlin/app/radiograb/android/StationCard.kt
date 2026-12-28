@@ -1,23 +1,33 @@
 package app.radiograb.android
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.radiograb.capture.StationRef
+import app.radiograb.catalog.CatalogStation
+import app.radiograb.catalog.StationQuality
 
 /**
  * Eine Senderzeile für **beide** Listen (Aufnahme und Live) — Name, URL, Stern, eine Aktion.
@@ -33,7 +43,20 @@ fun StationCard(
     actionLabel: String,
     onAction: () -> Unit,
     actionEnabled: Boolean = true,
+    /** Katalog-Zusatzwissen (Codec, Bitrate, HLS, Homepage) — `null` bei eigenen Adressen. */
+    details: CatalogStation? = null,
 ) {
+    var showDetails by remember { mutableStateOf(false) }
+    if (showDetails && details != null) {
+        StationDetailDialog(
+            station = station,
+            details = details,
+            favorite = favorite,
+            onToggleFavorite = onToggleFavorite,
+            onDismiss = { showDetails = false },
+        )
+    }
+
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -55,6 +78,13 @@ fun StationCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // Technische Zeile nur, wenn der Katalog etwas weiß — sonst kein Rauschen.
+                details?.let { info ->
+                    Text(
+                        StationQuality.describe(info.codec, info.bitrateKbps, info.hls),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
             }
             // Stern: „☆“ = noch nicht gemerkt, „★“ = Favorit. Für TalkBack mit Text.
             TextButton(
@@ -69,9 +99,79 @@ fun StationCard(
             ) {
                 Text(if (favorite) "★" else "☆")
             }
+            if (details != null) {
+                TextButton(
+                    onClick = { showDetails = true },
+                    modifier = Modifier.semantics { contentDescription = "Details zu ${station.name}" },
+                ) {
+                    Text("Info")
+                }
+            }
             OutlinedButton(onClick = onAction, enabled = actionEnabled) {
                 Text(actionLabel)
             }
         }
     }
+}
+
+/**
+ * Sender-Detail (`docs/08`, M2): alles, was der Katalog über einen Sender weiß, an einer Stelle.
+ *
+ * Warum ein Dialog und keine eigene Seite: Es gibt keine Aktion, die eine Seite rechtfertigt — der
+ * Nutzer will vor dem Aufnehmen prüfen (Codec, Bitrate, erreichbar?) und danach wieder in der Liste
+ * stehen. Alles ist Text, damit TalkBack nichts vorlesen muss, was nicht dasteht.
+ */
+@Composable
+private fun StationDetailDialog(
+    station: StationRef,
+    details: CatalogStation,
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(station.name) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    StationQuality.describe(details.codec, details.bitrateKbps, details.hls),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                listOfNotNull(
+                    details.country,
+                    details.language?.let { "Sprache: $it" },
+                    details.tags.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                    "${details.clickCount} Aufrufe, ${details.votes} Stimmen",
+                ).forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall) }
+
+                StationQuality.recordingHint(details.hls)?.let { hint ->
+                    Text(hint, style = MaterialTheme.typography.bodySmall)
+                }
+                if (!details.lastCheckOk) {
+                    Text(
+                        "Der Katalog hat diesen Sender zuletzt nicht erreicht — er kann offline sein.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(station.streamUrl, style = MaterialTheme.typography.labelSmall)
+
+                details.homepage?.takeIf { it.isNotBlank() }?.let { page ->
+                    TextButton(onClick = {
+                        // Ohne Browser-App oder mit kaputter Adresse passiert nichts — kein Absturz.
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)))
+                        }
+                    }) { Text("Homepage öffnen") }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onToggleFavorite) {
+                Text(if (favorite) "Aus Favoriten entfernen" else "Zu Favoriten")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Schließen") } },
+    )
 }

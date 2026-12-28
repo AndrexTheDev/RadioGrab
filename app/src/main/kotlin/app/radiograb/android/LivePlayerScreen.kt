@@ -164,6 +164,7 @@ fun LivePlayerScreen(
         } else {
             DEMO_STATIONS
         }
+        val detailsByUrl = catalog.stations.associateBy { it.streamUrl }
 
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
@@ -185,6 +186,7 @@ fun LivePlayerScreen(
                         },
                         onAction = { player.play(station) },
                         actionEnabled = !state.connecting,
+                        details = detailsByUrl[station.streamUrl],
                     )
                 }
             }
@@ -207,6 +209,7 @@ fun LivePlayerScreen(
                     },
                     onAction = { player.play(station) },
                     actionEnabled = !state.connecting,
+                    details = detailsByUrl[station.streamUrl],
                 )
             }
         }
