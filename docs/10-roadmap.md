@@ -64,7 +64,9 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
 * `PlaybackService` (Media3, LoadControl, WakeMode) **implementiert** (`app/…/PlaybackService.kt`,
   `mediaPlayback` + `MediaSession` + `ExoPlayer`, Default-Notification, `onTaskRemoved`-Regel;
   vgl. `docs/06` § 2.1). **Mini-Leiste** über den Tabs **implementiert** (`MiniPlayer` in
-  `MainActivity`, geteilter `LivePlayerViewModel`). Vollbild-Player mit Slider: **offen**.
+  `MainActivity`, geteilter `LivePlayerViewModel`). **Player-Leiste mit Regler implementiert**
+  (Bibliothek: Position/Länge werden im ViewModel nachgeführt, Sprung −15 s/+30 s, Regler schreibt
+  erst beim Loslassen; Live-Radio hat weiterhin keinen Slider — ein Stream hat keine bekannte Länge).
 * MediaSession-Integration **implementiert** (Lockscreen, Kopfhörer-/Bluetooth-Tasten kommen von
   Media3 mit). Android Auto: `res/xml/automotive_app_desc.xml` (`<uses name="media"/>`) und der
   Meta-Data-Eintrag im Manifest sind da. **Browsing implementiert** (`AutoLibrary` + `PlaybackService`
@@ -123,8 +125,17 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`. **Offen:**
   **Gruppierung implementiert** (`LibraryQuery.groups`): Künstler/Alben/Sender als Übersichtskarten
   mit Anzahl; ein Tipp setzt die Gruppe als Suchbegriff (eine Filterlogik, nicht zwei).
-  **Offen:** Tagesansicht, Genres als eigene Achse, Edit-Dialog, „Needs review“ füllen (Confidence), M3U/JSON-
-  Manifest pro Tag.
+  **Tag-Edit implementiert** (`TagRewriter` im Kern + Dialog in der Bibliothek): neuer ID3v2.3-Tag
+  wird in eine temporäre Datei geschrieben, Audiolänge geprüft, atomar ausgetauscht, ursprüngliche
+  Änderungszeit zurückgesetzt (sonst würde die Aufnahme in der Sortierung „neu“); Cover, Sender und
+  Stream-URL bleiben erhalten (`TagRewriter`-Fälle in `WriterTests`, `TrackTags.Tags` um
+  `streamUrl`/`rawTitle` erweitert). **Tagesansicht implementiert:** Gruppierung „Tage“ mit
+  chronologischer Reihenfolge; der Tag („26.12.2026“) ist gleichzeitig Suchbegriff, damit „n
+  anzeigen“ die Aufnahmen dieses Tages zeigt (`LibraryQueryTest`). **Genres implementiert:** eigene
+  Achse in der Gruppierung; die Quelle ist ehrlich benannt — `icy-genre` des Senders wandert als
+  `TCON` in Einzeltitel (`TrackInfo.stationGenre`, `TagMapper`), Sendungen behalten „Spoken
+  Word“/„DJ Mix“, ohne Header bleibt das Genre leer („Ohne Genre“). Die Gruppen-Beschriftung ist
+  gleichzeitig Suchbegriff. **Offen:** „Needs review“ füllen (Confidence), M3U/JSON-Manifest pro Tag.
 * **Dubletten implementiert** (`DuplicateScan` + `Mp3Probe`): Die Regel war fertig (`Dedup` im
   Kern), es fehlten Bitrate und Dauer — die stehen im MPEG-Frame-Kopf und werden beim Einlesen
   gelesen (erste 16 kB, ID3v2-Tag wird anhand seiner Größe übersprungen). Ergebnis: Etikett
@@ -219,8 +230,11 @@ Aufnahme starten und stoppen ohne Sicht.
   `darkColorScheme()`/`lightColorScheme()` nach Systemeinstellung.
 * **„Über“ implementiert:** Version, Apache-2.0-Volltext (aus Assets), Quellen/Komponenten und
   Datenschutz-Kurzfassung in der App (`AboutInfo`, Dialoge in den Einstellungen).
-* **A11y angefangen:** Cover-Bilder haben TalkBack-Beschreibungen („Cover von …“). Offen: kompletter
-  TalkBack-Durchlauf, 200 %-Schrift, Fokus-Reihenfolge, Lizenz-Screen.
+* **A11y ausgebaut (ohne Gerät):** Cover-Beschreibungen („Cover von …“), `heading()` für
+  Abschnittstitel (Einstellungen) und den Aufnahmestatus, benannter Positionsregler,
+  `FlowRow` in der Wiedergabeleiste (200 %-Schrift bricht um statt abzuschneiden). **Offen und nur
+  am Gerät prüfbar:** kompletter TalkBack-Durchlauf, 200 %-Schrift aller Ansichten,
+  Fokus-Reihenfolge, Kontrastmessung.
 * R8/Minify bleibt aus, bis ein Gerätetest die Regeln belegen kann.
 
 * Perf-Budget-Messung (Kap. 06.7) auf 3 Geräteklassen, Baseline Profile.

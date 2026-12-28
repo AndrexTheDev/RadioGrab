@@ -15,6 +15,83 @@ object WriterTests {
     private fun tempDir(): File = Files.createTempDirectory("radiograb-test").toFile()
 
     fun register() {
+        // ------------------------------------------------------------ Tag-Edit (M4)
+
+        T.test("tag-edit: neuer Tag ersetzt den alten, Audiodaten bleiben gleich") {
+            val dir = tempDir()
+            val audio = Fixtures.mp3Frame() + Fixtures.mp3Frame() + Fixtures.mp3Frame()
+            val oldTag = Id3v23Writer.buildTag(
+                TagMetadata(title = "Alter Titel", artist = "Alter Künstler"),
+                reservedBytes = 1_024,
+            )
+            val source = File(dir, "old.mp3").apply { writeBytes(oldTag + audio) }
+            val target = File(dir, "new.mp3")
+
+            val written = TagRewriter.rewrite(
+                source = source,
+                target = target,
+                meta = TagMetadata(
+                    title = "So What",
+                    artist = "Miles Davis",
+                    album = "Kind of Blue",
+                    stationName = "Radio Beispiel",
+                ),
+                reservedBytes = 1_024,
+            )
+            T.eq(written, target.length(), "Rückgabe = Dateigröße")
+
+            val bytes = target.readBytes()
+            val tag = requireNotNull(Id3v23Reader.read(bytes))
+            T.eq(tag.frames["TIT2"], "So What", "Titel")
+            T.eq(tag.frames["TPE1"], "Miles Davis", "Künstler")
+            T.eq(tag.frames["TALB"], "Kind of Blue", "Album")
+            T.eq(tag.userText["RADIO_STATION"], "Radio Beispiel", "Sender")
+
+            // Audiodaten unverändert: alles ab Tag-Ende muss byte-gleich sein.
+            val newAudioStart = TagRewriter.audioStartOf(target)
+            val newAudio = bytes.copyOfRange(newAudioStart.toInt(), bytes.size)
+            T.eq(newAudio.size, audio.size, "Audiolänge")
+            T.check(newAudio.contentEquals(audio), "Audiodaten byte-gleich")
+        }
+
+        T.test("tag-edit: Datei ohne Tag bekommt einen") {
+            val dir = tempDir()
+            val audio = Fixtures.mp3Frame() + Fixtures.mp3Frame()
+            val source = File(dir, "bare.mp3").apply { writeBytes(audio) }
+            T.eq(TagRewriter.audioStartOf(source), 0L, "kein Tag vor den Daten")
+
+            val ok = TagRewriter.rewriteInPlace(
+                file = source,
+                meta = TagMetadata(title = "Nachtstunde", stationName = "DLF Kultur"),
+                reservedBytes = 512,
+            )
+            T.check(ok, "Datei ersetzt")
+            val tag = requireNotNull(Id3v23Reader.read(source.readBytes()))
+            T.eq(tag.frames["TIT2"], "Nachtstunde", "Titel")
+            val audioStart = TagRewriter.audioStartOf(source)
+            val kept = source.readBytes().copyOfRange(audioStart.toInt(), source.length().toInt())
+            T.check(kept.contentEquals(audio), "Audio unverändert")
+        }
+
+        T.test("tag-edit: Änderungszeit bleibt erhalten") {
+            val dir = tempDir()
+            val source = File(dir, "keep-time.mp3").apply {
+                writeBytes(Id3v23Writer.buildTag(TagMetadata(title = "x"), reservedBytes = 256) + Fixtures.mp3Frame())
+            }
+            val stamp = 1_700_000_000_000L
+            source.setLastModified(stamp)
+            TagRewriter.rewriteInPlace(source, TagMetadata(title = "y"), reservedBytes = 256)
+            T.eq(source.lastModified(), stamp, "lastModified unverändert")
+            T.eq(Id3v23Reader.read(source.readBytes())?.frames?.get("TIT2"), "y", "Titel neu")
+        }
+
+        T.test("tag-edit: fehlende Quelle liefert false statt Ausnahme") {
+            val dir = tempDir()
+            val missing = File(dir, "gibtsnicht.mp3")
+            T.check(!TagRewriter.rewriteInPlace(missing, TagMetadata(title = "x")), "kein Absturz")
+            T.check(!missing.exists(), "nichts angelegt")
+        }
+
         // ------------------------------------------------------------ ID3-Tag
 
         T.test("tag: Header, Synchsafe-Größe und reservierter Bereich") {

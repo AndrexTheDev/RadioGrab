@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.radiograb.capture.StationRef
@@ -408,6 +410,8 @@ private fun StatusCard(
             Text(
                 if (running) "● Aufnahme läuft" else "○ Bereit",
                 style = MaterialTheme.typography.titleMedium,
+                // Überschrift für die TalkBack-Navigation: Aufnahmestatus ist der Anker der Seite.
+                modifier = Modifier.semantics { heading() },
             )
             station?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (running) {

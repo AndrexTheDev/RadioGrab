@@ -1,6 +1,7 @@
 package app.radiograb.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -18,6 +19,8 @@ class LibraryQueryTest {
         sizeBytes: Long = 1_000,
         played: Int = 0,
         secondsAgo: Long = 0,
+        genre: String? = null,
+        album: String? = null,
     ) = LibraryViewModel.Entry(
         file = File("/tmp/RadioGrab/2026-12-26/$name"),
         name = name,
@@ -29,6 +32,8 @@ class LibraryQueryTest {
         relativePath = "2026-12-26/$name",
         showTitle = showTitle,
         playCount = played,
+        album = album,
+        tags = if (genre == null) null else TrackTags.Tags(genre = genre),
     )
 
     private val jazz = entry("a.mp3", "So What", artist = "Miles Davis", secondsAgo = 300)
@@ -112,6 +117,46 @@ class LibraryQueryTest {
         val byStation = LibraryQuery.groups(list, LibraryGroup.STATION)
         assertEquals(3, byStation.sumOf { it.count })
         assertTrue(LibraryQuery.groups(list, LibraryGroup.NONE).isEmpty())
+    }
+
+    @Test
+    fun `Tagesansicht gruppiert chronologisch`() {
+        val day1 = entry("a.mp3", "So What", secondsAgo = 90_000)
+        val day2 = entry("b.mp3", "Blue in Green", secondsAgo = 0)
+        val rows = LibraryQuery.groups(listOf(day1, day2), LibraryGroup.DAY)
+        assertEquals(2, rows.size)
+        // Neuester Tag zuerst.
+        assertNotEquals(rows[0].label, rows[1].label)
+        assertTrue(
+            "Tagesformat",
+            Regex("""\d{2}\.\d{2}\.\d{4}""").matches(rows[0].label),
+        )
+
+        // Der Tag ist auch ein Suchbegriff — sonst würde „12 anzeigen“ nichts finden.
+        assertEquals(1, LibraryQuery.filter(listOf(day1, day2), rows[0].label).size)
+    }
+
+    @Test
+    fun `Genre-Achse kommt aus dem Tag und ist selbst Suchbegriff`() {
+        val jazz = entry("a.mp3", "So What", artist = "Miles Davis", genre = "Jazz")
+        val mix = entry("b.mp3", "Late Night Mix", station = "Radio Beispiel", genre = "DJ Mix")
+        val bare = entry("c.mp3", "Nachtstunde", station = "DLF Kultur")
+        val list = listOf(jazz, mix, bare)
+
+        val rows = LibraryQuery.groups(list, LibraryGroup.GENRE)
+        assertTrue(rows.contains(LibraryGroupRow("Jazz", 1)))
+        assertTrue(rows.contains(LibraryGroupRow("DJ Mix", 1)))
+        assertEquals(LibraryGroupRow("Ohne Genre", 1), rows.last())
+
+        // Antippen setzt die Beschriftung als Suche — jede Gruppe muss ihre Aufnahmen finden,
+        // auch „Ohne Genre“ (sonst führt die Ansicht in eine leere Liste).
+        for (row in rows) {
+            assertEquals(
+                "Gruppe ${row.label} findet nicht ${row.count} Aufnahme(n)",
+                row.count,
+                LibraryQuery.filter(list, row.label).size,
+            )
+        }
     }
 
     @Test

@@ -29,6 +29,10 @@ interface RecordingDao {
     @Query("UPDATE recordings SET exportedAtMs = :at WHERE path = :path")
     suspend fun markExported(path: String, at: Long)
 
+    /** Metadaten nach einem Tag-Edit nachziehen (die Datei ist die Wahrheit, die Zeile folgt). */
+    @Query("UPDATE recordings SET title = :title, artist = :artist, album = :album WHERE path = :path")
+    suspend fun updateTags(path: String, title: String?, artist: String?, album: String?)
+
     /** Wiedergabeposition sichern (0 = von vorn, z. B. nach dem Ende). */
     @Query("UPDATE recordings SET positionMs = :positionMs, lastPlayedAtMs = :at WHERE path = :path")
     suspend fun savePosition(path: String, positionMs: Long, at: Long)

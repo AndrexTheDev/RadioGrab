@@ -209,6 +209,28 @@ object ExportTests {
             val json = TracklistJson.build(info, 60_000, withSelf, BERLIN)
             T.eq(Regex("\"offsetMs\"").findAll(json).count(), 1, "JSON ebenfalls gefiltert")
         }
+        T.test("export: icy-genre landet als TCON im Einzeltitel, nicht in der Sendung") {
+            val single = showInfo(kind = ShowKind.SONGS).copy(stationGenre = "Jazz")
+            val singleMeta = TagMapper(BERLIN).from(single, 200_000)
+            T.eq(singleMeta.genre, "Jazz", "Einzeltitel erbt das Sender-Genre")
+            val tag = Id3v23Writer.buildTag(singleMeta, null, 4_096)
+            T.eq(Id3v23Reader.read(tag)!!.frames["TCON"], "Jazz", "TCON im Tag")
+
+            // Sendung: „Spoken Word“/„DJ Mix“ beschreibt die Art der Datei, nicht den Sender.
+            val show = showInfo(kind = ShowKind.MIX).copy(stationGenre = "Jazz")
+            T.eq(TagMapper(BERLIN).from(show, 3_600_000).genre, "DJ Mix", "Sendung behaelt ihren Namen")
+
+            // Ohne icy-genre bleibt TCON leer — kein erfundenes Genre.
+            val bare = showInfo(kind = ShowKind.SONGS)
+            T.eq(TagMapper(BERLIN).from(bare, 200_000).genre, null, "ohne Header kein Genre")
+
+            // Ein ausdruecklich uebergebenes Genre schlaegt den Header (Stations-API, Tests).
+            T.eq(
+                TagMapper(BERLIN).from(bare.copy(stationGenre = "Jazz"), 200_000, genre = "House").genre,
+                "House",
+                "Aufrufer gewinnt",
+            )
+        }
         T.test("export: TXXX:TRACKLIST_COUNT zaehlt die Kapitel") {
             val info = showInfo()
             val meta = TagMapper(BERLIN).from(info, 120_000, tracklistCount = 2)

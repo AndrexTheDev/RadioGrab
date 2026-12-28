@@ -29,6 +29,12 @@ object TrackTags {
         val station: String? = null,
         /** `mix` oder `show`, wenn die Datei eine Sendung ist (`TXXX:RADIOGRAB_KIND`). */
         val kind: String? = null,
+        /**
+         * Ursprüngliche Stream-Adresse und roher ICY-Titel — beim **Bearbeiten** des Tags wieder
+         * mitgeschrieben, sonst ginge die Herkunft der Aufnahme verloren.
+         */
+        val streamUrl: String? = null,
+        val rawTitle: String? = null,
         val cover: ByteArray? = null,
     )
 
@@ -53,6 +59,8 @@ object TrackTags {
             genre = tag.frames["TCON"]?.takeIf { it.isNotBlank() },
             station = user["RADIO_STATION"]?.takeIf { it.isNotBlank() },
             kind = user["RADIOGRAB_KIND"]?.takeIf { it.isNotBlank() },
+            streamUrl = user["STREAM_URL"]?.takeIf { it.isNotBlank() },
+            rawTitle = user["RAW_STREAM_TITLE"]?.takeIf { it.isNotBlank() },
             cover = tag.cover?.takeIf { it.isNotEmpty() && it.size <= MAX_COVER_BYTES },
         )
     }

@@ -143,7 +143,12 @@ Was die App in diesem Schnitt kann:
   nicht) und die schlechtere Kopie markiert — Bitrate und geschätzte Dauer dafür kommen aus dem
   MPEG-Kopf, nicht aus dem Tag. Die Verlierer lassen sich mit „Duplikate löschen“ in einem Rutsch
   entfernen — nach Rückfrage und nur die als Duplikat markierten. **Gruppieren** nach Künstler,
-  Album oder Sender (Gruppe antippen = danach gefilterte Liste).
+  Album, Sender, Tag oder **Genre** (Gruppe antippen = danach gefilterte Liste; Tag und Genre sind
+  auch Suchbegriffe — das Genre kommt aus `icy-genre` bzw. `TCON`).
+  **Wiedergabeleiste** mit Regler, Zeitangabe und −15 s/+30 s (für Sendungen und Podcasts).
+  **Tags bearbeiten**: Titel,
+  Künstler und Album werden in den ID3-Tag der Datei geschrieben (Cover, Sender und Aufnahmezeit
+  bleiben, Audiodaten unangetastet, Austausch atomar).
 * **Zeitpläne**: „Mo–Fr 7:30 für 90 Minuten Sender X“ oder „einmalig am 31.12. um 22:00“ — Sender
   aus den Favoriten, Wochentage oder Datum, Dauer; der Wecker (`setAlarmClock`) weckt die Aufnahme auch aus dem Standby, nach der geplanten
   Zeit stoppt sie selbst. Alles landet im Verlauf, auch ein von Android blockierter Start.

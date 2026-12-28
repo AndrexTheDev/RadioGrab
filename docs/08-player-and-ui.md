@@ -180,6 +180,12 @@ Alles andere (Genre, Station, Roh-Titel) unter „Advanced“.
 
 * Ziel: **TalkBack-vollständig**, 48 dp Mindestgröße, `contentDescription` für Icon-Buttons,
   sinnvolle Fokus-Reihenfolge, `Modifier.semantics { heading() }` für Abschnitte.
+* **Umgesetzt (ohne Gerätetest):** Abschnittstitel in den Einstellungen und der Aufnahmestatus sind
+  Überschriften (`heading()`); der Positionsregler heißt „Position in der Aufnahme“; die
+  Knopfreihe der Wiedergabeleiste bricht bei großer Schrift um (`FlowRow` statt `Row`); Cover haben
+  Beschreibungen. Die App benutzt keine Icon-Buttons ohne Text — es gibt deshalb nichts zu
+  beschriften, was nicht schon Text ist. **Offen und nur am Gerät prüfbar:** TalkBack-Durchlauf
+  aller Flows, 200 %-Schrift in jeder Ansicht, Kontrastmessung.
 * Kontrast ≥ 4,5:1; Schriftskalierung bis 200 % ohne Abschneiden (Test!).
 * Strings **nur** aus `strings.xml`, `values/` = Englisch (Default). Weitere Sprachen später ohne
   Codeänderung; Datum/Zeit über `DateTimeFormatter.ofLocalized…`.
@@ -207,7 +213,7 @@ Tab ansieht.
 |---|---|---|
 | **Live** | Sender suchen/antippen, Favoriten oben, „Live hören“ (MediaController → `PlaybackService`), Statuszeile (verbindet/puffert/läuft/pausiert), Abspielen/Pause, Stop, **Sleep-Timer** 15/30/60/90 min, **Tempo** 1,0/1,25/1,5/2,0× | implementiert (MediaSession: Benachrichtigung, Lockscreen, Kopfhörertasten) |
 | **Aufnehmen** | Statuskarte (läuft/bereit, Sender, Titel, Meldung, Dateien/Bytes), „Letzte Sitzungen“ (Verlauf aus Room), Suchfeld + Ergebnisliste aus dem Katalog (mit „☆/★“ für Favoriten), Favoriten ganz oben, „Eigene URL“ (Dialog, HTTP/HTTPS, Playlist-Auflösung), „Aufnehmen“/„Stoppen“ | implementiert |
-| **Bibliothek** | Gruppierung nach Künstler/Album/Sender (`LibraryQuery.groups`), Dauer/Bitrate je Aufnahme (`Mp3Probe`), Filter „prüfen“/**„Dubletten“**, Etikett „Duplikat“, „weiterhören“ (Position aus Room, Etikett „ab 12:30“, Knopf „Von vorn“, `ResumePolicy`), Suchfeld + Sortierung (Neueste/Älteste/Gespielt/Größte, `LibraryQuery`), oben „Im WLAN am PC“ (LAN-Server starten/stoppen, Adresse, ZIP-Download im Browser), dann Aufnahmen (neueste zuerst) mit **Cover** und Titel/Künstler **aus dem ID3-Tag**, `MIX`/`SHOW`-Etikett, Zeit/Größe/Kapitelzahl, Abspielen/Pause (Media3), „Kapitel“ (Dialog, Tipp springt an die Stelle), „Exportieren“ (einzeln und alle), Löschen mit Rückfrage | implementiert |
+| **Bibliothek** | Wiedergabeleiste (Regler, Zeitangabe, −15 s/+30 s, Pause/Stop), „Tag“-Dialog (Titel/Künstler/Album neu schreiben), Gruppierung nach Tag/Künstler/Album/Sender/**Genre** (`LibraryQuery.groups`; Genre stammt aus `TCON`, bei Einzeltiteln aus dem `icy-genre`-Header, bei Sendungen „Spoken Word“/„DJ Mix“), Dauer/Bitrate je Aufnahme (`Mp3Probe`), Filter „prüfen“/**„Dubletten“**, Etikett „Duplikat“, „weiterhören“ (Position aus Room, Etikett „ab 12:30“, Knopf „Von vorn“, `ResumePolicy`), Suchfeld + Sortierung (Neueste/Älteste/Gespielt/Größte, `LibraryQuery`), oben „Im WLAN am PC“ (LAN-Server starten/stoppen, Adresse, ZIP-Download im Browser), dann Aufnahmen (neueste zuerst) mit **Cover** und Titel/Künstler **aus dem ID3-Tag**, `MIX`/`SHOW`-Etikett, Zeit/Größe/Kapitelzahl, Abspielen/Pause (Media3), „Kapitel“ (Dialog, Tipp springt an die Stelle), „Exportieren“ (einzeln und alle), Löschen mit Rückfrage | implementiert |
 | **Einstellungen** | „Über“ (Version, Lizenztext, Quellen, Datenschutz), Schnittmodus (Titel+Stille / nur Titel / feste Intervalle), **Stille-Suche**: Vorlauf/Nachlauf in ms (0–2000), „DJ-Sets als eine Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“: Musikordner + eigener SAF-Ordner (mit „Ordner wählen“/„Entfernen“), **Zeitpläne** (Liste mit An/Aus/Löschen, „nächster: Mo 07:30“, Dialog: Sender aus Favoriten, `HH:mm`, Dauer, Wochentage, Hinweis + Knopf für `SCHEDULE_EXACT_ALARM`) | implementiert (Schnitt ab der nächsten Aufnahme, Kopier-Schalter sofort) |
 
 Offen (Reihenfolge in `docs/10`): Vollbild-Player mit Slider, Tempo-Regler für Talk,

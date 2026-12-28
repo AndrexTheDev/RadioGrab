@@ -446,6 +446,8 @@ class CaptureEngine(
             rawTitle = raw,
             parsed = parsed,
             openedBy = reason,
+            // `icy-genre` gilt für den ganzen Sender und damit für jeden Einzeltitel (docs/05).
+            stationGenre = head.genre,
         )
         currentInfo = info
         writer = writerFactory.open(info)

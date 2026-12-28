@@ -3,15 +3,20 @@ package app.radiograb.android
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import app.radiograb.android.data.RadioGrabDatabase
 import app.radiograb.android.data.RecordingEntity
 import app.radiograb.capture.Mp3Probe
+import app.radiograb.capture.TagMetadata
+import app.radiograb.capture.TagRewriter
 import app.radiograb.json.Json
 import app.radiograb.json.JsonValue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,6 +85,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         /** Kleines Etikett für Sendungen („MIX“/„SHOW“), sonst `null`. */
         val kindLabel: String? get() = tags?.kind?.uppercase(Locale.ROOT)
 
+        /** „26.12.2026“ — Tag der Aufnahme, wie er im Ordnernamen steht. */
+        val dayLabel: String get() = LibraryQuery.dayLabel(recordedAt)
+
         /** „3:45“ aus der CBR-Schätzung, sonst `null`. */
         val durationLabel: String? get() = durationMs.takeIf { it > 0 }?.let(ResumePolicy::timecode)
 
@@ -116,6 +124,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val exporting: Boolean = false,
         /** Ergebniszeile nach einem Export, sonst `null`. */
         val message: String? = null,
+        /** Aktuelle Wiedergabeposition in Millisekunden (für Regler und Zeitangabe). */
+        val playbackPositionMs: Long = 0,
+        /** Länge der laufenden Datei in Millisekunden (`0`, solange unbekannt). */
+        val playbackDurationMs: Long = 0,
         /** Suchtext der Bibliothek (Titel/Künstler/Sender/Dateiname). */
         val query: String = "",
         /** Sortierung der Liste. */
@@ -138,6 +150,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** Metadaten-Cache und Zustand (Export, Wiedergaben) — die Dateien bleiben die Wahrheit. */
     private val database by lazy { RadioGrabDatabase.get(getApplication()) }
+
+    /** Pollt Position/Länge für den Regler, solange etwas läuft. */
+    private var progressJob: Job? = null
 
     private val player: ExoPlayer by lazy {
         ExoPlayer.Builder(application).build().apply {
@@ -247,6 +262,44 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
      * @param startMs `-1` = automatisch (weiterhören, wenn sinnvoll — `ResumePolicy`),
      *   sonst exakt diese Position (Kapitel).
      */
+    /**
+     * Regler-Position setzen (Nutzer zieht den Slider oder springt 15 s zurück).
+     *
+     * Begrenzt auf die bekannte Länge: `seekTo` hinter das Ende würde die Datei beenden.
+     */
+    fun seekTo(positionMs: Long) {
+        val duration = _state.value.playbackDurationMs
+        val target = positionMs.coerceAtLeast(0L).let { if (duration > 0) it.coerceAtMost(duration) else it }
+        runCatching { player.seekTo(target) }
+        _state.update { it.copy(playbackPositionMs = target) }
+    }
+
+    /** Vor-/Zurückspringen (negativ = zurück), z. B. −15 s / +30 s für Podcasts. */
+    fun skipBy(deltaMs: Long) {
+        val current = if (_state.value.playbackDurationMs > 0) {
+            runCatching { player.currentPosition }.getOrDefault(_state.value.playbackPositionMs)
+        } else {
+            _state.value.playbackPositionMs
+        }
+        seekTo(current + deltaMs)
+    }
+
+    /** Startet das Nachführen der Position; endet von selbst, wenn nichts mehr läuft. */
+    private fun startProgressUpdates() {
+        progressJob?.cancel()
+        progressJob = viewModelScope.launch {
+            while (_state.value.playing != null) {
+                val duration = runCatching { player.duration }.getOrDefault(0L)
+                    .takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
+                val position = runCatching { player.currentPosition }.getOrDefault(0L)
+                _state.update {
+                    it.copy(playbackPositionMs = position, playbackDurationMs = duration)
+                }
+                delay(PROGRESS_INTERVAL_MS)
+            }
+        }
+    }
+
     fun play(entry: Entry, startMs: Long = -1L) {
         savePosition() // was bisher lief, merken
         val start = if (startMs >= 0) startMs else ResumePolicy.resumeAt(entry.positionMs)
@@ -258,6 +311,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         player.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(entry.file)), start)
         player.prepare()
         player.play()
+        startProgressUpdates()
     }
 
     /** Von vorn abspielen — der Gegenknopf zu „weiterhören“. */
@@ -349,12 +403,59 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    /**
+     * Tag bearbeiten (`docs/10`, M4 „Edit-Dialog“): Titel, Künstler, Album neu schreiben.
+     *
+     * Die Datei ist die Wahrheit — deshalb wird zuerst der ID3-Tag in der Datei ersetzt
+     * (`TagRewriter`: temporäre Datei, Prüfung der Audiolänge, atomarer Austausch, alte
+     * Änderungszeit) und erst danach die Datenbankzeile nachgezogen. Geht das Schreiben schief,
+     * bleibt alles wie es war und der Nutzer sieht einen Fehler statt einer kaputten Aufnahme.
+     */
+    fun updateTags(entry: Entry, title: String, artist: String?, album: String?) {
+        val cleanTitle = title.trim().ifBlank { entry.title }
+        val cleanArtist = artist?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanAlbum = album?.trim()?.takeIf { it.isNotEmpty() }
+        viewModelScope.launch {
+            _state.update { it.copy(message = null, error = null) }
+            val meta = TagMetadata(
+                title = cleanTitle,
+                artist = cleanArtist,
+                album = cleanAlbum,
+                albumArtist = cleanArtist,
+                year = entry.tags?.year,
+                genre = entry.tags?.genre,
+                stationName = entry.station ?: entry.tags?.station,
+                streamUrl = entry.tags?.streamUrl,
+                rawTitle = entry.tags?.rawTitle,
+                contentKind = entry.tags?.kind,
+            )
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    TagRewriter.rewriteInPlace(entry.file, meta, entry.tags?.cover)
+                }.getOrDefault(false)
+            }
+            if (!ok) {
+                _state.update { it.copy(error = "Tag konnte nicht geschrieben werden.") }
+                return@launch
+            }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    database.recordings()
+                        .updateTags(entry.relativePath, cleanTitle, cleanArtist, cleanAlbum)
+                }
+            }
+            _state.update { it.copy(message = "Tag gespeichert: $cleanTitle") }
+            refresh()
+        }
+    }
+
     /** Kapitel einer Sendung anspringen (`docs/08` § 7b). */
     fun playChapter(entry: Entry, chapter: Chapter) = play(entry, chapter.offsetMs)
 
     fun pause() {
         savePosition()
         player.pause()
+        progressJob?.cancel()
         _state.update { it.copy(isPlaying = false) }
     }
 
@@ -365,6 +466,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun stop() {
         savePosition()
         player.stop()
+        progressJob?.cancel()
+        _state.update { it.copy(playbackPositionMs = 0, playbackDurationMs = 0) }
         _state.update { it.copy(playing = null, isPlaying = false) }
     }
 
@@ -438,6 +541,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     override fun onCleared() {
+        progressJob?.cancel()
         player.release()
         super.onCleared()
     }
@@ -448,6 +552,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     companion object {
         /** SQLite bindet nur begrenzt viele Platzhalter pro Abfrage. */
         private const val PATH_CHUNK = 500
+
+        /** Zwei Aktualisierungen pro Sekunde reichen für einen Regler — und kosten kaum Akku. */
+        private const val PROGRESS_INTERVAL_MS = 500L
 
         /** Alle MP3s unterhalb [dir], neueste zuerst; Ordnerstruktur bleibt egal. */
         fun scan(dir: File): List<Entry> {
