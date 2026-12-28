@@ -114,8 +114,10 @@ class CaptureRunner(
      * Startet die Aufnahme. Mehrfachaufrufe sind harmlos: Läuft schon eine, passiert nichts.
      *
      * @param stopAfterMs > 0 beendet die Aufnahme nach dieser Dauer von selbst (Zeitpläne).
+     * @param scheduleLabel Kurzform des Zeitplans, der diese Aufnahme gestartet hat — landet im
+     *   Verlauf („Letzte Sitzungen“). `null` heißt: von Hand gestartet.
      */
-    fun start(target: StationRef, stopAfterMs: Long = 0L) {
+    fun start(target: StationRef, stopAfterMs: Long = 0L, scheduleLabel: String? = null) {
         if (supervisor != null) return
         CaptureStatus.markStarted(target)
 
