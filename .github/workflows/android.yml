@@ -181,6 +181,15 @@ jobs:
             gradle :app:connectedDebugAndroidTest --stacktrace --console=plain > gradle-connected.log 2>&1
             status=$?
             tail -120 gradle-connected.log
+            if [ $status -ne 0 ]; then
+              # Der Emulator lebt nur hier: logcat muss VOR dem Ende dieses Schritts gelesen werden,
+              # sonst ist der Absturzgrund weg. Als Annotation, weil das Log im Blob-Storage liegt.
+              echo "::error::Instrumented-Tests rot (Exit $status)"
+              adb logcat -d -b crash 2>/dev/null | tail -30 | sed 's/%/%25/g' \
+                | while IFS= read -r line; do echo "::error::$line"; done
+              adb logcat -d -t 4000 2>/dev/null | grep -iE "FATAL|AndroidRuntime|radiograb" | tail -30 \
+                | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error::$line"; done
+            fi
             exit $status
 
       # Ein grüner `connectedDebugAndroidTest` kann auch heißen: „0 Tests gefunden“. Das ist die
@@ -226,9 +235,7 @@ jobs:
           annotate() {
             sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do echo "::error::$line"; done
           }
-          echo "Geräte: $(adb devices 2>/dev/null | tr '\n' ' ')" | annotate
-          adb logcat -d -b crash 2>/dev/null | tail -60 | annotate
-          adb logcat -d 2>/dev/null | grep -iE "FATAL|AndroidRuntime|radiograb" | tail -60 | annotate
+          # logcat wird im Emulator-Schritt gelesen (der Emulator lebt hier nicht mehr).
           for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -10); do
             grep -h -A6 '<failure' "$xml" | head -40 | annotate
           done
