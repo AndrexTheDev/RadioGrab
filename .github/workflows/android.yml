@@ -207,27 +207,34 @@ jobs:
           # Kein `| tee`: In einer Pipe kommt der Exit-Code von `tee`, ein roter Testlauf wäre also
           # ein grüner Schritt. Log in eine Datei, bei Fehler den Schwanz ausgeben und mit 1 enden.
           script: |
+            echo "== adb =="; adb devices -l || true
+            echo "== gradle =="; command -v gradle || echo "gradle nicht im PATH"
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put global transition_animation_scale 0 || true
             adb shell settings put global animator_duration_scale 0 || true
-            if ! gradle :app:connectedDebugAndroidTest --stacktrace --console=plain > gradle-connected.log 2>&1; then
-              tail -200 gradle-connected.log
-              exit 1
-            fi
-            tail -40 gradle-connected.log
+            gradle :app:connectedDebugAndroidTest --stacktrace --console=plain > gradle-connected.log 2>&1
+            status=$?
+            tail -120 gradle-connected.log
+            exit $status
 
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
-          echo "::group::fehlgeschlagene Gerätetests"
-          for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -20); do
-            grep -h -A4 '<failure' "$xml" | head -60 | sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do
-              echo "::error::$line"
-            done
+          annotate() {
+            sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do echo "::error::$line"; done
+          }
+          echo "Geräte: $(adb devices 2>/dev/null | tr '\n' ' ')" | annotate
+          for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -10); do
+            grep -h -A6 '<failure' "$xml" | head -40 | annotate
           done
-          [ -f gradle-connected.log ] && grep -nE "^(FAILED|e:|error:|> Task .* FAILED|\* What went wrong)" -A3 gradle-connected.log \
-            | head -60 | sed -e 's/%/%25/g' | while IFS= read -r line; do echo "::error::$line"; done
-          echo "::endgroup::"
+          if [ -f gradle-connected.log ]; then
+            grep -nE "FAILED|What went wrong|Caused by|error:|Exception|No connected devices|Unresolved" -A2 gradle-connected.log \
+              | head -80 | annotate
+            echo "--- letzte Zeilen ---" | annotate
+            tail -40 gradle-connected.log | annotate
+          else
+            echo "gradle-connected.log fehlt — das Skript kam nicht bis Gradle" | annotate
+          fi
 
       - name: Berichte (immer)
         if: always()
