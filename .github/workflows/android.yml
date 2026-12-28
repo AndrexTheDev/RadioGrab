@@ -89,7 +89,7 @@ jobs:
           digest=""
           for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log; do
             [ -f "$log" ] || continue
-            hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -6)
+            hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -6 || true)
             if [ -n "$hits" ]; then
               # Der rote Schritt bekommt Platz, grüne Logs nur eine Andeutung.
               digest="$digest ### $log: $(echo "$hits" | tr '\n' ' ' | tr -s ' ' | cut -c1-420)"
@@ -242,11 +242,11 @@ jobs:
         run: |
           digest=""
           for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -5); do
-            hits=$(grep -h -A3 '<failure' "$xml" | head -8 | tr '\n' ' ' | tr -s ' ')
+            hits=$(grep -h -A3 '<failure' "$xml" | head -8 | tr '\n' ' ' | tr -s ' ' || true)
             [ -n "$hits" ] && digest="$digest ### $(basename "$xml"): $(printf '%s' "$hits" | cut -c1-400)"
           done
           if [ -f gradle-connected.log ]; then
-            hits=$(grep -nE "FAILED|What went wrong|Caused by|error:|Exception|No connected devices|Unresolved" -A2 gradle-connected.log | head -8)
+            hits=$(grep -nE "FAILED|What went wrong|Caused by|error:|Exception|No connected devices|Unresolved" -A2 gradle-connected.log | head -8 || true)
             digest="$digest ### gradle: $(printf '%s' "$hits" | tr '\n' ' ' | tr -s ' ' | cut -c1-450)"
           else
             digest="$digest ### gradle-connected.log fehlt (Skript kam nicht bis Gradle)"
