@@ -151,6 +151,10 @@ Was die App in diesem Schnitt kann:
   `dataSync`-Dienstes mit 6-Stunden-Budget läuft die Aufnahme als *lange Aufnahme* (user-initiated
   Job); die Karte zeigt, welcher Weg genommen wurde, und ein nicht angenommener Job fällt sichtbar
   auf den Dienst zurück.
+  **Sender-Detail** („Info“): Codec, Bitrate, HLS-Kennzeichnung, Land/Sprache/Tags, Aufrufe,
+  Stimmen und Homepage — mit Warnung, wenn der Katalog den Sender zuletzt nicht erreicht hat.
+  HLS-Sender lassen sich **live hören** (media3-HLS-Modul), aber nicht aufnehmen: Der Knopf sagt
+  das („Nur live“), statt eine Aufnahme zu starten, die nur eine Fehlermeldung erzeugt.
   **Quarantäne statt Löschen**: Eine verdächtige Aufnahme lässt sich in ein eigenes Fach
   verschieben (`_quarantine/…`, Ordnerstruktur bleibt) und von dort zurückholen — Wiedergabezähler
   und Export-Zeitpunkt wandern mit.

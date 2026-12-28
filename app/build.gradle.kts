@@ -78,6 +78,9 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.media3.exoplayer)
+    // HLS-Wiedergabe (.m3u8): Der Katalog liefert solche Sender, ohne dieses Modul kann ExoPlayer
+    // sie nicht abspielen. Aufnehmen bleibt bewusst unmöglich (Segmentliste, docs/03).
+    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.session)
 
