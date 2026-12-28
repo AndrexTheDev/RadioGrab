@@ -84,14 +84,16 @@ jobs:
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
-          for log in gradle-core.log gradle-test.log gradle-app.log; do
+          annotate() { sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do echo "::error::$line"; done; }
+          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log; do
             [ -f "$log" ] || continue
-            echo "::group::$log"
-            grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed)" -A3 "$log" \
-              | head -80 | sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do
-                echo "::error::$line"
-              done
-            echo "::endgroup::"
+            echo "$log: Treffer" | annotate
+            grep -nE "^(e:|w: .*error|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger|> A failure occurred)" -A3 "$log" \
+              | head -60 | annotate
+            # Immer die letzten Zeilen mitgeben: Manche Fehler (Gradle-Konfiguration, KSP) passen auf
+            # kein Muster — ohne Schwanz wäre die Annotation dann leer.
+            echo "--- letzte Zeilen $log ---" | annotate
+            tail -25 "$log" | annotate
           done
 
       - name: Berichte bei Fehlern
