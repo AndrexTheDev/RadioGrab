@@ -163,6 +163,37 @@ Benachrichtigungen, Media3-Wiedergabe, Akku). Diese Punkte bleiben in der Gerät
 Je Gerät: 2-h-Aufnahme Screen-off, 30-min-Radio-Streaming, Transcode 1 h, Export 200 Dateien,
 Reboot-Recovery.
 
+### 4b. Abnahme der ausgelieferten Funktionen (Gerät)
+
+Was die CI **nicht** prüfen kann: Berechtigungen, Vordergrunddienst-Timeouts, Benachrichtigungen,
+Media3-Wiedergabe, Akku — und alles, was ein Mensch beurteilen muss (TalkBack, 200 %-Schrift).
+Diese Liste ist die Abnahme für den Stand „alles außer Gerät ist fertig“:
+
+```
+gradle :app:connectedDebugAndroidTest     # Compose-Smoke + LAN-Server am echten Socket
+tools/device-acceptance.sh                # Gerät prüfen, bauen, installieren, Tests, Liste ausgeben
+```
+
+| # | Prüfung | Erwartung | Stand |
+|---|---|---|---|
+| G1 | Aufnahme 20 min, Bildschirm aus | keine Lücke, Datei spielbar, Benachrichtigung zeigt den Titel | **offen** |
+| G2 | Flugmodus 60 s mitten in der Aufnahme | Fortsetzung ohne zweite Datei, ein Trackresult | **offen** |
+| G3 | Android 14+: „Lange Aufnahmen“ an | UIDT-Job wird angenommen, kein 6-h-Abbruch; Ablehnung fällt sichtbar auf den Dienst zurück | **offen** |
+| G4 | `dataSync`-Timeout (DeviceConfig 60 s) | sauberer Stop + „Fortsetzen?“-Karte, kein Crash | **offen** |
+| G5 | Zeitplan in 2 min, App geschlossen | startet ±60 s; Ausnahmedatum verhindert den Start | **offen** |
+| G6 | Sender-Detail → „Zeitplan“ | Sender vorausgewählt, Eintrag erscheint in den Einstellungen | **offen** |
+| G7 | Cover-Schalter **aus** | kein Netz zu `musicbrainz.org`/`coverartarchive.org` (Wireshark/`netstats`) | **offen** |
+| G8 | Cover-Schalter **an**, Sender ohne API | Cover landet als `APIC` in der Datei, Suche kommt aus MusicBrainz | **offen** |
+| G9 | LAN-Server + Zugriffsschutz | ohne Code `401` (auch für existierende Dateien), Adresse aus der App `200` | **offen** |
+| G10 | Tagesauslieferung | `/zip/<tag>` nur dieser Tag, `/day/<tag>.m3u` spielt im PC-Player, `/manifest.json` korrekt | **offen** |
+| G11 | TalkBack | Aufnahme starten/stoppen ohne Hinsehen | **offen** |
+| G12 | Schriftgröße 200 % | nichts abgeschnitten in Aufnahme, Bibliothek, Einstellungen | **offen** |
+| G13 | R8-Release auf dem Gerät | Start ohne Crash, Aufnahme läuft, Tags lesbar | **offen** |
+| G14 | Media3-Wiedergabe 1 h Screen-off | stabil, Lockscreen-Steuerung, Anruf pausiert | **offen** |
+
+Solange eine Zeile „offen“ ist, steht das im Freigabestand von `docs/10` — und die Prozentangaben
+im README sind Schätzungen, keine Messungen.
+
 ## 5. Messmethoden (nicht schätzen, messen)
 
 * **CPU:** `adb shell top -H -p <pid>`, Perfetto-Trace über 30 min (`cpu_freq`, `sched`).
