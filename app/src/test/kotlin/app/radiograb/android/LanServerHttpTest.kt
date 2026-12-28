@@ -27,11 +27,12 @@ class LanServerHttpTest {
     val temp = TemporaryFolder()
 
     private lateinit var server: LanServer
+    private lateinit var root: File
     private var port = 0
 
     @Before
     fun setUp() {
-        val root = temp.newFolder("RadioGrab")
+        root = temp.newFolder("RadioGrab")
         File(root, "tag").mkdirs()
         File(root, "tag").resolve("13-45 Test - Titel.mp3")
             .writeBytes(ByteArray(64) { (it + 1).toByte() })
@@ -55,8 +56,8 @@ class LanServerHttpTest {
      * ersten Bytes der Nutzdaten verschlucken. Der Server schließt die Verbindung nach jeder
      * Antwort (`Connection: close`), deshalb liest man bis EOF und trennt dann am Leerzeilen-Ende.
      */
-    private fun request(raw: String): Pair<Map<String, String>, ByteArray> {
-        Socket(InetAddress.getLoopbackAddress(), port).use { socket ->
+    private fun request(raw: String, toPort: Int = port): Pair<Map<String, String>, ByteArray> {
+        Socket(InetAddress.getLoopbackAddress(), toPort).use { socket ->
             socket.soTimeout = 5_000
             socket.getOutputStream().run {
                 write(raw.toByteArray(Charsets.ISO_8859_1))
@@ -90,6 +91,52 @@ class LanServerHttpTest {
             }
         }
         return bytes.size to bytes.size
+    }
+
+    @Test
+    fun `Zugriffsschutz verlangt den Code, in der Adresse oder als Kopfzeile`() {
+        // Zweiter Server mit Code, gleicher Aufnahmeordner, eigener Port.
+        val guardedPort = freePort()
+        val guarded = LanServer(
+            root = root,
+            port = guardedPort,
+            workDir = File(temp.root, "zip-guarded"),
+            token = "geheim",
+        )
+        guarded.start()
+        try {
+            val file = "/tag/" + "13-45%20Test%20-%20Titel.mp3"
+            val (denied, deniedBody) = request("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n", guardedPort)
+            assertTrue(denied.getValue("__status").startsWith("HTTP/1.1 401"))
+            assertTrue(
+                "Hinweis statt Inhalt",
+                String(deniedBody, Charsets.UTF_8).contains("Zugriffsschutz"),
+            )
+            // Ohne Code verrät der Server auch nicht, ob eine Datei existiert.
+            val (fileDenied, _) = request("GET $file HTTP/1.1\r\nHost: localhost\r\n\r\n", guardedPort)
+            assertTrue(fileDenied.getValue("__status").startsWith("HTTP/1.1 401"))
+
+            val (wrong, _) = request("GET /?t=falsch HTTP/1.1\r\nHost: localhost\r\n\r\n", guardedPort)
+            assertTrue(wrong.getValue("__status").startsWith("HTTP/1.1 401"))
+
+            val (ok, body) = request("GET /?t=geheim HTTP/1.1\r\nHost: localhost\r\n\r\n", guardedPort)
+            assertTrue(ok.getValue("__status").startsWith("HTTP/1.1 200"))
+            val html = String(body, Charsets.UTF_8)
+            assertTrue("Links tragen den Code mit: $html", html.contains("?t=geheim"))
+
+            // Kopfzeile statt Adresse — für Player, die keine Query mitschicken.
+            val (headered, _) = request(
+                "GET /zip HTTP/1.1\r\nHost: localhost\r\nX-RadioGrab-Token: geheim\r\n\r\n",
+                guardedPort,
+            )
+            assertTrue(headered.getValue("__status").startsWith("HTTP/1.1 200"))
+
+            val (fileOk, fileBody) = request("GET $file?t=geheim HTTP/1.1\r\nHost: localhost\r\n\r\n", guardedPort)
+            assertTrue(fileOk.getValue("__status").startsWith("HTTP/1.1 200"))
+            assertEquals(64, fileBody.size)
+        } finally {
+            guarded.stop()
+        }
     }
 
     @Test

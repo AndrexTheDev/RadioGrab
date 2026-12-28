@@ -131,7 +131,9 @@ Was die App in diesem Schnitt kann:
   für Talk-Sender, Tonhöhe bleibt gleich).
 * **Im WLAN am PC**: Die Bibliothek kann einen kleinen HTTP-Server starten (`LanServer`,
   Standardport 8080) — Adresse im Browser öffnen, Dateiliste mit `Range`-Support und **„alles als
-  ZIP“**, ohne Kabel, Cloud oder Konto. Läuft nur, solange die App läuft.
+  ZIP“**, ohne Kabel, Cloud oder Konto. Läuft nur, solange die App läuft. **Zugriffsschutz** optional:
+  ein zufälliger Code steckt dann in der Adresse (oder kommt als `X-RadioGrab-Token`), ohne Code
+  antwortet der Server nur mit `401`.
 * **Absturz-Rettung**: bleibt nach einem Prozess-Kill oder dem Android-15-Zeitbudget (6 h) eine
   `*.part`-Datei liegen, wird sie beim nächsten Start zu einem abspielbaren Track
   (`RadioGrab/_recovered/…`); die unterbrochene Sitzung erscheint als Karte mit „Fortsetzen“.
@@ -197,7 +199,7 @@ Was die App in diesem Schnitt kann:
   eigener SAF-Ordner) — die Schnittregeln wirken ab der nächsten Aufnahme.
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): Alben/Künstler-Ansicht als **eigene Seite**
-(die Gruppierung gibt es), QR-Code und Zugriffsschutz im LAN-Server, AAC/Ogg-Transcode,
+(die Gruppierung gibt es), QR-Code im LAN-Server (der Zugriffsschutz ist da), AAC/Ogg-Transcode,
 Sammel-Benachrichtigung für parallel laufende Aufnahmen.
 
 ## Tests

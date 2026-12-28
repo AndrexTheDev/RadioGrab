@@ -111,8 +111,14 @@ Uploads, kein Löschen; `..`-Pfade werden aufgelöst und abgewiesen (`resolve()`
 die einzigen Methoden. Der Server läuft, solange die App läuft (`LanServerViewModel`), Port 8080,
 Anzeige der Adresse in der Bibliothek. **ZIP-Download implementiert:** `/zip` baut das Archiv über
 `ZipExport` auf die Platte (nie in den Heap), Grenzen 2 000 Dateien / 2 GB (`413` statt Abbruch),
-`Content-Disposition` mit Tagesdatum, Archiv wird nach dem Senden gelöscht. Offen: QR-Code,
-Zugriffsschutz, ZIP je Tag.
+`Content-Disposition` mit Tagesdatum, Archiv wird nach dem Senden gelöscht.
+**Zugriffsschutz implementiert:** Ist in den Einstellungen („Freigabe im WLAN“) ein Code gesetzt
+(`LanAccess`, 16 Zeichen aus einem verwechslungsfreien Vorrat), beantwortet der Server jede Anfrage
+ohne passenden Code mit `401` — geprüft **vor** der Pfadauflösung, damit auch die Existenz einer
+Datei nicht verraten wird. Der Code darf in der Adresse stehen (`…?t=CODE`) oder als Kopfzeile
+`X-RadioGrab-Token` kommen; die Adresse in der Bibliothek enthält ihn bereits, und die Links der
+Dateiliste tragen ihn mit (sonst wäre jeder Klick ein `401`). Verglichen wird über
+`MessageDigest.isEqual` (kein früher Abbruch). Offen: QR-Code, ZIP je Tag.
 
 ## 3. SAF-Auto-Export (der „Cloud ohne Cloud“-Trick)
 

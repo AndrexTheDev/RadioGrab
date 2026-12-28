@@ -263,6 +263,46 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
         )
 
+        // ---------------------------------------------------------------- Freigabe im WLAN
+        SectionTitle("Freigabe im WLAN")
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToggleRow(
+                    title = "Zugriffsschutz für den LAN-Server",
+                    hint = "Ohne Code antwortet der Server nur mit 401. Die Adresse in der " +
+                        "Bibliothek enthält den Code schon — einschalten, Adresse öffnen, fertig. " +
+                        "Aus heißt: jeder im gleichen WLAN kann die Aufnahmen herunterladen.",
+                    checked = settings.lanToken.isNotBlank(),
+                    onChange = { on ->
+                        repository.update { it.copy(lanToken = if (on) LanAccess.newToken() else "") }
+                    },
+                )
+                if (settings.lanToken.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            "Code: ${settings.lanToken}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedButton(onClick = {
+                            repository.update { it.copy(lanToken = LanAccess.newToken()) }
+                        }) {
+                            Text("Neu erzeugen")
+                        }
+                    }
+                    Text(
+                        "Der Code gilt ab dem nächsten Start des Servers. Ein neuer Code macht alte " +
+                            "Lesezeichen ungültig.",
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        }
+
         // ---------------------------------------------------------------- Zeitpläne
         SectionTitle("Zeitpläne")
         val schedules: SchedulesViewModel = viewModel()

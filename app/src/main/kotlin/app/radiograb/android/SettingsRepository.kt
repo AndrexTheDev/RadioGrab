@@ -69,6 +69,11 @@ class SettingsRepository(context: Context) {
          * soll es nicht abwählen müssen — die App ist sonst „ohne Konto, ohne Cloud“.
          */
         val useCoverLookup: Boolean = false,
+        /**
+         * Code für den LAN-Zugriffsschutz (`LanAccess`). Leer = offen: dann kann jeder im WLAN die
+         * Aufnahmen herunterladen. Gesetzt = der Server antwortet ohne Code nur mit `401`.
+         */
+        val lanToken: String = "",
     )
 
     private val _state = MutableStateFlow(load())
@@ -89,6 +94,7 @@ class SettingsRepository(context: Context) {
         exportToSaf = prefs.getBoolean(KEY_EXPORT_SAF, false),
         longCapture = prefs.getBoolean(KEY_LONG_CAPTURE, false),
         useCoverLookup = prefs.getBoolean(KEY_COVER_LOOKUP, false),
+        lanToken = prefs.getString(KEY_LAN_TOKEN, "").orEmpty(),
     )
 
     fun update(transform: (Settings) -> Settings) {
@@ -106,6 +112,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_EXPORT_SAF, next.exportToSaf)
             .putBoolean(KEY_LONG_CAPTURE, next.longCapture)
             .putBoolean(KEY_COVER_LOOKUP, next.useCoverLookup)
+            .putString(KEY_LAN_TOKEN, next.lanToken)
             .apply()
         _state.value = next
     }
@@ -136,5 +143,6 @@ class SettingsRepository(context: Context) {
         private const val KEY_EXPORT_SAF = "export_to_saf"
         private const val KEY_LONG_CAPTURE = "long_capture_job"
         private const val KEY_COVER_LOOKUP = "cover_lookup"
+        private const val KEY_LAN_TOKEN = "lan_token"
     }
 }
