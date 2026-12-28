@@ -231,9 +231,13 @@ liefert exakt das alte Verhalten.
   verschluckt zu werden); die Zeitrechnung überspringt sie und schaut dafür zwei Wochen voraus,
   damit eine Woche Urlaub den Plan nicht abschaltet. Fällt ein einmaliger Termin auf einen
   Ausnahmetag, gibt es **keinen** Ersatztermin (der Nutzer hat genau diesen Tag gemeint). Vier neue
-  Fälle in `ScheduleTest`, Anzeige als „außer 25.12.2026“ in der Zeile. **Offen:** Zeitpläne direkt
-  aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag, eingebauter Feiertagskalender
-  (bewusst nicht: je Region falsch).
+  Fälle in `ScheduleTest`, Anzeige als „außer 25.12.2026“ in der Zeile. **Zeitplan aus dem
+  Sender-Detail implementiert:** Der Dialog liegt jetzt in `schedule/ScheduleDialog` (von
+  Einstellungen **und** Sender-Detail genutzt, mit vorausgewähltem Sender); die Eingabeprüfung ist
+  als reine Funktion `ScheduleInput` herausgezogen und in `ScheduleInputTest` festgenagelt (Uhrzeit,
+  deutsches/ISO-Datum, laufendes Jahr, unmögliche Daten, Liste mit einem Fehler = ungültig).
+  **Offen:** Verknüpfung Zeitplan → Verlaufseintrag, eingebauter Feiertagskalender (bewusst nicht:
+  je Region falsch).
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,
