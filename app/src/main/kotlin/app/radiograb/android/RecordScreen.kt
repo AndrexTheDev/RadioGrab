@@ -241,9 +241,11 @@ fun RecordScreen(
                         station = station,
                         favorite = true,
                         onToggleFavorite = { favorites.toggle(station) },
-                        actionLabel = "Aufnehmen",
+                        // HLS lässt sich nicht aufnehmen (Segmentliste, docs/03) — Knopf sagt das,
+                        // statt eine Aufnahme zu starten, die nur eine Fehlermeldung erzeugt.
+                        actionLabel = if (detailsByUrl[station.streamUrl]?.hls == true) "Nur live" else "Aufnehmen",
                         onAction = { CaptureRuntime.start(context, station) },
-                        actionEnabled = !status.running,
+                        actionEnabled = !status.running && detailsByUrl[station.streamUrl]?.hls != true,
                         details = detailsByUrl[station.streamUrl],
                     )
                 }
@@ -260,9 +262,9 @@ fun RecordScreen(
                     station = station,
                     favorite = favorites.isFavorite(station.streamUrl),
                     onToggleFavorite = { favorites.toggle(station) },
-                    actionLabel = "Aufnehmen",
+                    actionLabel = if (detailsByUrl[station.streamUrl]?.hls == true) "Nur live" else "Aufnehmen",
                     onAction = { CaptureRuntime.start(context, station) },
-                    actionEnabled = !status.running,
+                    actionEnabled = !status.running && detailsByUrl[station.streamUrl]?.hls != true,
                     details = detailsByUrl[station.streamUrl],
                 )
             }

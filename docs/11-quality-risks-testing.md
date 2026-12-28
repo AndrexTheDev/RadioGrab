@@ -45,13 +45,17 @@ zur Laufzeit geladen.
 7. **Storage:** voller Speicher, SAF-URI entzogen, MediaStore-`SecurityException`.
 8. **Zeit/DST:** Wechsel Sommer-/Winterzeit, manuelle Uhrzeit-Änderung, Zeitzonenwechsel im Flug.
 9. **Migrationen:** Room-Schema v1→v2 mit Daten (Room-Migration-Test mit `MigrationTestHelper`).
-10. **UIDT-Job-Pfad (Android 14+):** Der zweite Host der Aufnahme
+10. **HLS-Wiedergabe:** Das Modul `media3-exoplayer-hls` ist eingebunden, damit ExoPlayer
+    `.m3u8`-Sender abspielen kann. Auf einem Gerät ungeprüft: Verhalten bei Playlists mit
+    Werbe-Einschüben, bei `#EXT-X-DISCONTINUITY` und beim Umschalten zwischen Varianten. Die
+    Aufnahme bleibt für HLS bewusst gesperrt (`StationQuality.recordable`).
+11. **UIDT-Job-Pfad (Android 14+):** Der zweite Host der Aufnahme
     (`UserInitiatedTransferService`) ist **nicht auf einem Gerät gelaufen** — weder Start,
     Benachrichtigung (`setNotification`), Stopp durch das System noch `jobFinished`. Bekannte
     offene Fragen: Verhalten ohne `POST_NOTIFICATIONS`-Freigabe, Stopp über den Task-Manager
     (System tötet den Prozess ohne `onStopJob`) und ob das System eine Dauerstrom-Aufnahme als
     „läuft länger als nötig“ beendet. Deshalb Opt-in und sichtbare Fallback-Kette (`docs/06` § 2.2).
-11. **Barrierefreiheit:** TalkBack-Durchlauf aller Hauptflows, 200 % Schriftgröße, Kontrastcheck.
+12. **Barrierefreiheit:** TalkBack-Durchlauf aller Hauptflows, 200 % Schriftgröße, Kontrastcheck.
 
 ### 3b. Sendungs-/Mix-Fixtures (neu)
 

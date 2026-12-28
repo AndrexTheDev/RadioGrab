@@ -60,7 +60,13 @@ sauberem Stop + Resume-Hinweis, kein Crash.
   `.m3u`/`.m3u8`/`.pls`-Datei über SAF (`StationImport`), parst sie im Kern
   (`StationPlaylistImport`: `#EXTINF`-Name, `FileN`/`TitleN`, Dubletten, Obergrenze 200, HLS wird
   erkannt und abgelehnt) und legt die Sender in die Favoriten (`FavoritesViewModel.addAll`). Sieben
-  Fälle in `StationPlaylistImportTests`. **Offen:** Sender-Detail (Codec/Bitrate/HLS-Badge/Homepage).
+  Fälle in `StationPlaylistImportTests`. **Sender-Detail implementiert:** Knopf „Info“ öffnet einen
+  Dialog mit Qualitätszeile (`StationQuality`: Codec · Bitrate · HLS, „unbekannt“ ohne Angaben),
+  Land/Sprache/Tags, Aufrufe/Stimmen, Homepage-Link, Warnung wenn der Katalog den Sender zuletzt
+  nicht erreichte, und dem ehrlichen HLS-Hinweis. **HLS-Wiedergabe** ist jetzt möglich
+  (`media3-exoplayer-hls`); der Aufnahme-Knopf heißt bei HLS-Sendern „Nur live“ und ist gesperrt,
+  statt eine Aufnahme zu starten, die nur eine Fehlermeldung liefert. Sechs Fälle in
+  `StationQualityTests`.
 * Duplikat-Erkennung im Katalog (implementiert: `CatalogStation.dedupeKey()` normalisiert
   `url_resolved`; im UI wird sie inzwischen über `RadioBrowserClient.dedupe` genutzt).
 
