@@ -264,6 +264,9 @@ liefert exakt das alte Verhalten.
 * AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
 * Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
 
+**Abnahme:** Die Geräteprüfungen stehen als Tabelle in `docs/11` § 4b (G1–G14) und sind der
+verbleibende Engpass; `tools/device-acceptance.sh` fährt sie der Reihe nach an.
+
 **Akzeptanz:** Schedule „Mo–Fr 20:00–22:00 Sender X“ startet innerhalb ±60 s, auch nach Reboot;
 Export 200 Dateien < 30 s; Transcode 1 h AAC → MP3 < 8 min am Ladegerät; TalkBack kann eine
 Aufnahme starten und stoppen ohne Sicht.

@@ -212,7 +212,10 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Zeitpläne samt Ausnahmedaten, LAN-Server über echte Sockets, Wahl des Aufnahme-Hosts.
 * **Gerät (`src/androidTest`):** Compose-Smoke-Test über die vier Bereiche und ein LAN-Server-Lauf mit
   echtem `HttpURLConnection`. Die CI **kompiliert** diesen Code (`:app:assembleDebugAndroidTest`),
-  damit er nicht verrottet; ausgeführt wird er auf Hardware (`gradle :app:connectedDebugAndroidTest`).
+  damit er nicht verrottet; ausgeführt wird er auf Hardware (`gradle :app:connectedDebugAndroidTest`,
+  oder `tools/device-acceptance.sh` — Gerät prüfen, bauen, installieren, Tests, Abnahmeliste).
+  Was nur auf Hardware geht, steht als Abnahmetabelle in `docs/11` § 4b — jede Zeile dort ist
+  derzeit noch **offen**.
 
 ## Kurzfassung in fünf Sätzen
 
