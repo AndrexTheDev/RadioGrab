@@ -224,6 +224,10 @@ jobs:
             sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do echo "::error::$line"; done
           }
           echo "Geräte: $(adb devices 2>/dev/null | tr '\n' ' ')" | annotate
+          # Der Absturzgrund steht nur in logcat; ohne diesen Dump ist „No compose hierarchies“ blind.
+          echo "--- logcat: FATAL/radiograb ---" | annotate
+          adb logcat -d -b crash 2>/dev/null | tail -60 | annotate
+          adb logcat -d 2>/dev/null | grep -iE "FATAL|radiograb.*(Exception|Error)|AndroidRuntime" | tail -60 | annotate
           for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -10); do
             grep -h -A6 '<failure' "$xml" | head -40 | annotate
           done
