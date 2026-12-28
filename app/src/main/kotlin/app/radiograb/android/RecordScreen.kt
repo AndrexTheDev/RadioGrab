@@ -105,10 +105,11 @@ fun RecordScreen(
             message = status.lastMessage,
             files = status.files,
             bytes = status.bytes,
+            backend = status.backend,
         )
 
         if (status.running) {
-            Button(onClick = { CaptureService.stop(context) }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { CaptureRuntime.stop(context) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Aufnahme stoppen")
             }
         }
@@ -203,7 +204,7 @@ fun RecordScreen(
                         favorite = true,
                         onToggleFavorite = { favorites.toggle(station) },
                         actionLabel = "Aufnehmen",
-                        onAction = { CaptureService.start(context, station) },
+                        onAction = { CaptureRuntime.start(context, station) },
                         actionEnabled = !status.running,
                     )
                 }
@@ -221,7 +222,7 @@ fun RecordScreen(
                     favorite = favorites.isFavorite(station.streamUrl),
                     onToggleFavorite = { favorites.toggle(station) },
                     actionLabel = "Aufnehmen",
-                    onAction = { CaptureService.start(context, station) },
+                    onAction = { CaptureRuntime.start(context, station) },
                     actionEnabled = !status.running,
                 )
             }
@@ -243,7 +244,7 @@ fun RecordScreen(
                     when (outcome) {
                         is StreamResolver.Outcome.Ready -> {
                             if (saveAsFavorite) favorites.add(outcome.station)
-                            CaptureService.start(context, outcome.station)
+                            CaptureRuntime.start(context, outcome.station)
                             showCustom = false
                             customNotice = outcome.note
                         }
@@ -399,6 +400,7 @@ private fun StatusCard(
     message: String,
     files: Int,
     bytes: Long,
+    backend: String?,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -427,6 +429,11 @@ private fun StatusCard(
                 "Dateien: $files · ${"%.1f".format(bytes / 1024.0 / 1024.0)} MB",
                 style = MaterialTheme.typography.bodySmall,
             )
+            // Sichtbare Fallback-Kette: Der Nutzer soll sehen, wo die Aufnahme läuft (und warum
+            // gegebenenfalls doch der 6-h-Dienst).
+            if (running && backend != null) {
+                Text(backend, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

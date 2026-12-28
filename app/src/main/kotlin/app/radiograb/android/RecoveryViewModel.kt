@@ -76,7 +76,7 @@ class RecoveryViewModel(application: Application) : AndroidViewModel(application
     /** „Fortsetzen“ → Aufnahme mit demselben Sender neu starten; der Marker wird neu gesetzt. */
     fun resume(context: android.content.Context) {
         val session = _state.value.session ?: return
-        CaptureService.start(context, session.station)
+        CaptureRuntime.start(context, session.station)
         _state.update { it.copy(session = null) }
     }
 
