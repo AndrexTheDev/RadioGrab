@@ -81,6 +81,42 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # Ein grüner `connectedDebugAndroidTest` kann auch heißen: „0 Tests gefunden“. Das ist die
+      # stille Variante eines kaputten Test-Setups, deshalb wird hier gezählt — und das Ergebnis als
+      # Annotation ausgegeben (die vollständigen Logs liegen im Blob-Storage, der von manchen
+      # Umgebungen nicht erreichbar ist).
+      - name: Testergebnisse zählen (kein stiller „0 Tests“-Erfolg)
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import glob, re, sys
+
+          files = glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)
+          rows, total, failed = [], 0, 0
+          for path in files:
+              text = open(path, encoding='utf-8', errors='ignore').read()
+              for match in re.finditer(r'<testsuite\b[^>]*>', text):
+                  tag = match.group(0)
+                  name = re.search(r'name="([^"]*)"', tag)
+                  tests = re.search(r'tests="(\d+)"', tag)
+                  fails = re.search(r'failures="(\d+)"', tag)
+                  errors = re.search(r'errors="(\d+)"', tag)
+                  count = int(tests.group(1)) if tests else 0
+                  bad = (int(fails.group(1)) if fails else 0) + (int(errors.group(1)) if errors else 0)
+                  total += count
+                  failed += bad
+                  rows.append(f"{(name.group(1) if name else '?').split('.')[-1]}: {count} Tests, {bad} Fehler")
+          summary = f"Gerätetests: {total} Tests, {failed} Fehler — " + ("; ".join(rows) if rows else "keine XML gefunden")
+          print(summary)
+          escaped = summary.replace('%', '%25').replace('\n', ' ')
+          print(f"::warning::{escaped}")
+          if total == 0:
+              print("::error::Es lief kein einziger Gerätetest — der Emulator oder der Runner ist kaputt.")
+              sys.exit(1)
+          if failed > 0:
+              sys.exit(1)
+          PY
+
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
@@ -168,11 +204,17 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
             -camera-back none -camera-front none
+          # Kein `| tee`: In einer Pipe kommt der Exit-Code von `tee`, ein roter Testlauf wäre also
+          # ein grüner Schritt. Log in eine Datei, bei Fehler den Schwanz ausgeben und mit 1 enden.
           script: |
             adb shell settings put global window_animation_scale 0 || true
             adb shell settings put global transition_animation_scale 0 || true
             adb shell settings put global animator_duration_scale 0 || true
-            gradle :app:connectedDebugAndroidTest --stacktrace --console=plain 2>&1 | tee gradle-connected.log
+            if ! gradle :app:connectedDebugAndroidTest --stacktrace --console=plain > gradle-connected.log 2>&1; then
+              tail -200 gradle-connected.log
+              exit 1
+            fi
+            tail -40 gradle-connected.log
 
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
