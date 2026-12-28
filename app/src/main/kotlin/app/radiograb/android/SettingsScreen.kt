@@ -425,8 +425,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ScheduleDialog(
                 stations = favoriteStations,
                 onDismiss = { showScheduleDialog = false },
-                onConfirm = { station, hour, minute, duration, days, once ->
-                    schedules.add(station, hour, minute, duration, days, once)
+                onConfirm = { station, hour, minute, duration, days, once, skip ->
+                    schedules.add(station, hour, minute, duration, days, once, skip)
                     showScheduleDialog = false
                 },
             )
@@ -445,17 +445,21 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 private fun ScheduleDialog(
     stations: List<StationRef>,
     onDismiss: () -> Unit,
-    onConfirm: (StationRef, Int, Int, Int, Set<DayOfWeek>, LocalDate?) -> Unit,
+    onConfirm: (StationRef, Int, Int, Int, Set<DayOfWeek>, LocalDate?, Set<LocalDate>) -> Unit,
 ) {
     var stationIndex by remember { mutableStateOf(0) }
     var timeText by remember { mutableStateOf("07:30") }
     var durationText by remember { mutableStateOf("60") }
     var days by remember { mutableStateOf(emptySet<DayOfWeek>()) }
     var onceText by remember { mutableStateOf("") }
+    var skipText by remember { mutableStateOf("") }
+    val skipDates = parseDateList(skipText)
+    val skipInvalid = skipDates == null
 
     val parsedTime = parseTime(timeText)
     val duration = durationText.trim().toIntOrNull()
-    val valid = parsedTime != null && duration != null && duration in 5..720 && stations.isNotEmpty()
+    val valid = parsedTime != null && duration != null && duration in 5..720 &&
+        stations.isNotEmpty() && skipDates != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -530,6 +534,20 @@ private fun ScheduleDialog(
                     singleLine = true,
                     isError = onceText.isNotBlank() && parseDate(onceText) == null,
                 )
+                // Ausnahmedaten: Feiertage/Urlaub, an denen der Plan pausiert. Bewusst eine Liste
+                // von Daten statt eines eingebauten Feiertagskalenders — der wäre je Region falsch.
+                OutlinedTextField(
+                    value = skipText,
+                    onValueChange = { skipText = it },
+                    label = { Text("Nicht am (TT.MM.JJJJ, mit Komma, optional)") },
+                    singleLine = true,
+                    isError = skipInvalid,
+                    supportingText = if (skipInvalid) {
+                        { Text("Datum prüfen: TT.MM.JJJJ oder JJJJ-MM-TT") }
+                    } else {
+                        null
+                    },
+                )
             }
         },
         confirmButton = {
@@ -544,12 +562,29 @@ private fun ScheduleDialog(
                         duration ?: 60,
                         days,
                         parseDate(onceText),
+                        skipDates.orEmpty(),
                     )
                 },
             ) { Text("Anlegen") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
+}
+
+/**
+ * Kommagetrennte Datumsliste („25.12.2026, 26.12.2026“) → Menge.
+ *
+ * `null` heißt **ungültig** (nicht „leer“): Ein Tippfehler soll den Dialog blockieren, nicht still
+ * eine Ausnahme verschlucken. Leere Eingabe ist dagegen gültig und ergibt eine leere Menge.
+ */
+private fun parseDateList(text: String): Set<LocalDate>? {
+    if (text.isBlank()) return emptySet()
+    val result = LinkedHashSet<LocalDate>()
+    for (token in text.split(',', ';', ' ').map { it.trim() }.filter { it.isNotEmpty() }) {
+        val date = parseDate(token) ?: return null
+        result += date
+    }
+    return result
 }
 
 /** „31.12.2026“ oder „31.12.“ (laufendes Jahr) → `LocalDate`; `null` bei ungültiger Eingabe. */

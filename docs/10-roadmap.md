@@ -223,11 +223,17 @@ liefert exakt das alte Verhalten.
   Boot-/Update-Rebuild (`ScheduleReceiver`), Aufnahmeende nach der geplanten Dauer
   (`CaptureService` `stopAfterMs`, Grund „Zeitplan beendet“ im Verlauf), Startblockade landet als
   Verlaufseintrag statt im Nichts. Logik getestet (`ScheduleTest`: Wochentage, „heute vorbei“,
-  Mitternacht, JSON, Normalisierung). **Offen:** einmalige Termine mit Datum, Feiertags-Ausnahmen,
-  Zeitpläne direkt aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag, Feiertage.
-  **Einmalige Termine implementiert** (`Schedule.onceDate`): Datum im Dialog („TT.MM.JJJJ“, ISO
-  erlaubt), der Plan schaltet sich nach dem Lauf selbst ab (Wecker weg, Zeile bleibt als „aus“
-  sichtbar) und ignoriert dabei bewusst die Wochentage (`ScheduleTest`).
+  Mitternacht, JSON, Normalisierung). **Einmalige Termine implementiert** (`Schedule.onceDate`):
+  Datum im Dialog („TT.MM.JJJJ“, ISO erlaubt), der Plan schaltet sich nach dem Lauf selbst ab
+  (Wecker weg, Zeile bleibt als „aus“ sichtbar) und ignoriert dabei bewusst die Wochentage
+  (`ScheduleTest`). **Ausnahmedaten implementiert** (`Schedule.skipDates`): Feiertage/Urlaub als
+  Liste von Daten, im Dialog kommagetrennt (ungültige Eingabe blockiert „Anlegen“, statt still
+  verschluckt zu werden); die Zeitrechnung überspringt sie und schaut dafür zwei Wochen voraus,
+  damit eine Woche Urlaub den Plan nicht abschaltet. Fällt ein einmaliger Termin auf einen
+  Ausnahmetag, gibt es **keinen** Ersatztermin (der Nutzer hat genau diesen Tag gemeint). Vier neue
+  Fälle in `ScheduleTest`, Anzeige als „außer 25.12.2026“ in der Zeile. **Offen:** Zeitpläne direkt
+  aus dem Sender-Detail, Verknüpfung Zeitplan → Verlaufseintrag, eingebauter Feiertagskalender
+  (bewusst nicht: je Region falsch).
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,
