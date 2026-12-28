@@ -380,11 +380,11 @@ fun LibraryScreen(
                         )
                     }
                 }
-                // „Keep best copy“: die Verlierer in einem Rutsch löschen (nach Rückfrage).
+                // „Keep best copy“: die Verlierer in einem Rutsch in die Quarantäne (nach Rückfrage).
                 if (state.filter == LibraryFilter.DUPLICATES && state.duplicateCount > 0) {
                     OutlinedButton(onClick = { confirmDeleteDuplicates = true }) {
                         Text(
-                            "Duplikate löschen (${state.duplicateCount})",
+                            "Dubletten aufräumen (${state.duplicateCount})",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -602,18 +602,20 @@ fun LibraryScreen(
     if (confirmDeleteDuplicates) {
         AlertDialog(
             onDismissRequest = { confirmDeleteDuplicates = false },
-            title = { Text("Dubletten löschen?") },
+            title = { Text("Dubletten aufräumen?") },
             text = {
                 Text(
-                    "${state.duplicateCount} gleichnamige Kopien werden gelöscht. Behalten wird je " +
-                        "Titel die bessere Aufnahme (Bitrate, Dauer, Alter) — diese Dateien bleiben.",
+                    "${state.duplicateCount} gleichnamige Kopien wandern in die Quarantäne. Behalten " +
+                        "wird je Titel die bessere Aufnahme (Bitrate, Dauer, Alter) — die anderen " +
+                        "bleiben im Fach „Quarantäne“ und lassen sich mit „Zurückholen“ wieder " +
+                        "hereinnehmen. Gelöscht wird nichts.",
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.deleteDuplicates()
+                    viewModel.quarantineDuplicates()
                     confirmDeleteDuplicates = false
-                }) { Text("Löschen") }
+                }) { Text("Aufräumen") }
             },
             dismissButton = {
                 TextButton(onClick = { confirmDeleteDuplicates = false }) { Text("Abbrechen") }

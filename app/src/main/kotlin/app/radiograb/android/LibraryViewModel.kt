@@ -358,52 +358,53 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     /**
-     * „Keep best copy“ (`docs/10`, M4): alle als Duplikat markierten Dateien löschen.
+     * „Keep best copy“ (`docs/10`, M4): alle als Duplikat markierten Dateien in die **Quarantäne**
+     * verschieben — nicht löschen.
+     *
+     * Warum nicht löschen: Dieselbe Begründung wie beim Einzel-Löschen — eine Maschine entscheidet
+     * hier über Dateien (Bitrate, Dauer, Alter), und genau da irrt sie sich am ehesten (VBR-Kopie,
+     * abgebrochener Mitschnitt). In der Quarantäne kostet ein Fehlgriff Platz, beim Löschen die
+     * Aufnahme. Der Knopf bleibt trotzdem ein Aufräumer: der Bestand ist danach dublettenfrei, die
+     * Verlierer liegen unter `_quarantine/…` und lassen sich mit „Zurückholen“ zurücknehmen.
      *
      * Die Auswahl kommt aus `DuplicateScan` (Bitrate/Dauer/Alter, Kern-Regel `Dedup`) — hier wird
      * nichts nachgeschätzt. Aufgerufen wird das nur nach einer Rückfrage in der Oberfläche.
      */
-    fun deleteDuplicates() {
+    fun quarantineDuplicates() {
         val victims = _state.value.entries.filter { it.copyStatus == DuplicateScan.Status.DUPLICATE }
         if (victims.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val dao = database.recordings()
-            var deleted = 0
-            val gone = mutableSetOf<File>()
-            for (entry in victims) {
-                runCatching { dao.delete(entry.relativePath) }
-                if (runCatching { entry.file.delete() }.getOrDefault(false)) {
-                    deleted++
-                    gone += entry.file
+        if (_state.value.playing in victims.map { it.file }) stop()
+        viewModelScope.launch {
+            val root = recordingsDir()
+            val moved = withContext(Dispatchers.IO) {
+                var count = 0
+                for (entry in victims) {
+                    val outcome = runCatching { Quarantine.quarantine(root, entry.file) }.getOrNull()
+                    if (outcome is Quarantine.Outcome.Moved) {
+                        // Pfad in der Datenbank nachziehen, damit Wiedergabezähler und Export-Zeitpunkt
+                        // den Umzug überleben (gleiche Regel wie beim Einzel-Löschen in die Quarantäne).
+                        val newPath = outcome.to.relativeTo(root).path.replace(File.separatorChar, '/')
+                        runCatching { database.recordings().movePath(entry.relativePath, newPath) }
+                        count++
+                    }
                 }
+                count
             }
-            // Neue Dateiliste heißt neue Gruppen: Bewertung frisch rechnen.
-            val rescanned = _state.value.entries
-                .filterNot { it.file in gone }
-                .let { entries ->
-                    val statuses = DuplicateScan.scan(entries)
-                    entries.map { it.copy(copyStatus = statuses.statusOf(it.relativePath)) }
-                }
+            // Neu einlesen: neue Dateiliste heißt neue Bewertung — die Regel wird nicht nachgebaut.
+            refresh()
             _state.update { state ->
                 state.copy(
-                    entries = rescanned,
-                    filter = if (rescanned.any { it.copyStatus == DuplicateScan.Status.DUPLICATE }) {
-                        state.filter
-                    } else {
-                        LibraryFilter.ALL
-                    },
-                    message = if (deleted > 0) {
-                        "$deleted ${if (deleted == 1) "Dublette" else "Dubletten"} gelöscht"
+                    message = if (moved > 0) {
+                        "$moved ${if (moved == 1) "Dublette" else "Dubletten"} in die Quarantäne " +
+                            "verschoben (rückholbar)"
                     } else {
                         null
                     },
-                    error = if (deleted < victims.size) {
-                        "Einige Dateien konnten nicht gelöscht werden."
+                    error = if (moved < victims.size) {
+                        "Einige Dateien konnten nicht verschoben werden."
                     } else {
                         null
                     },
-                    playing = if (state.playing in gone) null else state.playing,
-                    isPlaying = if (state.playing in gone) false else state.isPlaying,
                 )
             }
         }
