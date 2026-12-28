@@ -1,8 +1,10 @@
 package app.radiograb.android
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.radiograb.capture.StationRef
+import app.radiograb.catalog.CatalogCache
 import app.radiograb.catalog.CatalogException
 import app.radiograb.catalog.CatalogStation
 import app.radiograb.catalog.RadioBrowserClient
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Senderkatalog im UI (M2): Suche nach Name, Ergebnisliste mit Codec/Bitrate/Land.
@@ -23,10 +26,18 @@ import kotlinx.coroutines.withContext
  * Anfrage läuft deshalb in `Dispatchers.IO`. Die Suche bricht die vorherige ab, damit schnelles
  * Tippen keine Antworten überholt; das Rate-Limit des Katalogs (1 Anfrage/s) hält der Client
  * selbst ein.
+ *
+ * Suchen werden **zehn Minuten** zwischengespeichert (`CatalogCache`): Tippfehler korrigieren oder
+ * zwischen zwei Filtern wechseln kostet dann kein Netz. Ein Fehlversuch landet nie im Cache, damit
+ * ein kurzer Ausfall nicht zehn Minuten nachwirkt.
  */
-class StationViewModel(
-    private val catalog: RadioBrowserClient = RadioBrowserClient(),
-) : ViewModel() {
+class StationViewModel @JvmOverloads constructor(
+    application: Application,
+    private val catalog: RadioBrowserClient = RadioBrowserClient(
+        // Cache-Datei im privaten App-Ordner; 10 Minuten TTL (`CatalogCache`).
+        cache = CatalogCache(File(application.filesDir, CACHE_FILE)),
+    ),
+) : AndroidViewModel(application) {
 
     data class UiState(
         val query: String = "",
@@ -122,5 +133,10 @@ class StationViewModel(
         /** Katalog-Eintrag → das, was der Aufnahmedienst braucht. */
         fun toStationRef(station: CatalogStation): StationRef =
             StationRef(uuid = station.uuid, name = station.name, streamUrl = station.streamUrl)
+    }
+
+    private companion object {
+        /** Ablage im privaten App-Ordner — kein Zugriff für andere Apps. */
+        const val CACHE_FILE = "catalog-cache.txt"
     }
 }

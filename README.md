@@ -151,6 +151,9 @@ Was die App in diesem Schnitt kann:
   `dataSync`-Dienstes mit 6-Stunden-Budget läuft die Aufnahme als *lange Aufnahme* (user-initiated
   Job); die Karte zeigt, welcher Weg genommen wurde, und ein nicht angenommener Job fällt sichtbar
   auf den Dienst zurück.
+  **Katalog-Suche mit Kurzzeit-Cache** (10 Minuten, dateibasiert): Tippfehler korrigieren oder
+  zwischen Filtern wechseln kostet kein Netz; Fehlversuche werden nie gespeichert, damit ein kurzer
+  Ausfall nicht nachwirkt.
   **Sender-Detail** („Info“): Codec, Bitrate, HLS-Kennzeichnung, Land/Sprache/Tags, Aufrufe,
   Stimmen und Homepage — mit Warnung, wenn der Katalog den Sender zuletzt nicht erreicht hat.
   HLS-Sender lassen sich **live hören** (media3-HLS-Modul), aber nicht aufnehmen: Der Knopf sagt
