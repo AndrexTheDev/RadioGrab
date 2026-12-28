@@ -62,5 +62,6 @@ object ZipExport {
             .toList()
     }
 
-    private val INCLUDED_EXTENSIONS = setOf("mp3", "cue", "json")
+    /** Was mit ausgeliefert wird: Audio, Cue-Sheet, Titelliste (JSON). */
+    val INCLUDED_EXTENSIONS = setOf("mp3", "cue", "json")
 }

@@ -37,6 +37,9 @@ class LanServerHttpTest {
         File(root, "tag").resolve("13-45 Test - Titel.mp3")
             .writeBytes(ByteArray(64) { (it + 1).toByte() })
         File(root, "tag").resolve("13-45 Test - Titel.cue").writeText("TITLE \"x\"")
+        // Ein Tagesordner für ZIP-je-Tag, M3U und Manifest.
+        File(root, "2026-12-26").mkdirs()
+        File(root, "2026-12-26").resolve("20-00 Test - Show.mp3").writeBytes(ByteArray(16) { 7 })
         port = freePort()
         server = LanServer(root = root, port = port, workDir = File(temp.root, "zip"))
         server.start()
@@ -91,6 +94,58 @@ class LanServerHttpTest {
             }
         }
         return bytes.size to bytes.size
+    }
+
+    @Test
+    fun `ZIP je Tag enthaelt nur diesen Tag`() {
+        val (headers, body) = request("GET /zip/2026-12-26 HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        assertTrue(headers.getValue("__status").startsWith("HTTP/1.1 200"))
+        assertTrue(
+            "Dateiname je Tag: ${headers["content-disposition"]}",
+            headers["content-disposition"].orEmpty().contains("RadioGrab-2026-12-26.zip"),
+        )
+        val entries = mutableListOf<String>()
+        ZipInputStream(body.inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries += entry.name
+            }
+        }
+        assertEquals(listOf("2026-12-26/20-00 Test - Show.mp3"), entries)
+    }
+
+    @Test
+    fun `unbekannter Tag ist 404, nicht ein leeres Archiv`() {
+        val (zip, _) = request("GET /zip/2026-01-01 HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        assertTrue(zip.getValue("__status").startsWith("HTTP/1.1 404"))
+        val (m3u, _) = request("GET /day/2026-01-01.m3u HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        assertTrue(m3u.getValue("__status").startsWith("HTTP/1.1 404"))
+    }
+
+    @Test
+    fun `M3U je Tag mit absoluten Adressen`() {
+        val (headers, body) = request("GET /day/2026-12-26.m3u HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        assertTrue(headers.getValue("__status").startsWith("HTTP/1.1 200"))
+        assertTrue("Typ: ${headers["content-type"]}", headers["content-type"].orEmpty().startsWith("audio/x-mpegurl"))
+        val text = String(body, Charsets.UTF_8)
+        assertTrue("#EXTM3U fehlt: $text", text.startsWith("#EXTM3U"))
+        assertTrue("Adresse absolut: $text", text.contains("http://"))
+        assertTrue("Datei in der Liste: $text", text.contains("20-00%20Test%20-%20Show.mp3"))
+    }
+
+    @Test
+    fun `Manifest und Tagesuebersicht auf der Startseite`() {
+        val (headers, body) = request("GET /manifest.json HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        assertTrue(headers.getValue("__status").startsWith("HTTP/1.1 200"))
+        assertTrue(headers.getValue("content-type").startsWith("application/json"))
+        val json = String(body, Charsets.UTF_8)
+        assertTrue("Tag im Manifest: $json", json.contains("\"date\":\"2026-12-26\""))
+
+        val (_, indexBody) = request("GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        val html = String(indexBody, Charsets.UTF_8)
+        assertTrue("Tagesliste: $html", html.contains("Nach Tag"))
+        assertTrue("ZIP-Link je Tag", html.contains("/zip/2026-12-26"))
+        assertTrue("M3U-Link je Tag", html.contains("/day/2026-12-26.m3u"))
     }
 
     @Test

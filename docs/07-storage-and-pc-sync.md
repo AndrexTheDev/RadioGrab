@@ -118,7 +118,13 @@ ohne passenden Code mit `401` — geprüft **vor** der Pfadauflösung, damit auc
 Datei nicht verraten wird. Der Code darf in der Adresse stehen (`…?t=CODE`) oder als Kopfzeile
 `X-RadioGrab-Token` kommen; die Adresse in der Bibliothek enthält ihn bereits, und die Links der
 Dateiliste tragen ihn mit (sonst wäre jeder Klick ein `401`). Verglichen wird über
-`MessageDigest.isEqual` (kein früher Abbruch). Offen: QR-Code, ZIP je Tag.
+`MessageDigest.isEqual` (kein früher Abbruch).
+**Tagesweise Auslieferung implementiert** (`DayExport`): `/zip/<tag>` (Archiv nur dieses Tages, Datei
+`RadioGrab-<tag>.zip`), `/day/<tag>.m3u` (Playlist mit **absoluten** Adressen — ein PC-Player, der die
+Liste als Datei bekommt, kann relative Pfade nicht auflösen; Beschriftung ist der Dateiname, es werden
+keine Titel geraten; Cue/JSON bleiben draußen) und `/manifest.json` (Tage mit Datei- und Bytezahl,
+von Hand geschrieben — der Kern hat bewusst keinen JSON-Encoder). Die Startseite listet die Tage mit
+ZIP- und M3U-Link; ein unbekannter Tag ist `404` und kein leeres Archiv. Offen: QR-Code.
 
 ## 3. SAF-Auto-Export (der „Cloud ohne Cloud“-Trick)
 
