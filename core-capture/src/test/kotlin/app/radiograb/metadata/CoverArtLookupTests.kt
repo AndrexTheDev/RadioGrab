@@ -120,7 +120,8 @@ object CoverArtLookupTests {
                 val lookup = lookupOn(server, slept2)
                 lookup.lookup("Miles Davis", "So What")
                 lookup.lookup("Bill Evans", "Waltz for Debby")
-                T.check(slept2.isNotEmpty(), "zweite Suche wartet: $slept2")
+                // Genau eine Wartezeit für die zweite Suche — das Archiv danach nicht noch einmal.
+                T.eq(slept2, listOf(1_000L), "zweite Suche wartet genau einmal: $slept2")
             }
         }
 

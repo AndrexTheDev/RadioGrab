@@ -71,7 +71,7 @@ class CoverArtLookup(
         val searchUrl = "$musicBrainzBase/ws/2/recording?query=" +
             URLEncoder.encode(query, "UTF-8") + "&fmt=json&limit=3"
 
-        val search = call(searchUrl)
+        val search = call(searchUrl, throttle = true)
         val recording = Json.parse(search).array("recordings").orEmpty().firstOrNull() ?: return null
         val releaseGroupId = recording.array("releases").orEmpty()
             .mapNotNull { it.objectOrNull("release-group")?.string("id") }
@@ -79,7 +79,7 @@ class CoverArtLookup(
             ?: return null
 
         // Erst jetzt das Archiv fragen — ohne Release-Gruppe gäbe es dort nichts.
-        val archive = call("$coverArtBase/release-group/$releaseGroupId")
+        val archive = call("$coverArtBase/release-group/$releaseGroupId", throttle = false)
         val images = Json.parse(archive).array("images").orEmpty()
         val imageUrl = images.asSequence()
             .mapNotNull { image ->
@@ -100,10 +100,14 @@ class CoverArtLookup(
         )
     }
 
-    /** MusicBrainz-Anfrage mit Taktbegrenzung; das Archiv wird nicht gedrosselt (andere Regeln). */
-    private fun call(url: String): String {
-        val isMusicBrainz = url.startsWith(musicBrainzBase)
-        if (isMusicBrainz) {
+    /**
+     * Eine Anfrage; nur die MusicBrainz-Suche wird gedrosselt, das Archiv nicht (andere Regeln).
+     *
+     * Die Drosselung hängt bewusst am Aufrufer und **nicht** an der URL: sonst würde ein Test oder
+     * eine Umleitung, die beide Dienste auf denselben Host legt, das Archiv mitbremsen.
+     */
+    private fun call(url: String, throttle: Boolean): String {
+        if (throttle) {
             val wait = minIntervalMs - (clock() - lastRequestAt)
             if (lastRequestAt != Long.MIN_VALUE && wait > 0) sleeper(wait)
             lastRequestAt = clock()
