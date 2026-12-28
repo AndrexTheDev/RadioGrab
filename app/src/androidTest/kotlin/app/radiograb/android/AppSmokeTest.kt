@@ -2,7 +2,6 @@ package app.radiograb.android
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -54,23 +53,23 @@ class AppSmokeTest {
     fun app_startet_und_zeigt_alle_vier_bereiche() {
         // Der Start-Tab ist „Aufnehmen“; die Navigationsleiste trägt alle vier Beschriftungen.
         //
-        // `onAllNodesWithText(...).onFirst()`: Wörter wie „Aufnehmen“ stehen mehrfach auf dem
+        // `onAllNodesWithText(...)[0]`: Wörter wie „Aufnehmen“ stehen mehrfach auf dem
         // Schirm (Tab, Knopf, Überschrift) — `onNodeWithText` würde an der Mehrdeutigkeit scheitern.
         waitFor("Aufnehmen")
-        rule.onAllNodesWithText("Aufnehmen").onFirst().assertIsDisplayed()
-        rule.onAllNodesWithText("Live").onFirst().assertIsDisplayed()
-        rule.onAllNodesWithText("Bibliothek").onFirst().assertIsDisplayed()
-        rule.onAllNodesWithText("Einstellungen").onFirst().assertIsDisplayed()
+        rule.onAllNodesWithText("Aufnehmen")[0].assertIsDisplayed()
+        rule.onAllNodesWithText("Live")[0].assertIsDisplayed()
+        rule.onAllNodesWithText("Bibliothek")[0].assertIsDisplayed()
+        rule.onAllNodesWithText("Einstellungen")[0].assertIsDisplayed()
     }
 
     @Test
     fun einstellungen_lassen_sich_oeffnen() {
         waitFor("Einstellungen")
-        rule.onAllNodesWithText("Einstellungen").onFirst().performClick()
+        rule.onAllNodesWithText("Einstellungen")[0].performClick()
         // Ein Abschnittstitel, der nur in den Einstellungen existiert (`SectionTitle`) — die Liste
         // ist scrollbar, deshalb `assertExists` statt `assertIsDisplayed`.
         waitFor("Zeitpläne")
-        rule.onAllNodesWithText("Zeitpläne").onFirst().assertExists()
+        rule.onAllNodesWithText("Zeitpläne")[0].assertExists()
         // Ganz oben steht „Schnitt“ — sichtbar ohne Scrollen.
         rule.onNodeWithText("Schnitt").assertIsDisplayed()
     }
@@ -78,8 +77,8 @@ class AppSmokeTest {
     @Test
     fun bibliothek_zeigt_ihre_filterleiste() {
         waitFor("Bibliothek")
-        rule.onAllNodesWithText("Bibliothek").onFirst().performClick()
+        rule.onAllNodesWithText("Bibliothek")[0].performClick()
         waitFor("Aktualisieren")
-        rule.onAllNodesWithText("Aktualisieren").onFirst().assertIsDisplayed()
+        rule.onAllNodesWithText("Aktualisieren")[0].assertIsDisplayed()
     }
 }
