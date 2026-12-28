@@ -192,10 +192,10 @@ jobs:
               # Der Emulator lebt nur hier: logcat muss VOR dem Ende dieses Schritts gelesen werden,
               # sonst ist der Absturzgrund weg. Als Annotation, weil das Log im Blob-Storage liegt.
               echo "::error::Instrumented-Tests rot (Exit $status)"
-              adb logcat -d -b crash 2>/dev/null | tail -30 | sed 's/%/%25/g' \
-                | while IFS= read -r line; do echo "::error::$line"; done
-              adb logcat -d -t 4000 2>/dev/null | grep -iE "FATAL|AndroidRuntime|radiograb" | tail -30 \
-                | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error::$line"; done
+              crash=$(adb logcat -d -b crash 2>/dev/null | tail -12 | tr "\n" " " | tr -s " " | cut -c1-600 | sed "s/%/%25/g")
+              echo "::error::logcat crash: $crash"
+              excerpt=$(adb logcat -d -t 4000 2>/dev/null | grep -iE "FATAL|AndroidRuntime|radiograb" | tail -8 | tr "\n" " " | tr -s " " | cut -c1-600 | sed "s/%/%25/g")
+              echo "::error::logcat Auszug: $excerpt"
             fi
             exit $status
 
@@ -234,26 +234,25 @@ jobs:
               sys.exit(1)
           PY
 
-      # Ohne diesen Schritt bleibt bei einem roten Lauf nur „No compose hierarchies“ — der Grund
-      # (Absturz beim Start, fehlende Berechtigung) steht ausschließlich in logcat.
+      # GitHub behält nur wenige Annotationen pro Lauf — also **eine** kompakte Meldung mit dem
+      # Wichtigsten: Fehlerzeilen der Test-XML und der rote Gradle-Schritt. logcat steht schon in der
+      # Annotation aus dem Emulator-Schritt (dort lebt das Gerät noch).
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
-          annotate() {
-            sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do echo "::error::$line"; done
-          }
-          # logcat wird im Emulator-Schritt gelesen (der Emulator lebt hier nicht mehr).
-          for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -10); do
-            grep -h -A6 '<failure' "$xml" | head -40 | annotate
+          digest=""
+          for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -5); do
+            hits=$(grep -h -A3 '<failure' "$xml" | head -8 | tr '\n' ' ' | tr -s ' ')
+            [ -n "$hits" ] && digest="$digest ### $(basename "$xml"): $(printf '%s' "$hits" | cut -c1-400)"
           done
           if [ -f gradle-connected.log ]; then
-            grep -nE "FAILED|What went wrong|Caused by|error:|Exception|No connected devices|Unresolved" -A2 gradle-connected.log \
-              | head -80 | annotate
-            echo "--- letzte Zeilen ---" | annotate
-            tail -40 gradle-connected.log | annotate
+            hits=$(grep -nE "FAILED|What went wrong|Caused by|error:|Exception|No connected devices|Unresolved" -A2 gradle-connected.log | head -8)
+            digest="$digest ### gradle: $(printf '%s' "$hits" | tr '\n' ' ' | tr -s ' ' | cut -c1-450)"
           else
-            echo "gradle-connected.log fehlt — das Skript kam nicht bis Gradle" | annotate
+            digest="$digest ### gradle-connected.log fehlt (Skript kam nicht bis Gradle)"
           fi
+          [ -n "$digest" ] || digest="kein Befund in XML/Gradle-Log"
+          echo "::error::$(printf '%s' "$digest" | cut -c1-1100 | sed -e 's/%/%25/g' -e 's/\r//g')"
 
       - name: Berichte (immer)
         if: always()
