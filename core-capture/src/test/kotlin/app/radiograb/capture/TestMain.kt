@@ -29,7 +29,6 @@ fun main() {
     app.radiograb.catalog.StationQualityTests.register()
     app.radiograb.catalog.CatalogCacheTests.register()
     app.radiograb.metadata.MetadataTests.register()
-    app.radiograb.metadata.CoverArtLookupTests.register()
     app.radiograb.recovery.RecoveryTests.register()
     app.radiograb.recovery.QuarantineTests.register()
     SilenceTests.register()

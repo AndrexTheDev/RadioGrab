@@ -15,8 +15,8 @@ import app.radiograb.capture.StreamOpener
 import app.radiograb.capture.TrackInfo
 import app.radiograb.capture.TrackNaming
 import app.radiograb.metadata.ConnectorRegistry
-import app.radiograb.metadata.CoverArtLookup
 import app.radiograb.metadata.CoverStore
+import app.radiograb.metadata.MusicBrainzClient
 import app.radiograb.metadata.NowPlaying
 import app.radiograb.metadata.NowPlayingService
 import java.io.File
@@ -74,8 +74,12 @@ class CaptureRunner(
     private var stationApi: NowPlayingService? = null
     private var coverStore: CoverStore? = null
 
-    /** Cover-Suche über MusicBrainz — nur wenn der Nutzer sie eingeschaltet hat (`docs/05` § 7.3). */
-    private var coverLookup: CoverArtLookup? = null
+    /**
+     * MusicBrainz als Cover-Rückfallebene — nur wenn der Nutzer sie eingeschaltet hat
+     * (`docs/05` § 7.3). Kein zweiter Client: Suche, Takt und `User-Agent` liegen in
+     * [MusicBrainzClient], damit es genau eine MusicBrainz-Implementierung gibt.
+     */
+    private var musicBrainz: MusicBrainzClient? = null
 
     /**
      * `true`, wenn die Sitzung **nicht** sauber zu Ende ging (Zeitbudget, Prozess-Kill, harter
@@ -128,7 +132,7 @@ class CaptureRunner(
         val api: NowPlayingService? =
             if (settings.state.value.useStationApi) NowPlayingService(nowPlayingRegistry) else null
         stationApi = api
-        coverLookup = if (settings.state.value.useCoverLookup) CoverArtLookup() else null
+        musicBrainz = if (settings.state.value.useCoverLookup) MusicBrainzClient() else null
 
         val nowPlaying: ((TrackInfo) -> NowPlaying?)? = if (api != null) {
             val provider: (TrackInfo) -> NowPlaying? = { _ -> api.fetch(target) }
@@ -298,7 +302,7 @@ class CaptureRunner(
         val current = station ?: return
         val store = coverStore ?: return
         val api = stationApi
-        val lookup = coverLookup
+        val musicBrainz = this.musicBrainz
         runCatching {
             backgroundExecutor.execute {
                 // Erst die Stations-API (sie weiß, was gerade läuft), dann — falls eingeschaltet —
@@ -306,7 +310,7 @@ class CaptureRunner(
                 val fromStation = api?.let { service ->
                     runCatching { service.fetch(current) }.getOrNull()?.coverUrl?.takeIf { it.isNotBlank() }
                 }
-                val url = fromStation ?: lookupCover(lookup, info) ?: return@execute
+                val url = fromStation ?: lookupCover(musicBrainz, info) ?: return@execute
                 currentCoverUrl = url
                 // Zweiter Aufruf trifft den Cache — pro Cover also genau ein Download.
                 val raw = runCatching { store.fetch(url) }.getOrNull() ?: return@execute
@@ -321,11 +325,11 @@ class CaptureRunner(
      * MusicBrainz-Suche für den laufenden Titel; `null`, wenn sie aus ist, kein Titel bekannt ist
      * oder nichts gefunden wurde. Fehler bleiben hier — ein fehlendes Cover ist kein Aufnahmefehler.
      */
-    private fun lookupCover(lookup: CoverArtLookup?, info: TrackInfo?): String? {
-        if (lookup == null || info == null) return null
+    private fun lookupCover(musicBrainz: MusicBrainzClient?, info: TrackInfo?): String? {
+        if (musicBrainz == null || info == null) return null
         val artist = info.parsed?.artist
-        val title = info.parsed?.title ?: info.rawTitle
-        return runCatching { lookup.lookup(artist, title)?.imageUrl }.getOrNull()
+        val title = info.parsed?.title ?: info.rawTitle ?: return null
+        return runCatching { musicBrainz.coverFor(title, artist) }.getOrNull()
     }
 
     /** Nur aus dem Cache — hier darf **kein** Netzverkehr entstehen (läuft im Aufnahme-Thread). */

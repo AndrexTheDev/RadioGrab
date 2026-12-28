@@ -453,6 +453,59 @@ object MetadataTests {
             T.check(waits.first() > 900, "etwa eine Sekunde (${waits.first()} ms)")
         }
 
+        T.test("musicbrainz: Cover-Kette — erst die Suche, dann das Archiv; ohne Release nur die Suche") {
+            val searchBody = """
+                {"recordings":[{"id":"rec-1","score":"95","title":"So What",
+                  "artist-credit":[{"name":"Miles Davis"}],
+                  "releases":[{"id":"rel-album","title":"Kind of Blue","status":"Official",
+                               "release-group":{"primary-type":"Album","first-release-date":"1959-08-17"}}]}]}
+            """.trimIndent()
+            val coverBody = """
+                {"images":[{"image":"https://cover.example/full.jpg",
+                            "thumbnails":{"large":"https://cover.example/500.jpg"}}]}
+            """.trimIndent()
+            server(json(searchBody), json(coverBody)).use { srv ->
+                val client = MusicBrainzClient(
+                    http = HttpTextClient(), rateLimiter = null,
+                    baseUrl = srv.baseUrl, coverArtBaseUrl = srv.baseUrl,
+                )
+                T.eq(
+                    client.coverFor("So What", "Miles Davis"),
+                    "https://cover.example/500.jpg",
+                    "Cover aus der Kette",
+                )
+                val paths = srv.requestPaths()
+                T.eq(paths.size, 2, "zwei Anfragen (${paths})")
+                T.check(paths[0].startsWith("/ws/2/recording/?query="), "erst die Suche: ${paths[0]}")
+                T.eq(paths[1], "/release/rel-album", "dann das Archiv")
+            }
+            // Ohne `release` in der Antwort gäbe es im Archiv nichts zu holen — also nicht fragen.
+            val noRelease = """
+                {"recordings":[{"id":"rec-2","score":"95","title":"So What",
+                  "artist-credit":[{"name":"Miles Davis"}]}]}
+            """.trimIndent()
+            server(json(noRelease)).use { srv ->
+                val client = MusicBrainzClient(
+                    http = HttpTextClient(), rateLimiter = null,
+                    baseUrl = srv.baseUrl, coverArtBaseUrl = srv.baseUrl,
+                )
+                T.eq(client.coverFor("So What", "Miles Davis"), null, "kein Cover ohne Release")
+                T.eq(srv.requestPaths().size, 1, "nur die Suche: ${srv.requestPaths()}")
+            }
+        }
+
+        T.test("musicbrainz: ohne Titel keine Cover-Anfrage") {
+            server(json("""{"recordings":[]}""")).use { srv ->
+                val client = MusicBrainzClient(
+                    http = HttpTextClient(), rateLimiter = null,
+                    baseUrl = srv.baseUrl, coverArtBaseUrl = srv.baseUrl,
+                )
+                T.eq(client.coverFor("   ", "Miles Davis"), null, "leerer Titel")
+                T.eq(client.coverFor("", null), null, "ganz leer")
+                T.eq(srv.requestPaths().size, 0, "keine Anfrage: ${srv.requestPaths()}")
+            }
+        }
+
         // ---------------------------------------------------------------- Confidence
 
         T.test("confidence: Formel aus docs/05 § 10 und Needs-Review-Schwelle") {

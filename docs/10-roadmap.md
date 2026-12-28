@@ -121,16 +121,19 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
 * **Cover-Kette in der App (implementiert):** Vorladen beim Titelwechsel, `CoverEncoder`
   (500 px / ≤ 48 kB, JPEG-Qualität stufenweise), Einbetten als `APIC` aus dem Cache, Anzeige als
   Thumbnail in der Bibliothek; zu große Bilder werden weggelassen statt die Aufnahme zu
-  gefährden (`docs/05` § 7.3). **MusicBrainz/Cover-Art-Archive implementiert**
-  (`metadata/CoverArtLookup`): Suchanfrage an `/ws/2/recording` (Lucene, Interpret + Titel),
-  Release-Gruppe aus der Antwort, dann `coverartarchive.org/release-group/<id>` und die 500-px-
-  Adresse (kleiner als das Original, groß genug für den Tag). MusicBrainz-Takt 1 Anfrage/s mit
-  aussagekräftigem `User-Agent` (sonst sperrt der Dienst), das Archiv wird nicht gedrosselt; ohne
-  Release-Gruppe wird gar nicht erst gefragt; alle Fehler enden in `null` — eine Aufnahme scheitert
-  nie an einem fehlenden Cover. In der App **Standard aus** (`SettingsRepository.useCoverLookup`),
-  weil dabei Interpret und Titel das Gerät verlassen; als Rückfallebene hinter der Stations-API im
-  `CaptureRunner`. Fünf Fälle in `CoverArtLookupTests` gegen einen echten Socket. **Offen:** Skalieren auf
-  600×600 als Standard (heute 500 px wegen der 64-kB-Reserve).
+  gefährden (`docs/05` § 7.3). **MusicBrainz/Cover-Art-Archive implementiert** — und zwar
+  **einmal**, in `MusicBrainzClient.coverFor(title, artist)`: Suche, dann die 500-px-Adresse aus dem
+  Archiv. Ein erster Anlauf hatte dafür einen zweiten Client (`CoverArtLookup`) gebaut; der ist
+  wieder entfallen, weil zwei Suchabfragen, zwei `User-Agent`-Konstanten und zwei Bremsen
+  zwangsläufig auseinanderlaufen. Jetzt gilt: Takt über den gemeinsamen `HostRateLimiter`
+  (musicbrainz.org **und** coverartarchive.org je 1 Anfrage/s), `score ≥ 80` und Artist-Ähnlichkeit
+  wie bei den Tags, ohne `release` in der Antwort wird das Archiv **gar nicht** gefragt, und alle
+  Fehler enden in `null` — eine Aufnahme scheitert nie an einem fehlenden Cover. In der App
+  **Standard aus** (`SettingsRepository.useCoverLookup`), weil dabei Interpret und Titel das Gerät
+  verlassen; als Rückfallebene hinter der Stations-API im `CaptureRunner`. Fälle in
+  `MetadataTests` (Kette, kein Release ⇒ keine zweite Anfrage, leerer Titel ⇒ keine Anfrage,
+  404 = kein Cover, Takt). **Offen:** Skalieren auf 600×600 als Standard (heute 500 px wegen der
+  64-kB-Reserve).
 * Confidence (`Confidence.score`, Formel Kap. 05 § 10) und Dedup/Qualitätswahl (`Dedup`) sind
   implementiert. **„Needs review“ implementiert** (`ReviewHeuristic`): Die Zahl aus dem Kern landet
   bewusst nicht im Tag, deshalb bewertet die Bibliothek beim Einlesen das Ergebnis (kein Tag, kein
