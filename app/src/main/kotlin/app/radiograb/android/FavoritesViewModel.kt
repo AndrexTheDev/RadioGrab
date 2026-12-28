@@ -54,6 +54,23 @@ class FavoritesViewModel(application: Application) : AndroidViewModel(applicatio
         prefs.edit().putString(KEY, StationJson.encodeList(next)).apply()
     }
 
+    /**
+     * Mehrere Sender auf einmal (Senderlisten-Import, `StationPlaylistImport`).
+     *
+     * @return wie viele neu dazukamen — Dubletten und bereits vorhandene Sender zählen nicht.
+     */
+    fun addAll(stations: List<StationRef>): Int {
+        if (stations.isEmpty()) return 0
+        val current = _favorites.value
+        val known = current.mapTo(HashSet()) { it.streamUrl }
+        val fresh = stations.filter { known.add(it.streamUrl) }
+        if (fresh.isEmpty()) return 0
+        val next = (current + fresh).takeLast(MAX_ENTRIES)
+        _favorites.value = next
+        prefs.edit().putString(KEY, StationJson.encodeList(next)).apply()
+        return fresh.size
+    }
+
     private fun load(): List<StationRef> = StationJson.decodeList(prefs.getString(KEY, null))
 
     companion object {

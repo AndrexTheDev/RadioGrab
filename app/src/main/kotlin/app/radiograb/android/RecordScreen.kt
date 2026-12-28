@@ -2,6 +2,9 @@
 
 package app.radiograb.android
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,6 +84,32 @@ fun RecordScreen(
     var showCustom by rememberSaveable { mutableStateOf(false) }
     var customNotice by remember { mutableStateOf<String?>(null) }
     var resolving by remember { mutableStateOf(false) }
+    var importNotice by remember { mutableStateOf<String?>(null) }
+
+    // Senderliste aus einer Datei (m3u/m3u8/pls) übernehmen — Lesen und Parsen sind getrennt
+    // (StationImport liest, StationPlaylistImport im Kern parst).
+    val pickPlaylist = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val parsed = StationImport.read(context, uri)
+        importNotice = when {
+            parsed == null -> "Datei nicht lesbar (zu groß oder kein Zugriff)."
+            parsed.hls -> "Das ist ein HLS-Manifest (Segmentliste), keine Senderliste."
+            parsed.stations.isEmpty() ->
+                "Keine Sender gefunden (${parsed.skipped} Zeilen ohne http(s)-Adresse)."
+            else -> {
+                val added = favorites.addAll(parsed.stations)
+                buildString {
+                    append("$added Sender übernommen")
+                    if (parsed.duplicates > 0) append(", ${parsed.duplicates} doppelt")
+                    if (parsed.skipped > 0) append(", ${parsed.skipped} übersprungen")
+                    if (parsed.truncated > 0) append(", ${parsed.truncated} über der Grenze")
+                    append(".")
+                }
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
 
     // Beim ersten Anzeigen beliebte Sender laden; scheitert das, bleiben Favoriten und Beispiele.
@@ -162,9 +191,16 @@ fun RecordScreen(
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(onClick = { showCustom = true; customNotice = null }) { Text("Eigene URL") }
+            OutlinedButton(onClick = { importNotice = null; pickPlaylist.launch(StationImport.MIME_TYPES) }) {
+                Text("Liste")
+            }
         }
 
         customNotice?.let { note ->
+            Text(note, style = MaterialTheme.typography.bodySmall)
+        }
+
+        importNotice?.let { note ->
             Text(note, style = MaterialTheme.typography.bodySmall)
         }
 
