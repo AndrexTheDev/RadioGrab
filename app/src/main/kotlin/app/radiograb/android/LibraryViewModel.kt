@@ -14,6 +14,7 @@ import app.radiograb.capture.TagMetadata
 import app.radiograb.capture.TagRewriter
 import app.radiograb.json.Json
 import app.radiograb.json.JsonValue
+import app.radiograb.recovery.Quarantine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -66,6 +67,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val exportedAtMs: Long? = null,
         /** Aus der Datenbank: wie oft gehört. */
         val playCount: Int = 0,
+        /** Liegt die Datei in `_quarantine` (absichtlich aus dem Bestand genommen)? */
+        val quarantined: Boolean = false,
         /** Aus der Datenbank: „bitte prüfen“ (niedrige Confidence, kaputter Tag). */
         val needsReview: Boolean = false,
         /** Aus der Datenbank: letzte Wiedergabeposition (0 = von vorn). */
@@ -143,6 +146,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         val reviewCount: Int get() = entries.count { it.needsReview }
 
         val duplicateCount: Int get() = entries.count { it.copyStatus == DuplicateScan.Status.DUPLICATE }
+
+        /** Wie viele Aufnahmen in Quarantäne liegen (eigenes Fach in der Bibliothek). */
+        val quarantineCount: Int get() = entries.count { it.quarantined }
     }
 
     private val _state = MutableStateFlow(UiState())
@@ -489,6 +495,62 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    // ---------------------------------------------------------------- Quarantäne
+
+    /**
+     * Verschiebt eine Aufnahme nach `_quarantine` (`Quarantine` im Kern) statt sie zu löschen.
+     *
+     * Gedacht für den Fall „Datei ist kaputt oder falsch beschriftet, aber ich will sie nicht
+     * verlieren“: Der Eintrag verschwindet aus dem Bestand, bleibt aber im Fach „Quarantäne“ mit
+     * „Zurückholen“ erreichbar. Wiedergabezähler und Export-Zeitpunkt wandern mit (DAO-Pfad wird
+     * umgeschrieben), damit ein Umzug keine Historie kostet.
+     */
+    fun quarantine(entry: Entry) {
+        moveInLibrary(entry) { Quarantine.quarantine(it, entry.file) }
+    }
+
+    /** Holt eine Aufnahme aus der Quarantäne an ihren ursprünglichen Platz zurück. */
+    fun restore(entry: Entry) {
+        moveInLibrary(entry) { Quarantine.restore(it, entry.file) }
+    }
+
+    private fun moveInLibrary(
+        entry: Entry,
+        move: (File) -> Quarantine.Outcome,
+    ) {
+        if (_state.value.playing == entry.file) stop()
+        viewModelScope.launch {
+            val root = recordingsDir()
+            val outcome = withContext(Dispatchers.IO) { runCatching { move(root) }.getOrElse {
+                // E/A-Fehler beim Verschieben sind hier kein Absturz, sondern eine Meldung.
+                Quarantine.Outcome.Refused("Verschieben fehlgeschlagen: ${it.message}")
+            } }
+            when (outcome) {
+                is Quarantine.Outcome.Refused -> _state.update { it.copy(error = outcome.reason) }
+                is Quarantine.Outcome.Moved -> {
+                    val moved = outcome.to
+                    val newPath = moved.relativeTo(root).path.replace(File.separatorChar, '/')
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            database.recordings().movePath(entry.relativePath, newPath)
+                        }
+                    }
+                    _state.update {
+                        it.copy(
+                            error = null,
+                            message = if (entry.quarantined) {
+                                "Zurückgeholt: ${moved.name}"
+                            } else {
+                                "In Quarantäne: ${moved.name}"
+                            },
+                        )
+                    }
+                    refresh()
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- Export (Musikordner)
 
     /** Exportiert einzelne Einträge — oder mit `exportAll()` die ganze Bibliothek. */
@@ -578,6 +640,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                         tags = tags,
                         showTitle = tracklist?.showTitle,
                         chapters = tracklist?.chapters ?: emptyList(),
+                        quarantined = file.relativeTo(dir).path
+                            .replace(File.separatorChar, '/')
+                            .startsWith(Quarantine.FOLDER + "/"),
                         needsReview = ReviewHeuristic.assess(tags, tags?.station),
                         bitrateKbps = probe?.bitrateKbps ?: 0,
                         durationMs = probe?.estimateDurationMs(file.length()) ?: 0,

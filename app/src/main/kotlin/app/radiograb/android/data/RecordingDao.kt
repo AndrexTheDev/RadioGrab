@@ -51,6 +51,14 @@ interface RecordingDao {
     @Query("DELETE FROM recordings WHERE path IN (:paths)")
     suspend fun deletePaths(paths: List<String>)
 
+    /**
+     * Pfad umschreiben, ohne die Zeile zu verlieren — beim Verschieben in die Quarantäne und
+     * wieder zurück. Sonst würde der nächste Abgleich die Zeile als „gelöscht“ ausräumen und
+     * Wiedergabezähler sowie Export-Zeitpunkt wären weg.
+     */
+    @Query("UPDATE recordings SET path = :to WHERE path = :from")
+    suspend fun movePath(from: String, to: String)
+
     /** Wird beim Einlesen fortgeschrieben: Die Bewertung hängt am Tag, nicht am Nutzer. */
     @Query("UPDATE recordings SET needsReview = :needsReview WHERE path = :path")
     suspend fun setNeedsReview(path: String, needsReview: Boolean)

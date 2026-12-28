@@ -28,6 +28,7 @@ fun main() {
     app.radiograb.catalog.StationPlaylistImportTests.register()
     app.radiograb.metadata.MetadataTests.register()
     app.radiograb.recovery.RecoveryTests.register()
+    app.radiograb.recovery.QuarantineTests.register()
     SilenceTests.register()
     SplitTests.register()
     WriterTests.register()

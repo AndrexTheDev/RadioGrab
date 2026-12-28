@@ -18,6 +18,7 @@ enum class LibraryFilter(val label: String) {
     ALL("Alle"),
     REVIEW("prüfen"),
     DUPLICATES("Dubletten"),
+    QUARANTINE("Quarantäne"),
 }
 
 /** Gruppierung der Bibliothek (docs/10, M4: „Artists/Albums/Genres“). */
@@ -60,10 +61,13 @@ object LibraryQuery {
     ): List<LibraryViewModel.Entry> {
         val filtered = filter(entries, query).let { hits ->
             when (filter) {
-                LibraryFilter.ALL -> hits
-                LibraryFilter.REVIEW -> hits.filter { it.needsReview }
+                // Quarantäne ist ein eigenes Fach: Die Aufnahmen sind absichtlich aus dem Bestand
+                // genommen und sollen ihn nicht wieder füllen.
+                LibraryFilter.ALL -> hits.filterNot { it.quarantined }
+                LibraryFilter.REVIEW -> hits.filter { it.needsReview && !it.quarantined }
                 LibraryFilter.DUPLICATES ->
-                    hits.filter { it.copyStatus == DuplicateScan.Status.DUPLICATE }
+                    hits.filter { it.copyStatus == DuplicateScan.Status.DUPLICATE && !it.quarantined }
+                LibraryFilter.QUARANTINE -> hits.filter { it.quarantined }
             }
         }
         val comparator: Comparator<LibraryViewModel.Entry> = when (sort) {
