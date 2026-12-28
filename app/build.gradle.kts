@@ -15,6 +15,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // Instrumented-Tests liegen unter `src/androidTest` und laufen nur auf einem Gerät/Emulator.
+        // In der CI werden sie **kompiliert** (`assembleDebugAndroidTest`), nicht ausgeführt.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     /**
@@ -96,4 +99,11 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+
+    // Gerätetests (docs/11): Compose-UI-Smoke-Tests und ein echter LAN-Server-Lauf.
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

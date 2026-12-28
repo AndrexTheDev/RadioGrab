@@ -192,9 +192,19 @@ Was die App in diesem Schnitt kann:
   Datei“, „Nachlauf abtrennen“, „Stations-API abfragen“, „Cover einbetten“, „Ablage“ (Musikordner,
   eigener SAF-Ordner) — die Schnittregeln wirken ab der nächsten Aufnahme.
 
-Noch nicht drin (Reihenfolge siehe `docs/10`): einmalige Zeitpläne mit Datum, Alben/Künstler-Ansicht
-in der App, QR-Code und Zugriffsschutz im LAN-Server, `m3u`-Import **aus Dateien**, der
-`UIDT`-Aufnahmejob (API 34+), AAC/Ogg-Transcode.
+Noch nicht drin (Reihenfolge siehe `docs/10`): Alben/Künstler-Ansicht als **eigene Seite**
+(die Gruppierung gibt es), QR-Code und Zugriffsschutz im LAN-Server, AAC/Ogg-Transcode,
+Sammel-Benachrichtigung für parallel laufende Aufnahmen.
+
+## Tests
+
+* **Kern (JVM, ohne Android):** `gradle :core-capture:coreSelfTest` — MP3/ICY-Demux, ID3-Writer und
+  Tag-Rewriter, Playlist-Auflösung, Senderlisten-Import, Katalog-Cache, Quarantäne, `.part`-Reparatur.
+* **App-Logik (JVM):** `gradle :app:testDebugUnitTest` — Bibliothek (Suche, Gruppen, Filter),
+  Zeitpläne samt Ausnahmedaten, LAN-Server über echte Sockets, Wahl des Aufnahme-Hosts.
+* **Gerät (`src/androidTest`):** Compose-Smoke-Test über die vier Bereiche und ein LAN-Server-Lauf mit
+  echtem `HttpURLConnection`. Die CI **kompiliert** diesen Code (`:app:assembleDebugAndroidTest`),
+  damit er nicht verrottet; ausgeführt wird er auf Hardware (`gradle :app:connectedDebugAndroidTest`).
 
 ## Kurzfassung in fünf Sätzen
 
