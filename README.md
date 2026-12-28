@@ -131,7 +131,9 @@ Was die App in diesem Schnitt kann:
   für Talk-Sender, Tonhöhe bleibt gleich).
 * **Im WLAN am PC**: Die Bibliothek kann einen kleinen HTTP-Server starten (`LanServer`,
   Standardport 8080) — Adresse im Browser öffnen, Dateiliste mit `Range`-Support und **„alles als
-  ZIP“**, ohne Kabel, Cloud oder Konto. Läuft nur, solange die App läuft. **Zugriffsschutz** optional:
+  ZIP“**, ohne Kabel, Cloud oder Konto. Läuft nur, solange die App läuft. Dazu **je Tag** ein eigenes
+  ZIP und eine **M3U-Playlist** (im PC-Player öffnen, ganze Sendung am Stück) sowie
+  `/manifest.json`. **Zugriffsschutz** optional:
   ein zufälliger Code steckt dann in der Adresse (oder kommt als `X-RadioGrab-Token`), ohne Code
   antwortet der Server nur mit `401`.
 * **Absturz-Rettung**: bleibt nach einem Prozess-Kill oder dem Android-15-Zeitbudget (6 h) eine
@@ -199,8 +201,8 @@ Was die App in diesem Schnitt kann:
   eigener SAF-Ordner) — die Schnittregeln wirken ab der nächsten Aufnahme.
 
 Noch nicht drin (Reihenfolge siehe `docs/10`): Alben/Künstler-Ansicht als **eigene Seite**
-(die Gruppierung gibt es), QR-Code im LAN-Server (der Zugriffsschutz ist da), AAC/Ogg-Transcode,
-Sammel-Benachrichtigung für parallel laufende Aufnahmen.
+(die Gruppierung gibt es), QR-Code im LAN-Server (Zugriffsschutz und Tagesauslieferung sind da),
+AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
 
 ## Tests
 

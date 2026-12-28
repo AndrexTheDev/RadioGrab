@@ -91,7 +91,13 @@ class LanServer(
      * gesetzt, steht er **in** der Adresse: dann funktioniert das Abtippen im Browser sofort, ohne
      * dass der Nutzer zwei Dinge zusammensetzen muss.
      */
-    fun url(): String = "http://${localAddress()}:$port/" + (accessToken?.let { "?t=$it" } ?: "")
+    fun url(): String = baseUrl() + "/" + (accessToken?.let { "?t=$it" } ?: "")
+
+    /**
+     * Adresse **ohne** Code — Grundlage für Playlist-Einträge: Der Code wird dort einzeln angehängt,
+     * sonst stünde er mitten in der Adresse und die Links wären kaputt.
+     */
+    private fun baseUrl(): String = "http://${localAddress()}:$port"
 
     // ------------------------------------------------------------------ HTTP
 
@@ -140,7 +146,49 @@ class LanServer(
 
                 val rawPath = URLDecoder.decode(parts[1].substringBefore('?'), "UTF-8")
                 if (rawPath == "/zip") {
-                    sendZip(output, headOnly = method == "HEAD")
+                    sendZip(
+                        output,
+                        headOnly = method == "HEAD",
+                        files = ZipExport.candidates(root),
+                        dayLabel = null,
+                    )
+                    return
+                }
+                if (rawPath == "/" + DayExport.MANIFEST_NAME) {
+                    respondText(
+                        output, 200, "OK", DayExport.manifest(root),
+                        contentType = "application/json; charset=utf-8",
+                    )
+                    return
+                }
+                if (rawPath.startsWith("/zip/")) {
+                    // ZIP je Tag: die Tagesordner sind schon da, es fehlt nur der Einstiegspunkt.
+                    val day = DayExport.day(root, rawPath.removePrefix("/zip/").trimEnd('/'))
+                    if (day == null) {
+                        respondText(output, 404, "Not Found", "Diesen Tag gibt es nicht.")
+                    } else {
+                        sendZip(
+                            output,
+                            headOnly = method == "HEAD",
+                            files = day.files,
+                            dayLabel = day.date,
+                        )
+                    }
+                    return
+                }
+                if (rawPath.startsWith("/day/") && rawPath.endsWith(".m3u")) {
+                    // Playlist für einen Tag — absolute Adressen, sonst findet ein PC-Player nichts.
+                    val date = rawPath.removePrefix("/day/").removeSuffix(".m3u")
+                    val day = DayExport.day(root, date)
+                    if (day == null) {
+                        respondText(output, 404, "Not Found", "Diesen Tag gibt es nicht.")
+                    } else {
+                        respondText(
+                            output, 200, "OK",
+                            DayExport.m3u(root, day, baseUrl = baseUrl(), token = accessToken),
+                            contentType = "audio/x-mpegurl; charset=utf-8",
+                        )
+                    }
                     return
                 }
                 val target = resolve(rawPath)
@@ -207,8 +255,8 @@ class LanServer(
      * gelöscht; zu große Sammlungen beantworten wir mit `413` statt mit einem Abbruch mitten im
      * Download.
      */
-    private fun sendZip(output: OutputStream, headOnly: Boolean) {
-        val candidates = ZipExport.candidates(root)
+    private fun sendZip(output: OutputStream, headOnly: Boolean, files: List<File>, dayLabel: String?) {
+        val candidates = files
         if (candidates.isEmpty()) {
             respondText(output, 404, "Not Found", "Keine Aufnahmen vorhanden.")
             return
@@ -227,7 +275,7 @@ class LanServer(
                 respondText(output, 413, "Payload Too Large", e.message ?: "Zu groß für ein ZIP.")
                 return
             }
-            val fileName = "RadioGrab-${java.time.LocalDate.now()}.zip"
+            val fileName = "RadioGrab-${dayLabel ?: java.time.LocalDate.now()}.zip"
             val header = "HTTP/1.1 200 OK\r\n" +
                 "Content-Type: application/zip\r\n" +
                 "Content-Length: ${dest.length()}\r\n" +
@@ -307,6 +355,23 @@ class LanServer(
         output.flush()
     }
 
+    /** Tagesübersicht für die Startseite: pro Tag ZIP und M3U (`DayExport`). */
+    private fun daySectionHtml(): String {
+        val days = DayExport.days(root)
+        if (days.isEmpty()) return ""
+        val out = StringBuilder(256)
+        out.append("<h2>Nach Tag</h2><ul>")
+        for (day in days) {
+            val size = "%.1f MB".format(day.bytes / 1024.0 / 1024.0)
+            out.append("<li>").append(escape(day.date)).append(" — ")
+                .append(day.files.size).append(" Dateien, ").append(size).append(": ")
+                .append("<a href=\"").append(withToken("/zip/" + day.date)).append("\">ZIP</a>, ")
+                .append("<a href=\"").append(withToken("/day/" + day.date + ".m3u")).append("\">M3U</a>")
+                .append("</li>")
+        }
+        return out.append("</ul>").toString()
+    }
+
     /** Dateiliste mit Größe und Datum; neueste zuerst. */
     private fun indexHtml(): String {
         val files = root.walkTopDown()
@@ -318,10 +383,11 @@ class LanServer(
             "<!doctype html><meta charset=\"utf-8\"><title>RadioGrab</title>" +
                 "<h1>RadioGrab — Aufnahmen</h1>" +
                 "<p>${files.size} Dateien in ${escape(root.name)}. Direkt im Browser abspielbar — " +
-                "oder <a href=\"${withToken("/zip")}\">alles als ZIP</a> herunterladen.</p>" +
+                "oder <a href=\"${withToken("/zip")}\">alles als ZIP</a> herunterladen " +
+                "(<a href=\"${withToken("/" + DayExport.MANIFEST_NAME)}\">Manifest</a>).</p>" +
                 // Die Links tragen den Code mit, sonst wäre jeder Klick auf dieser Seite ein 401.
                 (if (accessToken != null) "<p><small>Zugriffsschutz aktiv.</small></p>" else "") +
-                "<ul>",
+                daySectionHtml(),
         )
         for (file in files) {
             val relative = file.relativeTo(root).path.replace(File.separatorChar, '/')

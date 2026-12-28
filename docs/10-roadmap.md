@@ -169,7 +169,9 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   Achse in der Gruppierung; die Quelle ist ehrlich benannt — `icy-genre` des Senders wandert als
   `TCON` in Einzeltitel (`TrackInfo.stationGenre`, `TagMapper`), Sendungen behalten „Spoken
   Word“/„DJ Mix“, ohne Header bleibt das Genre leer („Ohne Genre“). Die Gruppen-Beschriftung ist
-  gleichzeitig Suchbegriff. **Offen:** „Needs review“ füllen (Confidence), M3U/JSON-Manifest pro Tag.
+  gleichzeitig Suchbegriff. **Tages-Manifest und M3U implementiert** (`DayExport` + Routen im
+  LAN-Server, siehe M5): `/manifest.json` zählt Tage/Dateien/Bytes, `/day/<tag>.m3u` liefert eine
+  Playlist mit absoluten Adressen. **Offen:** „Needs review“ füllen (Confidence).
 * **Dubletten implementiert** (`DuplicateScan` + `Mp3Probe`): Die Regel war fertig (`Dedup` im
   Kern), es fehlten Bitrate und Dauer — die stehen im MPEG-Frame-Kopf und werden beim Einlesen
   gelesen (erste 16 kB, ID3v2-Tag wird anhand seiner Größe übersprungen). Ergebnis: Etikett
@@ -255,8 +257,10 @@ liefert exakt das alte Verhalten.
   Dateiliste, `docs/07` § 2b), ZIP-Download (`ZipExport`: `/zip`, Grenzen 2 000 Dateien / 2 GB,
   `ZipExportTest`), **Zugriffsschutz** (Code aus `LanAccess`, `?t=` oder Kopfzeile
   `X-RadioGrab-Token`, `401` vor der Pfadauflösung, Schalter „Freigabe im WLAN“; Fälle in
-  `LanAccessTest`, `LanServerTest`, `LanServerHttpTest`); **offen**: QR-Code, ZIP je Tag),
-  „Open on computer“ (implementiert als Adressanzeige in der Bibliothek).
+  `LanAccessTest`, `LanServerTest`, `LanServerHttpTest`), **ZIP je Tag + M3U je Tag + Manifest**
+  (`DayExport`: `/zip/<tag>`, `/day/<tag>.m3u`, `/manifest.json`, Tagesliste auf der Startseite,
+  unbekannter Tag = `404`; `DayExportTest` + Socket-Fälle in `LanServerHttpTest`); **offen**:
+  QR-Code), „Open on computer“ (implementiert als Adressanzeige in der Bibliothek).
 * AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
 * Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
 
