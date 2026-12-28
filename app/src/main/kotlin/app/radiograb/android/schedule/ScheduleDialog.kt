@@ -218,6 +218,3 @@ internal fun ScheduleDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }
-
-/**
- * Kommagetrennte Datumsliste („25.12.2026, 26.12.2026“) → Menge.
