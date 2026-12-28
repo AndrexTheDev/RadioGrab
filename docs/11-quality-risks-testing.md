@@ -190,6 +190,7 @@ tools/device-acceptance.sh                # Gerät prüfen, bauen, installieren,
 | G12 | Schriftgröße 200 % | nichts abgeschnitten in Aufnahme, Bibliothek, Einstellungen | **offen** |
 | G13 | R8-Release auf dem Gerät | Start ohne Crash, Aufnahme läuft, Tags lesbar | **offen** |
 | G14 | Media3-Wiedergabe 1 h Screen-off | stabil, Lockscreen-Steuerung, Anruf pausiert | **offen** |
+| G15 | „Dubletten aufräumen“ im Dubletten-Filter | Bestand danach dublettenfrei, Verlierer im Fach „Quarantäne“ und per „Zurückholen“ wieder da | **offen** |
 
 Solange eine Zeile „offen“ ist, steht das im Freigabestand von `docs/10` — und die Prozentangaben
 im README sind Schätzungen, keine Messungen.

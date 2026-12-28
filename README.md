@@ -147,8 +147,9 @@ Was die App in diesem Schnitt kann:
   **Suche** über Titel/Künstler/Sender/Dateiname und **Sortierung** (neueste, älteste, meist
   gehört, größte). **Dubletten** werden erkannt (gleicher Titel + Künstler, Versionszusätze zählen
   nicht) und die schlechtere Kopie markiert — Bitrate und geschätzte Dauer dafür kommen aus dem
-  MPEG-Kopf, nicht aus dem Tag. Die Verlierer lassen sich mit „Duplikate löschen“ in einem Rutsch
-  entfernen — nach Rückfrage und nur die als Duplikat markierten. **Gruppieren** nach Künstler,
+  MPEG-Kopf, nicht aus dem Tag. Die Verlierer lassen sich mit „Dubletten aufräumen“ in einem Rutsch
+  aus dem Bestand nehmen — nach Rückfrage, nur die markierten, und **ohne Löschen**: sie wandern
+  in die Quarantäne und lassen sich zurückholen. **Gruppieren** nach Künstler,
   Album, Sender, Tag oder **Genre** (Gruppe antippen = danach gefilterte Liste; Tag und Genre sind
   auch Suchbegriffe — das Genre kommt aus `icy-genre` bzw. `TCON`).
   **Lange Aufnahmen** (Android 14+, Schalter in den Einstellungen): Statt eines
