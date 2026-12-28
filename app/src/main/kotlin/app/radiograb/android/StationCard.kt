@@ -25,9 +25,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.radiograb.capture.StationRef
 import app.radiograb.catalog.CatalogStation
 import app.radiograb.catalog.StationQuality
+import app.radiograb.android.schedule.ScheduleDialog
+import app.radiograb.android.schedule.SchedulesViewModel
 
 /**
  * Eine Senderzeile für **beide** Listen (Aufnahme und Live) — Name, URL, Stern, eine Aktion.
@@ -130,6 +133,23 @@ private fun StationDetailDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val schedules: SchedulesViewModel = viewModel()
+    var showSchedule by remember { mutableStateOf(false) }
+    var scheduled by remember { mutableStateOf(false) }
+
+    if (showSchedule) {
+        ScheduleDialog(
+            stations = listOf(station),
+            preselected = station,
+            onDismiss = { showSchedule = false },
+            onConfirm = { chosen, hour, minute, duration, days, onceDate, skipDates ->
+                schedules.add(chosen, hour, minute, duration, days, onceDate, skipDates)
+                showSchedule = false
+                scheduled = true
+            },
+        )
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(station.name) },
@@ -156,6 +176,15 @@ private fun StationDetailDialog(
                     )
                 }
                 Text(station.streamUrl, style = MaterialTheme.typography.labelSmall)
+
+                // Zeitplan direkt aus dem Detail: derselbe Dialog wie in den Einstellungen,
+                // nur mit diesem Sender vorausgewählt.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { showSchedule = true; scheduled = false }) {
+                        Text("Zeitplan")
+                    }
+                    if (scheduled) Text("angelegt", style = MaterialTheme.typography.labelSmall)
+                }
 
                 details.homepage?.takeIf { it.isNotBlank() }?.let { page ->
                     TextButton(onClick = {
