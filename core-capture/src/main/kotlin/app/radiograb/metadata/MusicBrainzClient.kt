@@ -55,6 +55,22 @@ class MusicBrainzClient(
         return pick(candidates, artist, durationMs)
     }
 
+    /**
+     * Cover zu einer Aufnahme in **einem** Schritt: erst die Suche, dann das Archiv.
+     *
+     * Das ist die Rückfallebene für Sender ohne Metadaten-API (`docs/05` § 7.3): Interpret und Titel
+     * sind dort alles, was bekannt ist. Ohne `release` in der Antwort wird das Archiv **gar nicht**
+     * gefragt (eine Anfrage gespart), und jeder Fehler endet in `null` — eine Aufnahme darf nie an
+     * einem fehlenden Cover scheitern. Der Takt kommt aus dem gemeinsamen [HostRateLimiter]
+     * (MusicBrainz und coverartarchive.org je 1 Anfrage/s).
+     */
+    fun coverFor(title: String, artist: String? = null, durationMs: Long? = null): String? {
+        if (title.isBlank()) return null
+        val candidate = search(title, artist, durationMs) ?: return null
+        val releaseId = candidate.releaseId?.takeIf { it.isNotBlank() } ?: return null
+        return coverUrl(releaseId)
+    }
+
     /** Cover-URL (500 px) über das Cover Art Archive; `null` bei 404 oder kaputter Antwort. */
     fun coverUrl(releaseId: String): String? {
         if (releaseId.isBlank()) return null
