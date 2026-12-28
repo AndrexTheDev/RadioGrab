@@ -160,6 +160,21 @@ class LibraryQueryTest {
     }
 
     @Test
+    fun `Quarantaene ist ein eigenes Fach und nicht im Bestand`() {
+        val normal = entry("a.mp3", "So What", artist = "Miles Davis")
+        val broken = entry("b.mp3", "Kaputt", station = "DLF").copy(quarantined = true)
+        val list = listOf(normal, broken)
+
+        assertEquals(1, LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.ALL).size)
+        assertEquals(listOf("b.mp3"), LibraryQuery
+            .apply(list, "", LibrarySort.NEWEST, LibraryFilter.QUARANTINE)
+            .map { it.name })
+        // Auch in den anderen Fächern taucht eine Quarantäne-Datei nicht auf.
+        assertEquals(0, LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.REVIEW).size)
+        assertEquals(0, LibraryQuery.apply(list, "", LibrarySort.NEWEST, LibraryFilter.DUPLICATES).size)
+    }
+
+    @Test
     fun `Gruppe als Suche findet alle Aufnahmen der Gruppe`() {
         val art = entry("a.mp3", "So What", artist = "Miles Davis")
         val art2 = entry("b.mp3", "Blue in Green", artist = "Miles Davis")

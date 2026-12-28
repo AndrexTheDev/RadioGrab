@@ -31,16 +31,16 @@ object QuarantineTests {
             T.check(!Quarantine.isQuarantined(root, file), "Original nicht als Quarantaene")
         }
 
-        T.test("quarantaene: gleicher Name ueberschreibt nichts") {
-            val (root, first) = rootWithFile("12-00 A.mp3", "erst")
-            val again = File(root, "12-00 A.mp3")
-            again.writeText("zweit")
-            // Beide Dateien in Quarantäne: die zweite bekommt „(2)“.
-            Quarantine.quarantine(root, first)
-            val second = Quarantine.quarantine(root, again)
-            val to = (second as Quarantine.Outcome.Moved).to
+        T.test("quarantaene: belegter Platz wird durchnummeriert, nichts ueberschrieben") {
+            val (root, file) = rootWithFile("12-00 A.mp3", "aufnahme")
+            // Rest einer früheren Quarantäne am selben Platz: darf nicht überschrieben werden.
+            val occupied = File(root, "${Quarantine.FOLDER}/12-00 A.mp3")
+            occupied.parentFile.mkdirs()
+            occupied.writeText("belegt")
+            val to = (Quarantine.quarantine(root, file) as Quarantine.Outcome.Moved).to
             T.eq(to.name, "12-00 A (2).mp3", "durchnummeriert")
-            T.eq(to.readText(), "zweit", "eigener Inhalt")
+            T.eq(to.readText(), "aufnahme", "eigener Inhalt")
+            T.eq(occupied.readText(), "belegt", "belegte Datei unangetastet")
         }
 
         T.test("quarantaene: zurueckholen legt die Datei an ihren Platz") {
