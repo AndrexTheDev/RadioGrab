@@ -16,8 +16,10 @@ object StationImport {
     /** Obergrenze, damit eine versehentlich gewählte Riesendatei nicht den Speicher füllt. */
     private const val MAX_BYTES = 512 * 1024
 
-    /** Dateitypen, die der Systemdialog anbietet (der `*/*`-Fall bleibt nötig: viele Dateien
-     *  haben keinen passenden MIME-Typ). */
+    /**
+     * Dateitypen, die der Systemdialog anbietet. Der Platzhalter für „alle Dateien“ bleibt nötig:
+     * Viele Senderlisten haben gar keinen passenden MIME-Typ.
+     */
     val MIME_TYPES = arrayOf(
         "audio/x-mpegurl",
         "audio/mpegurl",
