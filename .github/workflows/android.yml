@@ -89,13 +89,16 @@ jobs:
           digest=""
           for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log; do
             [ -f "$log" ] || continue
-            hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -4)
-            [ -n "$hits" ] || hits=$(tail -4 "$log")
-            # Pro Log nur ~150 Zeichen: Alle fünf Logs müssen in die eine Meldung passen.
-            digest="$digest ### $log: $(echo "$hits" | tr '\n' ' ' | tr -s ' ' | cut -c1-150)"
+            hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -6)
+            if [ -n "$hits" ]; then
+              # Der rote Schritt bekommt Platz, grüne Logs nur eine Andeutung.
+              digest="$digest ### $log: $(echo "$hits" | tr '\n' ' ' | tr -s ' ' | cut -c1-420)"
+            else
+              digest="$digest ### $log: ok"
+            fi
           done
           [ -n "$digest" ] || digest="kein Gradle-Log gefunden"
-          short=$(printf '%s' "$digest" | cut -c1-1000 | sed -e 's/%/%25/g' -e 's/\r//g')
+          short=$(printf '%s' "$digest" | cut -c1-1100 | sed -e 's/%/%25/g' -e 's/\r//g')
           echo "::error::$short"
 
       - name: Berichte bei Fehlern
