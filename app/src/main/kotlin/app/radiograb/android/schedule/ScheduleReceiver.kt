@@ -59,6 +59,7 @@ class ScheduleReceiver : BroadcastReceiver() {
                 context = context,
                 station = station,
                 stopAfterMs = schedule.durationMinutes * 60_000L,
+                scheduleLabel = schedule.sessionLabel,
             )
         }
         if (outcome.isFailure) {
@@ -75,6 +76,7 @@ class ScheduleReceiver : BroadcastReceiver() {
                             bytes = 0,
                             endReason = "Zeitplan: Start nicht erlaubt (Android-Hintergrundgrenze)",
                             interrupted = true,
+                            scheduleLabel = schedule.sessionLabel,
                         ),
                     )
                 }

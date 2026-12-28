@@ -17,16 +17,23 @@ object CaptureRequest {
     private const val KEY_NAME = "name"
     private const val KEY_UUID = "uuid"
     private const val KEY_STOP_AFTER = "stop_after_ms"
+    private const val KEY_SCHEDULE_LABEL = "schedule_label"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
-    fun save(context: Context, station: StationRef, stopAfterMs: Long) {
+    fun save(
+        context: Context,
+        station: StationRef,
+        stopAfterMs: Long,
+        scheduleLabel: String? = null,
+    ) {
         prefs(context).edit()
             .putString(KEY_URL, station.streamUrl)
             .putString(KEY_NAME, station.name)
             .putString(KEY_UUID, station.uuid)
             .putLong(KEY_STOP_AFTER, stopAfterMs)
+            .putString(KEY_SCHEDULE_LABEL, scheduleLabel)
             .apply()
     }
 
@@ -37,13 +44,19 @@ object CaptureRequest {
         val name = p.getString(KEY_NAME, null) ?: url
         val uuid = p.getString(KEY_UUID, null) ?: name
         val stopAfter = p.getLong(KEY_STOP_AFTER, 0L)
+        val label = p.getString(KEY_SCHEDULE_LABEL, null)
         p.edit().clear().apply()
-        return Pending(StationRef(uuid = uuid, name = name, streamUrl = url), stopAfter)
+        return Pending(StationRef(uuid = uuid, name = name, streamUrl = url), stopAfter, label)
     }
 
     fun clear(context: Context) {
         prefs(context).edit().clear().apply()
     }
 
-    data class Pending(val station: StationRef, val stopAfterMs: Long)
+    data class Pending(
+        val station: StationRef,
+        val stopAfterMs: Long,
+        /** Zeitplan, der die Anfrage gestellt hat (für den Verlauf), sonst `null`. */
+        val scheduleLabel: String? = null,
+    )
 }

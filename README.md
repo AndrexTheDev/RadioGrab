@@ -182,8 +182,9 @@ Was die App in diesem Schnitt kann:
 * **Datenbank (Room)**: Metadaten-Cache plus Zustand je Aufnahme — schon exportiert?, wie oft
   gehört, „prüfen“ — abgeglichen mit dem Dateisystem bei jedem Aktualisieren. Dazu der
   **Verlauf der Sitzungen** („letzte Sitzungen“ im Aufnahme-Tab): Sender, Dauer, Dateien/Bytes,
-  Grund — auch bei Sitzungen, die nichts geschrieben haben. Die Dateien bleiben die Wahrheit, die
-  Datenbank ist abgeleitet.
+  Grund — auch bei Sitzungen, die nichts geschrieben haben, und mit dem **Zeitplan** davor, wenn
+  sie von einem Plan gestartet wurden („Zeitplan: Mo–Fr 07:30, 1 h 30 min · 3 Dateien …“). Die
+  Dateien bleiben die Wahrheit, die Datenbank ist abgeleitet.
 * **Kapitel bei Sendungen**: `…​.tracklist.json` neben der Datei wird gelesen; „Kapitel“ öffnet die
   Titelliste, ein Tipp springt an die Stelle (Setzen der Startposition, kein hörbarer Sprung).
 * **Export**: jede fertige Datei geht (abschaltbar) in **zwei** mögliche Ziele, beide idempotent —

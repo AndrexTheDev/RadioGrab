@@ -85,7 +85,7 @@ class UserInitiatedTransferService : JobService() {
         )
         runner = created
         CaptureRuntime.attach(created)
-        created.start(pending.station, pending.stopAfterMs)
+        created.start(pending.station, pending.stopAfterMs, pending.scheduleLabel)
         return true
     }
 
