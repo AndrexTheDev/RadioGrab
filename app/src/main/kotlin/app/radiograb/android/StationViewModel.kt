@@ -130,13 +130,11 @@ class StationViewModel @JvmOverloads constructor(
     }
 
     companion object {
+        /** Ablage im privaten App-Ordner — kein Zugriff für andere Apps. */
+        private const val CACHE_FILE = "catalog-cache.txt"
+
         /** Katalog-Eintrag → das, was der Aufnahmedienst braucht. */
         fun toStationRef(station: CatalogStation): StationRef =
             StationRef(uuid = station.uuid, name = station.name, streamUrl = station.streamUrl)
-    }
-
-    private companion object {
-        /** Ablage im privaten App-Ordner — kein Zugriff für andere Apps. */
-        const val CACHE_FILE = "catalog-cache.txt"
     }
 }
