@@ -195,11 +195,20 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 )
                 ToggleRow(
                     title = "Cover einbetten",
-                    hint = "Holt das Sender-Cover (nur mit Stations-API), verkleinert es auf " +
+                    hint = "Holt das Sender-Cover, verkleinert es auf " +
                         "${CoverEncoder.MAX_SIDE} px und schreibt es in die Datei. Ohne Cover " +
                         "bleibt die Aufnahme trotzdem vollständig.",
                     checked = settings.embedCover,
                     onChange = { value -> repository.update { it.copy(embedCover = value) } },
+                )
+                // Standardmäßig aus: Dabei gehen Interpret und Titel an einen fremden Dienst.
+                ToggleRow(
+                    title = "Cover bei MusicBrainz suchen",
+                    hint = "Wenn die Stations-API kein Bild hat: Sucht im Cover-Art-Archive " +
+                        "(MusicBrainz). Dabei verlassen Interpret und Titel das Gerät — deshalb " +
+                        "standardmäßig aus. Daten: MusicBrainz (CC0), Bilder unter CC-Lizenzen.",
+                    checked = settings.useCoverLookup,
+                    onChange = { value -> repository.update { it.copy(useCoverLookup = value) } },
                 )
             }
         }

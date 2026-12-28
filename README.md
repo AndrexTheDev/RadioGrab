@@ -151,6 +151,9 @@ Was die App in diesem Schnitt kann:
   `dataSync`-Dienstes mit 6-Stunden-Budget läuft die Aufnahme als *lange Aufnahme* (user-initiated
   Job); die Karte zeigt, welcher Weg genommen wurde, und ein nicht angenommener Job fällt sichtbar
   auf den Dienst zurück.
+  **Cover-Suche bei MusicBrainz** (optional, standardmäßig aus): Wenn die Stations-API kein Bild
+  liefert, sucht die App im Cover-Art-Archive — Interpret und Titel gehen dabei an einen fremden
+  Dienst, deshalb ist der Schalter aus, bis du ihn einschaltest.
   **Zeitpläne** direkt aus dem Sender-Detail („Info“ → „Zeitplan“) oder in den Einstellungen, mit
   Startzeit, Dauer, Wochentagen, einmaligem Datum und **Ausnahmedaten**
   (Feiertage/Urlaub: „nicht am 25.12.2026“) — die App rät keine Feiertage, sie nimmt die Daten, die

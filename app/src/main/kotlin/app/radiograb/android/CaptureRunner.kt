@@ -15,6 +15,7 @@ import app.radiograb.capture.StreamOpener
 import app.radiograb.capture.TrackInfo
 import app.radiograb.capture.TrackNaming
 import app.radiograb.metadata.ConnectorRegistry
+import app.radiograb.metadata.CoverArtLookup
 import app.radiograb.metadata.CoverStore
 import app.radiograb.metadata.NowPlaying
 import app.radiograb.metadata.NowPlayingService
@@ -73,6 +74,9 @@ class CaptureRunner(
     private var stationApi: NowPlayingService? = null
     private var coverStore: CoverStore? = null
 
+    /** Cover-Suche über MusicBrainz — nur wenn der Nutzer sie eingeschaltet hat (`docs/05` § 7.3). */
+    private var coverLookup: CoverArtLookup? = null
+
     /**
      * `true`, wenn die Sitzung **nicht** sauber zu Ende ging (Zeitbudget, Prozess-Kill, harter
      * Fehler). Dann bleibt der Marker in [SessionMarker] stehen und die Oberfläche bietet
@@ -124,6 +128,7 @@ class CaptureRunner(
         val api: NowPlayingService? =
             if (settings.state.value.useStationApi) NowPlayingService(nowPlayingRegistry) else null
         stationApi = api
+        coverLookup = if (settings.state.value.useCoverLookup) CoverArtLookup() else null
 
         val nowPlaying: ((TrackInfo) -> NowPlaying?)? = if (api != null) {
             val provider: (TrackInfo) -> NowPlaying? = { _ -> api.fetch(target) }
@@ -267,8 +272,10 @@ class CaptureRunner(
     private fun onCaptureEvent(event: CaptureEvent) {
         CaptureStatus.onEvent(event)
         when (event) {
-            is CaptureEvent.SessionStarted -> prefetchCover()
-            is CaptureEvent.TrackStarted -> prefetchCover()
+            // Beim Sitzungsstart gibt es noch keinen Titel (nur das Stations-Cover), beim Titel
+            // zusätzlich die MusicBrainz-Suche als Rückfallebene.
+            is CaptureEvent.SessionStarted -> prefetchCover(null)
+            is CaptureEvent.TrackStarted -> prefetchCover(event.info)
             is CaptureEvent.TrackFinished -> exportWhenWanted(event)
             else -> Unit
         }
@@ -286,15 +293,20 @@ class CaptureRunner(
      * großzügig: Tracks dauern Minuten, der Download Sekunden. Schlägt es fehl, bleibt die Datei
      * ohne Bild — kein Grund, die Aufnahme zu stören.
      */
-    private fun prefetchCover() {
+    private fun prefetchCover(info: TrackInfo?) {
         if (!embedCover) return
-        val api = stationApi ?: return
         val current = station ?: return
         val store = coverStore ?: return
+        val api = stationApi
+        val lookup = coverLookup
         runCatching {
             backgroundExecutor.execute {
-                val nowPlaying = runCatching { api.fetch(current) }.getOrNull() ?: return@execute
-                val url = nowPlaying.coverUrl?.takeIf { it.isNotBlank() } ?: return@execute
+                // Erst die Stations-API (sie weiß, was gerade läuft), dann — falls eingeschaltet —
+                // MusicBrainz/Cover-Art-Archive. Beides hier, weil Netz nur auf diesem Thread läuft.
+                val fromStation = api?.let { service ->
+                    runCatching { service.fetch(current) }.getOrNull()?.coverUrl?.takeIf { it.isNotBlank() }
+                }
+                val url = fromStation ?: lookupCover(lookup, info) ?: return@execute
                 currentCoverUrl = url
                 // Zweiter Aufruf trifft den Cache — pro Cover also genau ein Download.
                 val raw = runCatching { store.fetch(url) }.getOrNull() ?: return@execute
@@ -303,6 +315,17 @@ class CaptureRunner(
                 if (small != null && small.size < raw.size) store.store(url, small)
             }
         }
+    }
+
+    /**
+     * MusicBrainz-Suche für den laufenden Titel; `null`, wenn sie aus ist, kein Titel bekannt ist
+     * oder nichts gefunden wurde. Fehler bleiben hier — ein fehlendes Cover ist kein Aufnahmefehler.
+     */
+    private fun lookupCover(lookup: CoverArtLookup?, info: TrackInfo?): String? {
+        if (lookup == null || info == null) return null
+        val artist = info.parsed?.artist
+        val title = info.parsed?.title ?: info.rawTitle
+        return runCatching { lookup.lookup(artist, title)?.imageUrl }.getOrNull()
     }
 
     /** Nur aus dem Cache — hier darf **kein** Netzverkehr entstehen (läuft im Aufnahme-Thread). */
