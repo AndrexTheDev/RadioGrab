@@ -2,6 +2,7 @@
 
 package app.radiograb.android
 
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -121,6 +122,45 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         value = settings.silencePostpadMs,
                         onChange = { ms -> repository.update { it.copy(silencePostpadMs = ms) } },
                         modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+
+        // Nur ab Android 14 sinnvoll: Darunter gibt es keine user-initiated Jobs. Der Schalter
+        // steht trotzdem hinter einer Versionprüfung, damit niemand eine wirkungslose Option sieht.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            SectionTitle("Lange Aufnahmen")
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Ohne 6-Stunden-Grenze", style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                "Aufnahmen laufen als „lange Aufnahme“ (Job statt Hintergrunddienst) und " +
+                                    "werden nicht nach 6 Stunden im 24-Stunden-Fenster beendet. Nachteil: " +
+                                    "Der Start ist nur möglich, solange die App offen ist — Zeitpläne und " +
+                                    "Starts aus dem Hintergrund fallen automatisch auf den Dienst zurück. " +
+                                    "Auf diesem Gerät nicht getestet (Beta).",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = settings.longCapture,
+                            onCheckedChange = { on -> repository.update { it.copy(longCapture = on) } },
+                        )
+                    }
+                    Text(
+                        "Aktuell: " + if (settings.longCapture) {
+                            "lange Aufnahme versuchen, sonst Dienst"
+                        } else {
+                            "Hintergrunddienst (6 h pro 24 h)"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }

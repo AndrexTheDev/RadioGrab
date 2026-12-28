@@ -20,8 +20,13 @@ Byte-Gleichheit der Frame-Bereiche, korrekte `StreamTitle`-Sequenz) — **ohne**
 ## M1 — Aufnahme-Service & Recovery (2 Wochen)
 
 * `RecordingService` (`dataSync`, **implementiert** als `CaptureService`: Vordergrunddienst,
-  Stop-Aktion, `CaptureSupervisor` im Worker-Thread). **Offen:** `RecordJobService` (UIDT, API 34+),
-  Fallback-Kette und `onTimeout`.
+  Stop-Aktion, `onTimeout` (API 35) beendet sauber). **Aufnahme-Logik ausgelagert** in
+  `CaptureRunner` — derselbe Runner läuft auf Wunsch in einem **UIDT-Job**
+  (`UserInitiatedTransferService`, API 34+, Schalter „Lange Aufnahmen“): kein 6-h-Budget,
+  Pflicht-Benachrichtigung über `setNotification`, Anfrage in `CaptureRequest` persistent.
+  Fallback-Kette sichtbar in der Aufnahmekarte („Job nicht angenommen → Vordergrunddienst“),
+  Wahl als reine Funktion (`CaptureBackendTest`). **Risiko:** Der Job-Pfad ist auf keinem Gerät
+  gelaufen (kein Emulator in der CI) — deshalb Opt-in, Details `docs/06` § 2.2.
 * Notification (**einfacher Schnitt implementiert**: laufende Aufnahme, Stop, Titel-Spiegelung,
   `POST_NOTIFICATIONS`-Flow beim Start). **Offen:** Sammel-Notification für mehrere Sender,
   Pause-Aktion, MediaStyle.
@@ -51,8 +56,11 @@ sauberem Stop + Resume-Hinweis, kein Crash.
   implementiert** (`StreamResolver`): sieht die Adresse nach Liste aus (`.pls`, `.m3u`, `.xspf`,
   `.asx`, `.txt`, ohne Pfad), werden die ersten 64 kB geholt und über den getesteten
   `PlaylistResolver` des Kerns aufgelöst; HLS wird mit klarer Meldung abgelehnt
-  (`StreamResolverTest`). **Offen:** Import **aus Dateien** (`m3u`-Datei wählen), Sender-Detail
-  (Codec/Bitrate/HLS-Badge/Homepage).
+  (`StreamResolverTest`). **Import aus Dateien implementiert:** Knopf „Liste“ liest eine
+  `.m3u`/`.m3u8`/`.pls`-Datei über SAF (`StationImport`), parst sie im Kern
+  (`StationPlaylistImport`: `#EXTINF`-Name, `FileN`/`TitleN`, Dubletten, Obergrenze 200, HLS wird
+  erkannt und abgelehnt) und legt die Sender in die Favoriten (`FavoritesViewModel.addAll`). Sieben
+  Fälle in `StationPlaylistImportTests`. **Offen:** Sender-Detail (Codec/Bitrate/HLS-Badge/Homepage).
 * Duplikat-Erkennung im Katalog (implementiert: `CatalogStation.dedupeKey()` normalisiert
   `url_resolved`; im UI wird sie inzwischen über `RadioBrowserClient.dedupe` genutzt).
 
@@ -108,8 +116,12 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   implementiert. **„Needs review“ implementiert** (`ReviewHeuristic`): Die Zahl aus dem Kern landet
   bewusst nicht im Tag, deshalb bewertet die Bibliothek beim Einlesen das Ergebnis (kein Tag, kein
   Titel, Titel = Sendername, weder Künstler noch Sender) und schreibt das Urteil in
-  `recordings.needsReview` fort; die Liste hat einen Filter „prüfen (n)“. **Offen:** Quarantäne,
-  Dedup-Sicht und „keep best copy“ in der Oberfläche.
+  `recordings.needsReview` fort; die Liste hat einen Filter „prüfen (n)“. **Quarantäne
+  implementiert** (`Quarantine` im Kern + Fach „Quarantäne (n)“ in der Bibliothek): Verschieben nach
+  `_quarantine/<Datum>/…` statt Löschen, Ordnerstruktur bleibt, Namenskollisionen werden
+  durchnummeriert, „Zurückholen“ ist der Gegenweg; der DAO-Pfad wird umgeschrieben, damit
+  Wiedergabezähler und Export-Zeitpunkt den Umzug überleben. Sechs Kern-Fälle in
+  `QuarantineTests`, Filterfall in `LibraryQueryTest`. **Offen:** Dedup-Sicht in Room.
 * ID3v2.3-Writer + Padding-Trick (implementiert), Tag-Schema (implementiert), Dateinamen-Template
   (implementiert).
 * **Room-Grundgerüst (implementiert):** `RecordingEntity`/`RecordingDao`/`RadioGrabDatabase` —
@@ -143,8 +155,8 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   (`DuplicateScanTest`: Bitrate gewinnt, Versionszusatz zählt nicht, abgebrochene Kopie verliert,
   Gleichstand → ältere Aufnahme). **„Keep best copy“ implementiert:** im Dubletten-Filter löscht
   ein Knopf (mit Rückfrage) alle markierten Verlierer, die Bewertung wird danach neu gerechnet und
-  ein laufender Player auf einer gelöschten Datei gestoppt. Offen: Quarantäne statt Löschen,
-  Dedup-Tabelle in Room.
+  ein laufender Player auf einer gelöschten Datei gestoppt. **Quarantäne statt Löschen
+  implementiert** (siehe oben); offen bleibt nur die Dedup-Tabelle in Room.
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
   Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
   `MIX`/`SHOW`, Abspielen/Pause/Löschen, Export einzeln und für alle.

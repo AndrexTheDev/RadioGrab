@@ -350,6 +350,25 @@ fun LibraryScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                OutlinedButton(
+                    onClick = {
+                        viewModel.setFilter(
+                            if (state.filter == LibraryFilter.QUARANTINE) LibraryFilter.ALL
+                            else LibraryFilter.QUARANTINE,
+                        )
+                    },
+                    enabled = state.quarantineCount > 0 || state.filter == LibraryFilter.QUARANTINE,
+                ) {
+                    Text(
+                        when {
+                            state.filter == LibraryFilter.QUARANTINE ->
+                                "✓ Quarantäne (${state.quarantineCount})"
+                            state.quarantineCount > 0 -> "Quarantäne (${state.quarantineCount})"
+                            else -> "Quarantäne leer"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
                 // Gruppieren nach Künstler/Alben/Sender — die Auswahl wird zur Suche.
                 LibraryGroup.entries.filter { it != LibraryGroup.NONE }.forEach { group ->
                     OutlinedButton(onClick = {
@@ -510,10 +529,20 @@ fun LibraryScreen(
                                 ) {
                                     Text("Exportieren")
                                 }
+                                if (entry.quarantined) {
+                                    OutlinedButton(onClick = { viewModel.restore(entry) }) {
+                                        Text("Zurückholen")
+                                    }
+                                } else {
+                                    // Erst verschieben, löschen bleibt die letzte Möglichkeit.
+                                    OutlinedButton(onClick = { viewModel.quarantine(entry) }) {
+                                        Text("Quarantäne")
+                                    }
+                                }
                                 OutlinedButton(onClick = {
                                     pendingDelete = entry.file.absolutePath
                                 }) {
-                                    Text("Löschen")
+                                    Text(if (entry.quarantined) "Endgültig löschen" else "Löschen")
                                 }
                             }
                         }

@@ -85,6 +85,46 @@ Details siehe [User-initiated data transfer](https://developer.android.com/devel
   (per DeviceConfig änderbar). Also: eine 8-h-Nachtaufnahme ist unkritisch, eine 3-Tage-Dauerwelle
   nicht.
 
+#### Umsetzung im Code (Stufe 1+2 gebaut, Job-Pfad ungetestet)
+
+Die Aufnahme-Logik liegt seit diesem Schritt in **`CaptureRunner`** und kennt keinen Dienst mehr.
+Zwei Hosts hängen denselben Runner ein:
+
+| Host | Datei | Wann |
+|---|---|---|
+| `dataSync`-Vordergrunddienst | `CaptureService` | immer, außer: Schalter „Lange Aufnahmen“ **an** und Android ≥ 14 |
+| user-initiated Job | `UserInitiatedTransferService` (Job-ID 4711) | Schalter an, Android ≥ 14, `JobScheduler.schedule` erfolgreich |
+
+Entscheidung und Fallback-Kette an genau einer Stelle — `CaptureRuntime.start()`:
+
+```
+1. Schalter aus oder SDK < 34                → CaptureService (FGS)
+2. Schalter an, schedule() == SUCCESS        → UserInitiatedTransferService (UIDT)
+3. Schalter an, schedule() == FAILURE        → CaptureService (FGS)
+   (typisch: Start aus dem Hintergrund, z. B. durch einen Zeitplan-Alarm)
+4. Job läuft, System stoppt ihn              → Aufnahme endet, KEIN Auto-Neustart,
+                                               SessionMarker bietet „Fortsetzen“ an
+```
+
+Die Wahl selbst ist eine reine Funktion (`CaptureBackend.choose`, in `CaptureBackendTest`
+festgenagelt), damit sie ohne Gerät prüfbar ist. Was die App **anzeigt**: In der Aufnahmekarte steht
+unter Dateien/Größe, wo die Aufnahme läuft — „Lange Aufnahme (Job ohne 6-h-Grenze)“ oder
+„Job nicht angenommen – Vordergrunddienst (6-h-Grenze)“. Ein stiller Fallback wäre die schlechtere
+Lösung, weil der Nutzer sonst nicht weiß, warum seine Nachtsendung abgeschnitten wurde.
+
+Zwei Punkte, die den Rahmen ehrlich abstecken:
+
+* **Der Job-Pfad ist auf keinem Gerät gelaufen** (kein Emulator in der CI, siehe `docs/11` § 2).
+  Deshalb ist er ein Opt-in und nicht der Standard.
+* **Absicht ohne Auto-Neustart:** Die Anfrage liegt in `CaptureRequest` auf der Platte (der Job kann
+  später starten als geplant, auch nach einem Prozess-Tod), wird aber **einmalig** verbraucht.
+  `onStopJob` gibt `false` zurück: Eine Aufnahme, die das System abgelehnt hat, soll nicht Stunden
+  später von selbst beginnen.
+
+Der „Stop“-Knopf der Benachrichtigung geht über einen expliziten Broadcast an
+`StopCaptureReceiver` statt an den Dienst: Läuft die Aufnahme im Job, gibt es keinen
+Vordergrunddienst, und `startService` aus dem Hintergrund wäre verboten.
+
 ### 2.3 Warum kein `specialUse`?
 
 `specialUse` ist der Joker für Fälle, die kein Typ abdeckt; er verlangt eine

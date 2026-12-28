@@ -3,7 +3,7 @@ package app.radiograb.android.schedule
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import app.radiograb.android.CaptureService
+import app.radiograb.android.CaptureRuntime
 import app.radiograb.android.data.RadioGrabDatabase
 import app.radiograb.android.data.SessionEntity
 import app.radiograb.capture.StationRef
@@ -55,7 +55,7 @@ class ScheduleReceiver : BroadcastReceiver() {
             streamUrl = schedule.streamUrl,
         )
         val outcome = runCatching {
-            CaptureService.start(
+            CaptureRuntime.start(
                 context = context,
                 station = station,
                 stopAfterMs = schedule.durationMinutes * 60_000L,

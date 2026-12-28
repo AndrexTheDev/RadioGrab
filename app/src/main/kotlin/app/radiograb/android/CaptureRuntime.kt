@@ -1,0 +1,74 @@
+package app.radiograb.android
+
+import android.content.Context
+import android.os.Build
+import app.radiograb.capture.StationRef
+
+/**
+ * Einstiegspunkt für „Aufnahme starten/stoppen“ — die einzige Stelle, die entscheidet, **wo** die
+ * Aufnahme läuft.
+ *
+ * Beide Hosts sind Dienste im selben Prozess; der laufende [CaptureRunner] liegt deshalb hier, und
+ * UI wie Benachrichtigung greifen ohne Umwege darauf zu. Das ist bewusst prozesslokal: Stirbt der
+ * Prozess, ist die Aufnahme ohnehin vorbei und [SessionMarker] bietet „Fortsetzen“ an.
+ */
+object CaptureRuntime {
+
+    @Volatile
+    private var runner: CaptureRunner? = null
+
+    val isRunning: Boolean get() = runner?.isRunning == true
+
+    fun attach(runner: CaptureRunner) {
+        this.runner = runner
+    }
+
+    fun detach(runner: CaptureRunner) {
+        if (this.runner === runner) this.runner = null
+    }
+
+    /**
+     * Startet die Aufnahme auf dem passenden Host (Fallback-Kette, siehe [UserInitiatedTransferService]):
+     * langer Job, wenn eingeschaltet und möglich — sonst Vordergrunddienst.
+     *
+     * @param stopAfterMs > 0 beendet die Aufnahme nach dieser Dauer von selbst (Zeitpläne).
+     */
+    fun start(context: Context, station: StationRef, stopAfterMs: Long = 0L) {
+        if (isRunning) return
+        val longCapture = SettingsRepository(context).state.value.longCapture
+        val backend = CaptureBackend.choose(Build.VERSION.SDK_INT, longCapture)
+        if (backend == CaptureBackend.USER_INITIATED_JOB &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+        ) {
+            CaptureRequest.save(context, station, stopAfterMs)
+            val scheduled = runCatching {
+                UserInitiatedTransferService.schedule(context)
+            }.getOrDefault(false)
+            if (scheduled) {
+                CaptureStatus.markBackend("Lange Aufnahme (Job ohne 6-h-Grenze)")
+                return
+            }
+            // Nicht angenommen (App im Hintergrund, Zeitplan-Alarm): Anfrage zurücknehmen, sonst
+            // startet der Job später doppelt.
+            CaptureRequest.clear(context)
+            CaptureStatus.markBackend("Job nicht angenommen – Vordergrunddienst (6-h-Grenze)")
+            CaptureService.start(context, station, stopAfterMs)
+            return
+        }
+        CaptureStatus.markBackend(
+            if (longCapture) "Vordergrunddienst (lange Aufnahme erst ab Android 14)" else "Vordergrunddienst",
+        )
+        CaptureService.start(context, station, stopAfterMs)
+    }
+
+    fun stop(context: Context) {
+        val current = runner
+        if (current != null) {
+            current.stop("Nutzer hat gestoppt")
+            return
+        }
+        // Kein Runner im Prozess: Der Dienst könnte trotzdem laufen (z. B. nach einem Neustart der
+        // UI). Dann der alte Weg über den Dienst.
+        CaptureService.stop(context)
+    }
+}

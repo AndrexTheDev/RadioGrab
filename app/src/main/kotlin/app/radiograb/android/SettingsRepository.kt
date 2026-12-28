@@ -53,6 +53,15 @@ class SettingsRepository(context: Context) {
          * und niemand soll ungefragt in einen fremden Baum schreiben.
          */
         val exportToSaf: Boolean = false,
+        /**
+         * Aufnahmen ab Android 14 in einem *user-initiated data transfer job* statt in einem
+         * `dataSync`-Vordergrunddienst führen (`docs/06` § 1).
+         *
+         * Grund: `dataSync` endet für Apps ab Ziel-Android 15 nach **6 h in 24 h** — eine lange
+         * Sendung würde mitten im Satz abgeschnitten. Der Job hat dieses Budget nicht, braucht aber
+         * eine sichtbare App beim Start (deshalb Standard **aus**, Opt-in).
+         */
+        val longCapture: Boolean = false,
     )
 
     private val _state = MutableStateFlow(load())
@@ -71,6 +80,7 @@ class SettingsRepository(context: Context) {
         silencePostpadMs = prefs.getInt(KEY_SILENCE_POSTPAD, 0).coerceIn(0, 2_000),
         exportToMediaStore = prefs.getBoolean(KEY_EXPORT_MEDIASTORE, true),
         exportToSaf = prefs.getBoolean(KEY_EXPORT_SAF, false),
+        longCapture = prefs.getBoolean(KEY_LONG_CAPTURE, false),
     )
 
     fun update(transform: (Settings) -> Settings) {
@@ -86,6 +96,7 @@ class SettingsRepository(context: Context) {
             .putInt(KEY_SILENCE_POSTPAD, next.silencePostpadMs.coerceIn(0, 2_000))
             .putBoolean(KEY_EXPORT_MEDIASTORE, next.exportToMediaStore)
             .putBoolean(KEY_EXPORT_SAF, next.exportToSaf)
+            .putBoolean(KEY_LONG_CAPTURE, next.longCapture)
             .apply()
         _state.value = next
     }
@@ -114,5 +125,6 @@ class SettingsRepository(context: Context) {
         // Schlüssel bewusst stabil ("auto_export"): alte Installationen behalten ihre Einstellung.
         private const val KEY_EXPORT_MEDIASTORE = "auto_export"
         private const val KEY_EXPORT_SAF = "export_to_saf"
+        private const val KEY_LONG_CAPTURE = "long_capture_job"
     }
 }

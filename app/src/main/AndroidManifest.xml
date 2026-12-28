@@ -9,6 +9,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Lange Aufnahmen (docs/06 § 1): Ab Android 14 darf eine vom Nutzer gestartete Aufnahme als
+         user-initiated data transfer job laufen und fällt dann nicht unter das 6-h-Budget von
+         dataSync. Auf älteren Geräten wird die Berechtigung ignoriert. -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+
     <!-- Zeitpläne: Wecken aus dem Standby (docs/10, M5). Exakte Alarme brauchen ab Android 12
          eine Nutzer-Freigabe; ohne sie fällt die App auf unbedingte, aber ungenaue Alarme zurück. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -38,6 +43,18 @@
             android:name=".CaptureService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Zweiter Host derselben Aufnahme (Android 14+), nur wenn der Schalter an ist. -->
+        <service
+            android:name=".UserInitiatedTransferService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- „Stop“ aus der Aufnahme-Benachrichtigung; expliziter Broadcast statt Dienststart,
+             weil die Aufnahme auch in einem Job laufen kann (kein startService aus dem Hintergrund). -->
+        <receiver
+            android:name=".StopCaptureReceiver"
+            android:exported="false" />
 
         <!-- Zeitpläne: weckt die Aufnahme; stellt sich beim Boot/Update selbst neu. -->
         <receiver

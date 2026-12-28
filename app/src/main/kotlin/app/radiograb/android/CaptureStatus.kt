@@ -25,6 +25,8 @@ object CaptureStatus {
         val lastMessage: String = "Bereit",
         val files: Int = 0,
         val bytes: Long = 0,
+        /** Wo die Aufnahme läuft („Vordergrunddienst“ / „lange Aufnahme“) — sichtbar in der App. */
+        val backend: String? = null,
     )
 
     private val _state = MutableStateFlow(State())
@@ -33,6 +35,9 @@ object CaptureStatus {
     fun markStarted(station: StationRef) = _state.update {
         it.copy(running = true, station = station, lastMessage = "Verbinde mit ${station.name} …")
     }
+
+    /** Notiz zum Host der Aufnahme; bleibt über [markStarted] hinweg stehen. */
+    fun markBackend(note: String?) = _state.update { it.copy(backend = note) }
 
     fun markStopped(message: String) = _state.update {
         it.copy(running = false, lastMessage = message)

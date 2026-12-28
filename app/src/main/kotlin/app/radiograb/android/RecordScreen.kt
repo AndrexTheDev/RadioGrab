@@ -2,6 +2,9 @@
 
 package app.radiograb.android
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,6 +84,32 @@ fun RecordScreen(
     var showCustom by rememberSaveable { mutableStateOf(false) }
     var customNotice by remember { mutableStateOf<String?>(null) }
     var resolving by remember { mutableStateOf(false) }
+    var importNotice by remember { mutableStateOf<String?>(null) }
+
+    // Senderliste aus einer Datei (m3u/m3u8/pls) übernehmen — Lesen und Parsen sind getrennt
+    // (StationImport liest, StationPlaylistImport im Kern parst).
+    val pickPlaylist = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val parsed = StationImport.read(context, uri)
+        importNotice = when {
+            parsed == null -> "Datei nicht lesbar (zu groß oder kein Zugriff)."
+            parsed.hls -> "Das ist ein HLS-Manifest (Segmentliste), keine Senderliste."
+            parsed.stations.isEmpty() ->
+                "Keine Sender gefunden (${parsed.skipped} Zeilen ohne http(s)-Adresse)."
+            else -> {
+                val added = favorites.addAll(parsed.stations)
+                buildString {
+                    append("$added Sender übernommen")
+                    if (parsed.duplicates > 0) append(", ${parsed.duplicates} doppelt")
+                    if (parsed.skipped > 0) append(", ${parsed.skipped} übersprungen")
+                    if (parsed.truncated > 0) append(", ${parsed.truncated} über der Grenze")
+                    append(".")
+                }
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
 
     // Beim ersten Anzeigen beliebte Sender laden; scheitert das, bleiben Favoriten und Beispiele.
@@ -105,10 +134,11 @@ fun RecordScreen(
             message = status.lastMessage,
             files = status.files,
             bytes = status.bytes,
+            backend = status.backend,
         )
 
         if (status.running) {
-            Button(onClick = { CaptureService.stop(context) }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { CaptureRuntime.stop(context) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Aufnahme stoppen")
             }
         }
@@ -161,9 +191,16 @@ fun RecordScreen(
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(onClick = { showCustom = true; customNotice = null }) { Text("Eigene URL") }
+            OutlinedButton(onClick = { importNotice = null; pickPlaylist.launch(StationImport.MIME_TYPES) }) {
+                Text("Liste")
+            }
         }
 
         customNotice?.let { note ->
+            Text(note, style = MaterialTheme.typography.bodySmall)
+        }
+
+        importNotice?.let { note ->
             Text(note, style = MaterialTheme.typography.bodySmall)
         }
 
@@ -203,7 +240,7 @@ fun RecordScreen(
                         favorite = true,
                         onToggleFavorite = { favorites.toggle(station) },
                         actionLabel = "Aufnehmen",
-                        onAction = { CaptureService.start(context, station) },
+                        onAction = { CaptureRuntime.start(context, station) },
                         actionEnabled = !status.running,
                     )
                 }
@@ -221,7 +258,7 @@ fun RecordScreen(
                     favorite = favorites.isFavorite(station.streamUrl),
                     onToggleFavorite = { favorites.toggle(station) },
                     actionLabel = "Aufnehmen",
-                    onAction = { CaptureService.start(context, station) },
+                    onAction = { CaptureRuntime.start(context, station) },
                     actionEnabled = !status.running,
                 )
             }
@@ -243,7 +280,7 @@ fun RecordScreen(
                     when (outcome) {
                         is StreamResolver.Outcome.Ready -> {
                             if (saveAsFavorite) favorites.add(outcome.station)
-                            CaptureService.start(context, outcome.station)
+                            CaptureRuntime.start(context, outcome.station)
                             showCustom = false
                             customNotice = outcome.note
                         }
@@ -399,6 +436,7 @@ private fun StatusCard(
     message: String,
     files: Int,
     bytes: Long,
+    backend: String?,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -427,6 +465,11 @@ private fun StatusCard(
                 "Dateien: $files · ${"%.1f".format(bytes / 1024.0 / 1024.0)} MB",
                 style = MaterialTheme.typography.bodySmall,
             )
+            // Sichtbare Fallback-Kette: Der Nutzer soll sehen, wo die Aufnahme läuft (und warum
+            // gegebenenfalls doch der 6-h-Dienst).
+            if (running && backend != null) {
+                Text(backend, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

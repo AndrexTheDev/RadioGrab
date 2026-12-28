@@ -156,8 +156,14 @@ Music/RadioGrab/
 │   ├── 13-50 Radio Example - Bill Evans - Waltz for Debby.mp3
 │   ├── RadioGrab-2026-12-26.m3u        ← Tages-Playlist (PC-freundlich)
 │   └── RadioGrab-2026-12-26.json       ← Manifest: Sender, Zeiten, Roh-Titel, Tags
-└── 2026-12-27/…
+├── 2026-12-27/…
+└── _quarantine/          ← aus dem Bestand genommene Aufnahmen (Struktur darunter bleibt)
+    └── 2026-12-26/13-45 Radio Example - ….mp3
 ```
+
+`_recovered/` (aus `.part`-Resten gerettet) und `_quarantine/` (absichtlich weggeräumt) sind die
+beiden Sonderordner: Beide erscheinen **nicht** im normalen Bestand, sondern in eigenen Fächern der
+Bibliothek — nichts verschwindet still, nichts wird gelöscht, was man noch brauchen könnte.
 
 * Die M3U macht den Tag auf dem PC in VLC sofort abspielbar.
 * Das JSON-Manifest erlaubt Re-Import/Re-Tagging und dient als Beweis für den Nutzer
