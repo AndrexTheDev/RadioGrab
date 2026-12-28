@@ -107,3 +107,94 @@ jobs:
             **/build/test-results/**
           if-no-files-found: ignore
           retention-days: 7
+
+  # ---------------------------------------------------------------------------------------------
+  # Gerätetests auf einem echten Android-Runtime — kostenlos, weil der Emulator auf den
+  # GitHub-Runnern hardwarebeschleunigt läuft (KVM ist auf ubuntu-latest verfügbar).
+  #
+  # Warum als eigener Job und nicht im Build: Emulator booten + Tests dauern einige Minuten. Bei
+  # Pull Requests bleibt der schnelle Build-Job der Prüfstein; auf `main` und auf Zuruf läuft
+  # zusätzlich dieser Job. Damit sind die Instrumented-Tests nicht mehr nur kompiliert, sondern
+  # ausgeführt (Compose-Smoke über alle vier Bereiche, LAN-Server über einen echten Socket).
+  #
+  # Was er NICHT ersetzt: OEM-Verhalten (Xiaomi/Samsung-Killer), Doze, Akku, TalkBack, 200 %-Schrift,
+  # echte Radio-Streams. Diese Punkte bleiben in `docs/11` § 4b als Gerätematrix offen.
+  # ---------------------------------------------------------------------------------------------
+  instrumented:
+    name: Gerätetests (Emulator, API 34)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Ohne diese udev-Regel fällt der Emulator auf reine Software-Emulation zurück: Boot in
+      # Minuten statt Sekunden, Tests 10× langsamer — und am Ende Timeout.
+      - name: KVM freischalten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "::warning::/dev/kvm fehlt — Emulator läuft ohne Beschleunigung"
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      # API 34 ist die Schwelle für den user-initiated Job (`docs/06` § 2.2) — genau dort liegt der
+      # riskanteste, bisher ungetestete Pfad.
+      - name: Emulator + Instrumented-Tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+            -camera-back none -camera-front none
+          script: |
+            adb shell settings put global window_animation_scale 0 || true
+            adb shell settings put global transition_animation_scale 0 || true
+            adb shell settings put global animator_duration_scale 0 || true
+            gradle :app:connectedDebugAndroidTest --stacktrace --console=plain 2>&1 | tee gradle-connected.log
+
+      - name: Fehler annotation (lesbar ohne Log-Download)
+        if: failure()
+        run: |
+          echo "::group::fehlgeschlagene Gerätetests"
+          for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -20); do
+            grep -h -A4 '<failure' "$xml" | head -60 | sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          done
+          [ -f gradle-connected.log ] && grep -nE "^(FAILED|e:|error:|> Task .* FAILED|\* What went wrong)" -A3 gradle-connected.log \
+            | head -60 | sed -e 's/%/%25/g' | while IFS= read -r line; do echo "::error::$line"; done
+          echo "::endgroup::"
+
+      - name: Berichte (immer)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-reports
+          path: |
+            gradle-connected.log
+            app/build/reports/androidTests/**
+            app/build/outputs/androidTest-results/**
+          if-no-files-found: ignore
+          retention-days: 14
