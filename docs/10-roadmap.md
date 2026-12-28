@@ -28,8 +28,11 @@ Byte-Gleichheit der Frame-Bereiche, korrekte `StreamTitle`-Sequenz) — **ohne**
   Wahl als reine Funktion (`CaptureBackendTest`). **Risiko:** Der Job-Pfad ist auf keinem Gerät
   gelaufen (kein Emulator in der CI) — deshalb Opt-in, Details `docs/06` § 2.2.
 * Notification (**einfacher Schnitt implementiert**: laufende Aufnahme, Stop, Titel-Spiegelung,
-  `POST_NOTIFICATIONS`-Flow beim Start). **Offen:** Sammel-Notification für mehrere Sender,
-  Pause-Aktion, MediaStyle.
+  `POST_NOTIFICATIONS`-Flow beim Start). **Offen:** Pause-Aktion, MediaStyle.
+  **Bewusst nicht:** eine Sammel-Benachrichtigung — die App nimmt genau **eine** Aufnahme
+  gleichzeitig auf (`CaptureRuntime` hält einen Runner; ein zweiter Start ist ein No-op). Zwei
+  parallele Mitschnitte hätten zwei Vordergrunddienste, zwei Zeitbudgets und ein Gerät, das doppelt
+  so viel Akku zieht.
 * Reconnect-Backoff, Netzwerkwechsel (unmetered-Regel), Speicherwächter, Prozess-Tod-Recovery.
 * `.part`-Reparatur (implementiert, JVM: `PartRecovery` + `RecoveryTests`), `_recovered`-Ordner
   (implementiert). Android-Seite (implementiert): `RecoveryViewModel` scannt beim App-Start und
@@ -178,10 +181,17 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   gelesen (erste 16 kB, ID3v2-Tag wird anhand seiner Größe übersprungen). Ergebnis: Etikett
   „Duplikat“ in der Zeile und Filter „Dubletten (n)“ mit der Anzahl betroffener Kopien
   (`DuplicateScanTest`: Bitrate gewinnt, Versionszusatz zählt nicht, abgebrochene Kopie verliert,
-  Gleichstand → ältere Aufnahme). **„Keep best copy“ implementiert:** im Dubletten-Filter löscht
-  ein Knopf (mit Rückfrage) alle markierten Verlierer, die Bewertung wird danach neu gerechnet und
-  ein laufender Player auf einer gelöschten Datei gestoppt. **Quarantäne statt Löschen
-  implementiert** (siehe oben); offen bleibt nur die Dedup-Tabelle in Room.
+  Gleichstand → ältere Aufnahme). **„Keep best copy“ implementiert:** im Dubletten-Filter
+  verschiebt ein Knopf (mit Rückfrage) alle markierten Verlierer in die **Quarantäne** — gelöscht
+  wird nichts. Dieselbe Begründung wie beim Einzel-Löschen: hier entscheidet eine Maschine über
+  Dateien (Bitrate, Dauer, Alter), und genau da irrt sie sich am ehesten; der Bestand ist danach
+  dublettenfrei, die Verlierer sind mit „Zurückholen“ wieder da. Danach wird neu eingelesen (keine
+  nachgebaute Bewertung) und ein laufender Player auf einer verschobenen Datei gestoppt.
+  Die Zusammensetzung „Regel + Umzug“ ist in `DuplicateCleanupTest` festgenagelt. **Quarantäne statt Löschen
+  implementiert** (siehe oben). **Bewusst nicht:** eine Dedup-Tabelle in Room — die Bewertung
+  hängt an Bitrate und Dauer **im Dateikopf**; eine gespeicherte Entscheidung würde still veralten,
+  sobald eine Datei ersetzt oder von außen kopiert wird. Die Regel rechnet deshalb bei jeder
+  Aktualisierung neu (die Dateien bleiben die Wahrheit).
 * Datei-Bibliothek ohne Room (**implementiert**): Dateisystem als Wahrheit, Tags werden beim
   Einlesen zurückgelesen (`TrackTags` → `Id3v23Reader`), Anzeige von Titel/Künstler/Sender und
   `MIX`/`SHOW`, Abspielen/Pause/Löschen, Export einzeln und für alle.
