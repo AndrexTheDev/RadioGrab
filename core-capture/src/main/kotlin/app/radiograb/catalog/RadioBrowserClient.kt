@@ -119,6 +119,8 @@ class RadioBrowserClient(
     private val minIntervalMs: Long = 1_000,
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val sleeper: (Long) -> Unit = { ms -> if (ms > 0) Thread.sleep(ms) },
+    /** Kurzzeit-Cache (10 Minuten, `CatalogCache`); `null` = immer ans Netz. */
+    private val cache: CatalogCache? = null,
 ) {
 
     private var preferredMirror = 0
@@ -135,10 +137,20 @@ class RadioBrowserClient(
         fun next(): StationQuery = query.copy(offset = query.offset + query.limit)
     }
 
-    fun searchPage(query: StationQuery): SearchPage {
+    /**
+     * @param fresh `true` ignoriert den Cache („neu laden“ nach einem Fehlversuch oder wenn der
+     *   Nutzer ausdrücklich aktuelle Daten will).
+     */
+    fun searchPage(query: StationQuery, fresh: Boolean = false): SearchPage {
+        if (!fresh) {
+            cache?.get(query)?.let { hit -> return SearchPage(hit, query) }
+        }
         val path = "/json/stations/search?" + query.toQueryString()
         val text = requestWithFailover(path)
-        return SearchPage(parseStations(text), query)
+        val stations = parseStations(text)
+        // Nur Treffer werden gespeichert: Ein Fehlversuch (Exception oben) kommt hier nie an.
+        cache?.put(query, stations)
+        return SearchPage(stations, query)
     }
 
     /** Direkter Treffer auf eine bekannte `stationuuid` (Favoriten auffrischen). */

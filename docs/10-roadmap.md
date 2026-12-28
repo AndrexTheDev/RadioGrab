@@ -47,7 +47,12 @@ sauberem Stop + Resume-Hinweis, kein Crash.
 * radio-browser-Client (implementiert, JVM): Suche nach Name/Land/Sprache/Tag/Codec/Bitrate,
   `hidebroken`, Paging (`offset`/`limit`, `hasMore`/`next()`), Mirror-Failover, User-Agent,
   Fair-Use-Limit 1 Anfrage/s, tolerantes Mapping, eigener JSON-Parser (`Json`) und Text-Client
-  (chunked, BOM) — `RadioBrowserClient`, `CatalogTests`. **Offen:** 10-Minuten-Cache (Room/Datei).
+  (chunked, BOM) — `RadioBrowserClient`, `CatalogTests`. **10-Minuten-Cache implementiert**
+  (`CatalogCache`): dateibasiert (zeilenweises Textformat, kein JSON-Encoder im Kern), Schlüssel aus
+  allen ergebnisrelevanten Filtern, TTL 10 Minuten, maximal 12 Einträge (ältester fliegt),
+  abgelaufene Einträge werden schon beim Laden verworfen, **Fehlversuche werden nie gespeichert**;
+  kaputte Datei wird ignoriert und beim nächsten Schreiben ersetzt. Sieben Fälle in
+  `CatalogCacheTests`; `searchPage(fresh = true)` umgeht den Cache ausdrücklich.
 * **Favoriten (implementiert, App):** Stern in der Senderzeile (`StationCard`), Liste ganz oben in
   Aufnahme- und Live-Tab, ohne Netz verfügbar. Ablage bewusst klein: JSON in `SharedPreferences`
   (`FavoritesViewModel`, max. 200 Sender) — die Tabelle zieht mit, sobald die Bibliothek ihre
