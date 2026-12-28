@@ -253,8 +253,10 @@ liefert exakt das alte Verhalten.
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,
   Dateiliste, `docs/07` § 2b), ZIP-Download (`ZipExport`: `/zip`, Grenzen 2 000 Dateien / 2 GB,
-  `ZipExportTest`); **offen**: QR-Code, Zugriffsschutz, ZIP je Tag), „Open on computer“
-  (implementiert als Adressanzeige in der Bibliothek).
+  `ZipExportTest`), **Zugriffsschutz** (Code aus `LanAccess`, `?t=` oder Kopfzeile
+  `X-RadioGrab-Token`, `401` vor der Pfadauflösung, Schalter „Freigabe im WLAN“; Fälle in
+  `LanAccessTest`, `LanServerTest`, `LanServerHttpTest`); **offen**: QR-Code, ZIP je Tag),
+  „Open on computer“ (implementiert als Adressanzeige in der Bibliothek).
 * AAC→M4A-Remux; optional MP3-Transcode (`mediaProcessing`), WorkManager-Queue.
 * Onboarding, Batterie-Selbsttest, Fehlertexte, A11y-Pass (TalkBack, 200 % Font), Dark/Pure-Black.
 

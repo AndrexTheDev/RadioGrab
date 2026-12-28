@@ -1,6 +1,7 @@
 package app.radiograb.android
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -38,6 +39,33 @@ class LanServerTest {
         assertNull(server().parseRange("bytes=1000-", 1_000))
         assertNull(server().parseRange("bytes=50-10", 1_000))
         assertNull(server().parseRange("bytes=0-10", 0))
+    }
+
+    @Test
+    fun `ohne Code ist alles erlaubt, mit Code nur das Passende`() {
+        val open = LanServer(temp.root)
+        assertTrue("offen: keine Freigabe nötig", open.isAuthorized("", null))
+        assertTrue("offen: auch falscher Code stört nicht", open.isAuthorized("t=falsch", "falsch"))
+
+        val guarded = LanServer(temp.root, token = "geheim")
+        assertFalse("ohne Code", guarded.isAuthorized("", null))
+        assertFalse("leere Kopfzeile", guarded.isAuthorized("", ""))
+        assertFalse("falscher Code", guarded.isAuthorized("t=falsch", null))
+        assertTrue("Code in der Adresse", guarded.isAuthorized("t=geheim", null))
+        assertTrue("Code neben anderem Parameter", guarded.isAuthorized("x=1&t=geheim&y=2", null))
+        assertTrue("Code in der Kopfzeile", guarded.isAuthorized("", "geheim"))
+        assertTrue("kodierter Code wird dekodiert", guarded.isAuthorized("t=ge%68eim", null))
+        // Leerraum um den Code wird ignoriert, ein leerer Code schaltet den Schutz nicht ab.
+        assertTrue("getrimmt", LanServer(temp.root, token = "  geheim  ").isAuthorized("t=geheim", null))
+        assertTrue("leerer Code = offen", LanServer(temp.root, token = "   ").isAuthorized("", null))
+    }
+
+    @Test
+    fun `Adresse traegt den Code nur wenn einer gesetzt ist`() {
+        val open = LanServer(temp.root).url()
+        assertFalse("ohne Schutz kein Parameter: $open", open.contains("?t="))
+        val guarded = LanServer(temp.root, token = "geheim").url()
+        assertTrue("Code in der Adresse: $guarded", guarded.endsWith("/?t=geheim"))
     }
 
     @Test

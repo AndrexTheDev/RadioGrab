@@ -31,6 +31,9 @@ class LanServerViewModel(application: Application) : AndroidViewModel(applicatio
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    /** Einstellungen nur lesen — der Code wird beim Start des Servers ausgelesen. */
+    private val settings = SettingsRepository(application)
+
     private var server: LanServer? = null
 
     fun toggle() {
@@ -40,9 +43,10 @@ class LanServerViewModel(application: Application) : AndroidViewModel(applicatio
     fun start() {
         if (_state.value.running) return
         val root = File(getApplication<Application>().filesDir, "RadioGrab")
+        val token = settings.state.value.lanToken.takeIf { it.isNotBlank() }
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { LanServer(root).also { it.start() } }
+                runCatching { LanServer(root = root, token = token).also { it.start() } }
             }
             result
                 .onSuccess { started ->

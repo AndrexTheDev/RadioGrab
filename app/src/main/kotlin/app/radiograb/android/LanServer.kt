@@ -29,13 +29,25 @@ import java.util.Locale
  *  * **`Range` wird unterstützt** (206 + `Content-Range`), sonst springt kein Player im Browser.
  *  * **Ein Thread pro Verbindung, Verbindung danach zu.** Handys haben wenige Clients; Keep-Alive
  *    wäre nur mehr Zustand.
+ *  * **Zugriffsschutz optional** ([token]): ohne passenden Code antwortet der Server `401`, und zwar
+ *    **vor** der Pfadauflösung — sonst verrät die Statuszeile (403/404), welche Dateien es gibt
+ *    (`docs/07` § 2b).
  */
 class LanServer(
     private val root: File,
     private val port: Int = DEFAULT_PORT,
     /** Ablage für das ZIP (wird nach dem Senden gelöscht) — Default neben dem Aufnahmeordner. */
     private val workDir: File = File(root.parentFile ?: root, "zip"),
+    /**
+     * Zugriffsschutz (`docs/07` § 5): Ist ein Code gesetzt, beantwortet der Server jede Anfrage
+     * ohne passenden Code mit `401`. Der Code darf in der Adresse stehen (`…?t=CODE`) oder als
+     * Kopfzeile `X-RadioGrab-Token` kommen — so kommen Browser **und** Player mit der Adresse
+     * allein zurecht. Leer oder `null` heißt: offen (nur im eigenen WLAN vertretbar).
+     */
+    token: String? = null,
 ) {
+    /** Getrimmt; ein leerer Code zählt als „kein Schutz“ und darf nie versehentlich sperren. */
+    private val accessToken: String? = token?.trim()?.takeIf { it.isNotEmpty() }
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -74,8 +86,12 @@ class LanServer(
         acceptThread = null
     }
 
-    /** `http://192.168.0.42:8080/` — erste nicht-lokale IPv4-Adresse des Geräts. */
-    fun url(): String = "http://${localAddress()}:$port/"
+    /**
+     * `http://192.168.0.42:8080/` — erste nicht-lokale IPv4-Adresse des Geräts. Ist ein Code
+     * gesetzt, steht er **in** der Adresse: dann funktioniert das Abtippen im Browser sofort, ohne
+     * dass der Nutzer zwei Dinge zusammensetzen muss.
+     */
+    fun url(): String = "http://${localAddress()}:$port/" + (accessToken?.let { "?t=$it" } ?: "")
 
     // ------------------------------------------------------------------ HTTP
 
@@ -90,10 +106,14 @@ class LanServer(
                 val parts = requestLine.split(' ')
                 // Kopfzeilen lesen bis zur Leerzeile (Inhalt brauchen wir nicht, außer Range).
                 var rangeHeader: String? = null
+                var tokenHeader: String? = null
                 while (true) {
                     val line = readLine(input) ?: break
                     if (line.isEmpty()) break
                     if (line.startsWith("Range:", ignoreCase = true)) rangeHeader = line.substringAfter(':').trim()
+                    if (line.startsWith("X-RadioGrab-Token:", ignoreCase = true)) {
+                        tokenHeader = line.substringAfter(':').trim()
+                    }
                 }
 
                 if (parts.size < 2) {
@@ -103,6 +123,18 @@ class LanServer(
                 val method = parts[0].uppercase(Locale.ROOT)
                 if (method != "GET" && method != "HEAD") {
                     respondText(output, 405, "Method Not Allowed", "Nur GET/HEAD.")
+                    return
+                }
+
+                // Erst der Code, dann der Pfad: ohne Freigabe erfährt der Client nicht einmal, ob
+                // eine Datei existiert.
+                val query = parts[1].substringAfter('?', "")
+                if (!isAuthorized(query, tokenHeader)) {
+                    respondText(
+                        output, 401, "Unauthorized",
+                        "Zugriffsschutz aktiv: Bitte die Adresse aus der App verwenden (sie enthält " +
+                            "den Code).",
+                    )
                     return
                 }
 
@@ -125,6 +157,36 @@ class LanServer(
         } catch (e: IOException) {
             // Verbindung abgebrochen — normal, wenn der Nutzer den Tab schließt.
         }
+    }
+
+    /**
+     * Code-Prüfung, getrennt von der Leitung: `?t=CODE` **oder** Kopfzeile `X-RadioGrab-Token`.
+     *
+     * Ohne gesetzten Code ist alles erlaubt. Verglichen wird über [java.security.MessageDigest.isEqual]
+     * — bei einem Geheimnis vergleicht man nicht mit `==`, weil ein früher Abbruch bei falschem
+     * Präfix die Länge des richtigen Codes verrät.
+     */
+    fun isAuthorized(query: String, headerToken: String?): Boolean {
+        val expected = accessToken ?: return true
+        val fromQuery = query.split('&')
+            .firstOrNull { it.startsWith("t=") }
+            ?.substringAfter("t=")
+            ?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+        return matches(expected, fromQuery) || matches(expected, headerToken)
+    }
+
+    private fun matches(expected: String, provided: String?): Boolean {
+        if (provided.isNullOrEmpty()) return false
+        return java.security.MessageDigest.isEqual(
+            expected.toByteArray(Charsets.UTF_8),
+            provided.toByteArray(Charsets.UTF_8),
+        )
+    }
+
+    /** Hängt den Code an einen Pfad, wenn einer gesetzt ist (`/zip` → `/zip?t=…`). */
+    private fun withToken(path: String): String {
+        val code = accessToken ?: return path
+        return path + (if (path.contains('?')) "&" else "?") + "t=" + code
     }
 
     /** Löst `/tag/datei.mp3` innerhalb von [root] auf; `null`, wenn der Pfad ausbrechen will. */
@@ -256,12 +318,15 @@ class LanServer(
             "<!doctype html><meta charset=\"utf-8\"><title>RadioGrab</title>" +
                 "<h1>RadioGrab — Aufnahmen</h1>" +
                 "<p>${files.size} Dateien in ${escape(root.name)}. Direkt im Browser abspielbar — " +
-                "oder <a href=\"/zip\">alles als ZIP</a> herunterladen.</p><ul>",
+                "oder <a href=\"${withToken("/zip")}\">alles als ZIP</a> herunterladen.</p>" +
+                // Die Links tragen den Code mit, sonst wäre jeder Klick auf dieser Seite ein 401.
+                (if (accessToken != null) "<p><small>Zugriffsschutz aktiv.</small></p>" else "") +
+                "<ul>",
         )
         for (file in files) {
             val relative = file.relativeTo(root).path.replace(File.separatorChar, '/')
             val size = "%.1f MB".format(file.length() / 1024.0 / 1024.0)
-            out.append("<li><a href=\"/").append(urlEncode(relative)).append("\">")
+            out.append("<li><a href=\"").append(withToken("/" + urlEncode(relative))).append("\">")
                 .append(escape(relative)).append("</a> — ").append(size).append("</li>")
         }
         out.append("</ul>")
