@@ -151,6 +151,9 @@ Was die App in diesem Schnitt kann:
   `dataSync`-Dienstes mit 6-Stunden-Budget läuft die Aufnahme als *lange Aufnahme* (user-initiated
   Job); die Karte zeigt, welcher Weg genommen wurde, und ein nicht angenommener Job fällt sichtbar
   auf den Dienst zurück.
+  **Zeitpläne** mit Startzeit, Dauer, Wochentagen, einmaligem Datum und **Ausnahmedaten**
+  (Feiertage/Urlaub: „nicht am 25.12.2026“) — die App rät keine Feiertage, sie nimmt die Daten, die
+  du einträgt.
   **Katalog-Suche mit Kurzzeit-Cache** (10 Minuten, dateibasiert): Tippfehler korrigieren oder
   zwischen Filtern wechseln kostet kein Netz; Fehlversuche werden nie gespeichert, damit ein kurzer
   Ausfall nicht nachwirkt.

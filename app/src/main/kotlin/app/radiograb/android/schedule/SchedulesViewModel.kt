@@ -47,10 +47,12 @@ class SchedulesViewModel(application: Application) : AndroidViewModel(applicatio
                     } else {
                         null
                     },
-                    detailLabel = listOf(
+                    detailLabel = listOfNotNull(
                         schedule.timeLabel,
                         schedule.daysLabel,
                         schedule.durationLabel,
+                        // Ausnahmen nur zeigen, wenn es welche gibt („außer 25.12.2026“).
+                        schedule.skipLabel.takeIf { it.isNotEmpty() },
                     ).joinToString(" · "),
                 )
             }
@@ -64,6 +66,7 @@ class SchedulesViewModel(application: Application) : AndroidViewModel(applicatio
         durationMinutes: Int,
         days: Set<DayOfWeek>,
         onceDate: LocalDate? = null,
+        skipDates: Set<LocalDate> = emptySet(),
     ): Schedule {
         val schedule = Schedule(
             id = UUID.randomUUID().toString(),
@@ -75,6 +78,7 @@ class SchedulesViewModel(application: Application) : AndroidViewModel(applicatio
             days = days,
             enabled = true,
             onceDate = onceDate,
+            skipDates = skipDates,
         ).normalized()
         store.save(schedule)
         ScheduleAlarms.arm(getApplication(), schedule)

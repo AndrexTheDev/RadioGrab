@@ -1,6 +1,7 @@
 package app.radiograb.android.schedule
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -92,6 +93,74 @@ class ScheduleTest {
             LocalDateTime.of(2026, 12, 26, 22, 0),
             ScheduleTimes.nextOccurrence(22, 0, emptySet(), saturdayAt(10), once)?.toLocalDateTime(),
         )
+    }
+
+    @Test
+    fun `Ausnahmedatum verschiebt den Termin auf den naechsten freien Tag`() {
+        // 26.12.2026 ist ein Samstag; der Plan läuft täglich um 7:30.
+        val skip = setOf(LocalDate.of(2026, 12, 27))
+        val next = ScheduleTimes.nextOccurrence(
+            hour = 7,
+            minute = 30,
+            days = emptySet(),
+            now = saturdayAt(10),
+            skipDates = skip,
+        )
+        // Samstag 10:00 → nächster Termin ist Sonntag 27.12. — der ist ausgenommen, also Montag.
+        assertEquals(LocalDate.of(2026, 12, 28), next?.toLocalDate())
+    }
+
+    @Test
+    fun `Ausnahmen duerfen den Plan nicht abschalten`() {
+        // Eine ganze Woche ausgenommen: Der Plan muss am achten Tag wieder greifen.
+        val start = LocalDate.of(2026, 12, 26)
+        val skip = (0..6).map { start.plusDays(it.toLong()) }.toSet()
+        val next = ScheduleTimes.nextOccurrence(
+            hour = 7,
+            minute = 30,
+            days = emptySet(),
+            now = saturdayAt(10),
+            skipDates = skip,
+        )
+        assertEquals(LocalDate.of(2027, 1, 2), next?.toLocalDate())
+    }
+
+    @Test
+    fun `einmaliger Termin auf einem Ausnahmetag faellt aus`() {
+        val once = LocalDate.of(2026, 12, 31)
+        val next = ScheduleTimes.nextOccurrence(
+            hour = 22,
+            minute = 0,
+            days = emptySet(),
+            now = saturdayAt(10),
+            onceDate = once,
+            skipDates = setOf(once),
+        )
+        assertNull(next)
+    }
+
+    @Test
+    fun `Ausnahmen ueberleben den JSON-Umweg und sind sortiert`() {
+        val schedule = Schedule(
+            id = "s1",
+            stationName = "Radio Beispiel",
+            streamUrl = "http://radio.example/live",
+            hour = 7,
+            minute = 30,
+            durationMinutes = 60,
+            skipDates = setOf(LocalDate.of(2026, 12, 26), LocalDate.of(2026, 12, 25)),
+        ).normalized()
+
+        val back = ScheduleJson.decode(ScheduleJson.encodeList(listOf(schedule))).single()
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 25), LocalDate.of(2026, 12, 26)),
+            back.skipDates.toList(),
+        )
+        assertEquals("außer 25.12.2026, 26.12.2026", back.skipLabel)
+        // Ohne Ausnahmen bleibt das Feld leer und das JSON schlank.
+        val plain = schedule.copy(skipDates = emptySet())
+        assertEquals("", plain.skipLabel)
+        assertFalse(ScheduleJson.encode(plain).contains("\"skip\""))
     }
 
     @Test

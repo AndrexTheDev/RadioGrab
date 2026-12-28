@@ -37,12 +37,29 @@ data class Schedule(
      * ab). Zwei getrennte Modelle hätten zwei Wecker, zwei Löschwege und zwei Fehlerquellen.
      */
     val onceDate: LocalDate? = null,
+    /**
+     * Tage, an denen **nicht** aufgenommen wird (Feiertage, Urlaub) — auch wenn der Plan sonst
+     * passen würde. Gilt für wiederholende Pläne und für den einmaligen Termin gleichermaßen.
+     *
+     * Warum Datum statt „Feiertags-Kalender je Bundesland“: Ein eingebauter Feiertagskalender wäre
+     * für 16 Bundesländer plus Nachbarländer falsch, sobald jemand umzieht; eine Liste von Daten
+     * ist dagegen immer richtig und in einer Zeile erklärt. Die App rät nichts.
+     */
+    val skipDates: Set<LocalDate> = emptySet(),
 ) {
     val timeLabel: String
         get() = hour.toString().padStart(2, '0') + ":" + minute.toString().padStart(2, '0')
     val daysLabel: String
         get() = onceDate?.let { "einmalig am ${ScheduleTimes.dateLabel(it)}" }
             ?: ScheduleTimes.daysLabel(days)
+    /** „außer 25.12.2026, 26.12.2026“ — leer, wenn keine Ausnahmen gesetzt sind. */
+    val skipLabel: String
+        get() = if (skipDates.isEmpty()) {
+            ""
+        } else {
+            "außer " + skipDates.sorted().joinToString(", ") { ScheduleTimes.dateLabel(it) }
+        }
+
     val durationLabel: String get() = if (durationMinutes >= 60) {
         val h = durationMinutes / 60
         val m = durationMinutes % 60
@@ -57,6 +74,7 @@ data class Schedule(
         minute = minute.coerceIn(0, 59),
         durationMinutes = durationMinutes.coerceIn(MIN_DURATION, MAX_DURATION),
         days = days.sortedBy { it.value }.toSet(),
+        skipDates = skipDates.sorted().toSet(),
         stationName = stationName.trim().ifBlank { streamUrl },
     )
 
@@ -112,13 +130,20 @@ object ScheduleTimes {
         days: Set<DayOfWeek>,
         now: ZonedDateTime,
         onceDate: LocalDate? = null,
+        skipDates: Set<LocalDate> = emptySet(),
     ): ZonedDateTime? {
         if (onceDate != null) {
+            // Fällt der einmalige Termin auf einen Ausnahmetag, gibt es keinen Ersatz: Der Nutzer
+            // hat genau diesen Tag gemeint, nicht „den nächsten freien“.
+            if (onceDate in skipDates) return null
             val candidate = onceDate.atTime(hour, minute).atZone(now.zone)
             return if (candidate.isAfter(now)) candidate else null
         }
-        for (offset in 0..7L) {
+        // Zwei Wochen vorausschauen: Eine Woche Ausnahmedaten hintereinander darf den Plan nicht
+        // stillschweigend abschalten (er soll am Tag danach wieder greifen).
+        for (offset in 0..14L) {
             val date = now.toLocalDate().plusDays(offset)
+            if (date in skipDates) continue
             if (days.isNotEmpty() && days.size < 7 && date.dayOfWeek !in days) continue
             val candidate = date.atTime(hour, minute).atZone(now.zone)
             if (candidate.isAfter(now)) return candidate
@@ -127,7 +152,14 @@ object ScheduleTimes {
     }
 
     fun nextOccurrence(schedule: Schedule, now: ZonedDateTime): ZonedDateTime? =
-        nextOccurrence(schedule.hour, schedule.minute, schedule.days, now, schedule.onceDate)
+        nextOccurrence(
+            hour = schedule.hour,
+            minute = schedule.minute,
+            days = schedule.days,
+            now = now,
+            onceDate = schedule.onceDate,
+            skipDates = schedule.skipDates,
+        )
 
     /** „Mo 07:30“ für die Anzeige des nächsten Termins. */
     fun shortLabel(at: ZonedDateTime): String =
@@ -149,6 +181,11 @@ object ScheduleJson {
         append("\"duration\":").append(schedule.durationMinutes).append(',')
         append("\"days\":[").append(schedule.days.sortedBy { it.value }.joinToString(",") { it.value.toString() }).append("],")
         schedule.onceDate?.let { append("\"date\":").append(quote(it.toString())).append(',') }
+        if (schedule.skipDates.isNotEmpty()) {
+            append("\"skip\":[")
+            append(schedule.skipDates.sorted().joinToString(",") { quote(it.toString()) })
+            append("],")
+        }
         append("\"enabled\":").append(schedule.enabled)
         append('}')
     }
@@ -175,6 +212,10 @@ object ScheduleJson {
                 .toSet()
             val onceDate = (fields["date"] as? JsonValue.Str)?.value
                 ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val skipDates = (fields["skip"] as? JsonValue.Arr)?.items.orEmpty()
+                .mapNotNull { (it as? JsonValue.Str)?.value }
+                .mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }
+                .toSet()
             val enabled = when (val flag = fields["enabled"]) {
                 is JsonValue.Bool -> flag.value
                 is JsonValue.Num -> flag.value != 0.0
@@ -190,6 +231,7 @@ object ScheduleJson {
                 days = days,
                 enabled = enabled,
                 onceDate = onceDate,
+                skipDates = skipDates,
             ).normalized()
         }
     }
