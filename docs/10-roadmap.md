@@ -20,8 +20,13 @@ Byte-Gleichheit der Frame-Bereiche, korrekte `StreamTitle`-Sequenz) — **ohne**
 ## M1 — Aufnahme-Service & Recovery (2 Wochen)
 
 * `RecordingService` (`dataSync`, **implementiert** als `CaptureService`: Vordergrunddienst,
-  Stop-Aktion, `CaptureSupervisor` im Worker-Thread). **Offen:** `RecordJobService` (UIDT, API 34+),
-  Fallback-Kette und `onTimeout`.
+  Stop-Aktion, `onTimeout` (API 35) beendet sauber). **Aufnahme-Logik ausgelagert** in
+  `CaptureRunner` — derselbe Runner läuft auf Wunsch in einem **UIDT-Job**
+  (`UserInitiatedTransferService`, API 34+, Schalter „Lange Aufnahmen“): kein 6-h-Budget,
+  Pflicht-Benachrichtigung über `setNotification`, Anfrage in `CaptureRequest` persistent.
+  Fallback-Kette sichtbar in der Aufnahmekarte („Job nicht angenommen → Vordergrunddienst“),
+  Wahl als reine Funktion (`CaptureBackendTest`). **Risiko:** Der Job-Pfad ist auf keinem Gerät
+  gelaufen (kein Emulator in der CI) — deshalb Opt-in, Details `docs/06` § 2.2.
 * Notification (**einfacher Schnitt implementiert**: laufende Aufnahme, Stop, Titel-Spiegelung,
   `POST_NOTIFICATIONS`-Flow beim Start). **Offen:** Sammel-Notification für mehrere Sender,
   Pause-Aktion, MediaStyle.
@@ -51,8 +56,11 @@ sauberem Stop + Resume-Hinweis, kein Crash.
   implementiert** (`StreamResolver`): sieht die Adresse nach Liste aus (`.pls`, `.m3u`, `.xspf`,
   `.asx`, `.txt`, ohne Pfad), werden die ersten 64 kB geholt und über den getesteten
   `PlaylistResolver` des Kerns aufgelöst; HLS wird mit klarer Meldung abgelehnt
-  (`StreamResolverTest`). **Offen:** Import **aus Dateien** (`m3u`-Datei wählen), Sender-Detail
-  (Codec/Bitrate/HLS-Badge/Homepage).
+  (`StreamResolverTest`). **Import aus Dateien implementiert:** Knopf „Liste“ liest eine
+  `.m3u`/`.m3u8`/`.pls`-Datei über SAF (`StationImport`), parst sie im Kern
+  (`StationPlaylistImport`: `#EXTINF`-Name, `FileN`/`TitleN`, Dubletten, Obergrenze 200, HLS wird
+  erkannt und abgelehnt) und legt die Sender in die Favoriten (`FavoritesViewModel.addAll`). Sieben
+  Fälle in `StationPlaylistImportTests`. **Offen:** Sender-Detail (Codec/Bitrate/HLS-Badge/Homepage).
 * Duplikat-Erkennung im Katalog (implementiert: `CatalogStation.dedupeKey()` normalisiert
   `url_resolved`; im UI wird sie inzwischen über `RadioBrowserClient.dedupe` genutzt).
 

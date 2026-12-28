@@ -120,7 +120,9 @@ Was die App in diesem Schnitt kann:
   direkt eingeben („Eigene URL“) — mit oder ohne Favoriten-Stern. Zeigt die Adresse auf eine
   **Wiedergabeliste** (`.pls`/`.m3u`/`.xspf`/`.asx`), wird sie vor dem Aufnehmen über
   `PlaylistResolver` aufgelöst; HLS (`.m3u8`) wird klar abgelehnt statt still eine Textdatei
-  aufzunehmen.
+  aufzunehmen. Ganze Senderlisten kommen über **„Liste“** herein: eine `.m3u`/`.m3u8`/`.pls`-Datei
+  auswählen, die App liest Namen und Adressen (`#EXTINF`, `FileN`), überspringt Dubletten und
+  relative Pfade und legt die Sender in die Favoriten — ohne Netzzugriff, ohne Konto.
 * **Live hören** (`mediaPlayback`-Dienst, Media3 `MediaSessionService`): Sender aus dem Katalog
   antippen und zuhören — mit Benachrichtigung, Lockscreen- und Kopfhörertasten; läuft weiter, wenn
   die App im Hintergrund ist. Aufnehmen und Mithören sind getrennte Dienste, also gleichzeitig
@@ -145,6 +147,10 @@ Was die App in diesem Schnitt kann:
   entfernen — nach Rückfrage und nur die als Duplikat markierten. **Gruppieren** nach Künstler,
   Album, Sender, Tag oder **Genre** (Gruppe antippen = danach gefilterte Liste; Tag und Genre sind
   auch Suchbegriffe — das Genre kommt aus `icy-genre` bzw. `TCON`).
+  **Lange Aufnahmen** (Android 14+, Schalter in den Einstellungen): Statt eines
+  `dataSync`-Dienstes mit 6-Stunden-Budget läuft die Aufnahme als *lange Aufnahme* (user-initiated
+  Job); die Karte zeigt, welcher Weg genommen wurde, und ein nicht angenommener Job fällt sichtbar
+  auf den Dienst zurück.
   **Wiedergabeleiste** mit Regler, Zeitangabe und −15 s/+30 s (für Sendungen und Podcasts).
   **Tags bearbeiten**: Titel,
   Künstler und Album werden in den ID3-Tag der Datei geschrieben (Cover, Sender und Aufnahmezeit
