@@ -62,6 +62,13 @@ class SettingsRepository(context: Context) {
          * eine sichtbare App beim Start (deshalb Standard **aus**, Opt-in).
          */
         val longCapture: Boolean = false,
+        /**
+         * Cover über MusicBrainz/Cover-Art-Archive suchen, wenn die Stations-API keins liefert.
+         *
+         * Standard **aus**: Dabei verlassen Interpret und Titel das Gerät. Wer das nicht will,
+         * soll es nicht abwählen müssen — die App ist sonst „ohne Konto, ohne Cloud“.
+         */
+        val useCoverLookup: Boolean = false,
     )
 
     private val _state = MutableStateFlow(load())
@@ -81,6 +88,7 @@ class SettingsRepository(context: Context) {
         exportToMediaStore = prefs.getBoolean(KEY_EXPORT_MEDIASTORE, true),
         exportToSaf = prefs.getBoolean(KEY_EXPORT_SAF, false),
         longCapture = prefs.getBoolean(KEY_LONG_CAPTURE, false),
+        useCoverLookup = prefs.getBoolean(KEY_COVER_LOOKUP, false),
     )
 
     fun update(transform: (Settings) -> Settings) {
@@ -97,6 +105,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_EXPORT_MEDIASTORE, next.exportToMediaStore)
             .putBoolean(KEY_EXPORT_SAF, next.exportToSaf)
             .putBoolean(KEY_LONG_CAPTURE, next.longCapture)
+            .putBoolean(KEY_COVER_LOOKUP, next.useCoverLookup)
             .apply()
         _state.value = next
     }
@@ -126,5 +135,6 @@ class SettingsRepository(context: Context) {
         private const val KEY_EXPORT_MEDIASTORE = "auto_export"
         private const val KEY_EXPORT_SAF = "export_to_saf"
         private const val KEY_LONG_CAPTURE = "long_capture_job"
+        private const val KEY_COVER_LOOKUP = "cover_lookup"
     }
 }
