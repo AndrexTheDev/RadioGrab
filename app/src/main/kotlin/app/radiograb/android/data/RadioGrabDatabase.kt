@@ -13,13 +13,15 @@ import androidx.room.RoomDatabase
  * Komfort). Deshalb `fallbackToDestructiveMigration`: eine Migration, die Metadaten wegwirft, ist
  * billiger als eine App, die nach einem Update nicht startet.
  *
+ * Mit `version = 4` kam `sessions.scheduleLabel` dazu („durch welchen Zeitplan gestartet?“).
+ *
  * Mit `version = 3` kam `recordings.positionMs` („weiterhören“) dazu.
  *
  * Mit `version = 2` kam die Tabelle `sessions` (Verlauf) dazu. Dedup-Kandidaten und
  * „Needs review“-Details folgen (M5) — dann mit echter Migration, sobald Daten darin stecken, die
  * man nicht verlieren will.
  */
-@Database(entities = [RecordingEntity::class, SessionEntity::class], version = 3, exportSchema = false)
+@Database(entities = [RecordingEntity::class, SessionEntity::class], version = 4, exportSchema = false)
 abstract class RadioGrabDatabase : RoomDatabase() {
 
     abstract fun recordings(): RecordingDao

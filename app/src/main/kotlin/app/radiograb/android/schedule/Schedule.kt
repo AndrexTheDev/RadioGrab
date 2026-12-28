@@ -60,6 +60,15 @@ data class Schedule(
             "außer " + skipDates.sorted().joinToString(", ") { ScheduleTimes.dateLabel(it) }
         }
 
+    /**
+     * Kurzform für den Verlauf („Letzte Sitzungen“): „Mo–Fr 07:30, 90 min“.
+     *
+     * Wozu: Ein Eintrag im Verlauf soll sagen, **warum** damals aufgenommen wurde — von Hand oder
+     * durch diesen Plan. Der Text wird beim Feuern mitgeschrieben, nicht später aus der Plan-ID
+     * rekonstruiert: Wird der Plan gelöscht, bleibt der Verlauf trotzdem lesbar.
+     */
+    val sessionLabel: String get() = "$daysLabel $timeLabel, $durationLabel"
+
     val durationLabel: String get() = if (durationMinutes >= 60) {
         val h = durationMinutes / 60
         val m = durationMinutes % 60

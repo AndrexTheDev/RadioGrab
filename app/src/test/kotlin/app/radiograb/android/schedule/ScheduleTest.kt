@@ -72,6 +72,21 @@ class ScheduleTest {
     }
 
     @Test
+    fun `Verlaufs-Label nennt Tage, Zeit und Dauer`() {
+        val weekdays = Schedule(
+            id = "a", stationName = "Sender", streamUrl = "http://stream",
+            hour = 7, minute = 30, durationMinutes = 90, days = ScheduleTimes.WEEKDAYS,
+        )
+        assertEquals("Mo–Fr 07:30, 1 h 30 min", weekdays.sessionLabel)
+
+        val daily = weekdays.copy(days = emptySet(), durationMinutes = 45)
+        assertEquals("täglich 07:30, 45 min", daily.sessionLabel)
+
+        val once = weekdays.copy(onceDate = LocalDate.of(2026, 12, 31), hour = 22, minute = 5, durationMinutes = 120)
+        assertEquals("einmalig am 31.12.2026 22:05, 2 h", once.sessionLabel)
+    }
+
+    @Test
     fun `kurzes Label fuer den naechsten Termin`() {
         val next = ScheduleTimes.nextOccurrence(7, 30, setOf(DayOfWeek.MONDAY), saturdayAt(10))!!
         assertEquals("Mo 07:30", ScheduleTimes.shortLabel(next))

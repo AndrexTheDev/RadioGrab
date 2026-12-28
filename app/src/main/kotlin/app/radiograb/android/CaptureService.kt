@@ -36,7 +36,11 @@ class CaptureService : Service() {
             CaptureRuntime.stop(this)
             return START_NOT_STICKY
         }
-        startCapture(stationFrom(intent), intent?.getLongExtra(EXTRA_STOP_AFTER_MS, 0L) ?: 0L)
+        startCapture(
+            stationFrom(intent),
+            intent?.getLongExtra(EXTRA_STOP_AFTER_MS, 0L) ?: 0L,
+            intent?.getStringExtra(EXTRA_SCHEDULE_LABEL),
+        )
         return START_NOT_STICKY
     }
 
@@ -52,7 +56,7 @@ class CaptureService : Service() {
 
     // ---------------------------------------------------------------- Aufnahme
 
-    private fun startCapture(target: StationRef, stopAfterMs: Long = 0L) {
+    private fun startCapture(target: StationRef, stopAfterMs: Long = 0L, scheduleLabel: String? = null) {
         if (runner != null || CaptureRuntime.isRunning) return
         startForeground(
             CaptureNotifications.NOTIFICATION_ID,
@@ -65,7 +69,7 @@ class CaptureService : Service() {
         )
         runner = created
         CaptureRuntime.attach(created)
-        created.start(target, stopAfterMs)
+        created.start(target, stopAfterMs, scheduleLabel)
     }
 
     private fun show(notification: Notification) {
@@ -104,6 +108,9 @@ class CaptureService : Service() {
         /** > 0: Aufnahme nach dieser Zeit selbst beenden (Zeitplan, `docs/10`). */
         const val EXTRA_STOP_AFTER_MS = "app.radiograb.extra.STOP_AFTER_MS"
 
+        /** Kurzform des auslösenden Zeitplans — landet im Verlauf („Letzte Sitzungen“). */
+        const val EXTRA_SCHEDULE_LABEL = "app.radiograb.extra.SCHEDULE_LABEL"
+
         /** Fallback, falls die App ohne Sender startet (Play-Button auf der Hauptseite). */
         val DEMO_STATION = StationRef(
             uuid = "demo",
@@ -112,12 +119,18 @@ class CaptureService : Service() {
         )
 
         /** Startet den Vordergrunddienst. Fachlich immer über [CaptureRuntime.start] gehen. */
-        fun start(context: Context, station: StationRef, stopAfterMs: Long = 0L) {
+        fun start(
+            context: Context,
+            station: StationRef,
+            stopAfterMs: Long = 0L,
+            scheduleLabel: String? = null,
+        ) {
             val intent = Intent(context, CaptureService::class.java)
                 .putExtra(EXTRA_URL, station.streamUrl)
                 .putExtra(EXTRA_NAME, station.name)
                 .putExtra(EXTRA_UUID, station.uuid)
                 .putExtra(EXTRA_STOP_AFTER_MS, stopAfterMs)
+                .putExtra(EXTRA_SCHEDULE_LABEL, scheduleLabel)
             context.startForegroundService(intent)
         }
 

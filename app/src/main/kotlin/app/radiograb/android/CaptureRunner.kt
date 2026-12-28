@@ -56,6 +56,9 @@ class CaptureRunner(
     @Volatile
     private var sessionStartedAtMs: Long = 0
 
+    /** Zeitplan, der diese Sitzung gestartet hat (für den Verlauf), sonst `null`. */
+    private var sessionScheduleLabel: String? = null
+
     /** MP3-Dekoder für die Stille-Suche; `null`, wenn das Gerät keinen hat oder der Modus ihn nicht braucht. */
     private var pcmDecoder: MediaCodecPcmDecoder? = null
 
@@ -111,8 +114,10 @@ class CaptureRunner(
      * Startet die Aufnahme. Mehrfachaufrufe sind harmlos: Läuft schon eine, passiert nichts.
      *
      * @param stopAfterMs > 0 beendet die Aufnahme nach dieser Dauer von selbst (Zeitpläne).
+     * @param scheduleLabel Kurzform des Zeitplans, der diese Aufnahme gestartet hat — landet im
+     *   Verlauf („Letzte Sitzungen“). `null` heißt: von Hand gestartet.
      */
-    fun start(target: StationRef, stopAfterMs: Long = 0L) {
+    fun start(target: StationRef, stopAfterMs: Long = 0L, scheduleLabel: String? = null) {
         if (supervisor != null) return
         CaptureStatus.markStarted(target)
 
@@ -123,6 +128,7 @@ class CaptureRunner(
         exportTargets = RecordingExport.Targets.of(context, settings.state.value)
         embedCover = settings.state.value.embedCover
         interrupted = false
+        sessionScheduleLabel = scheduleLabel
         sessionStartedAtMs = System.currentTimeMillis()
         SessionMarker.markStarted(context, target)
         coverStore = CoverStore(File(context.filesDir, "covers"))
@@ -266,6 +272,7 @@ class CaptureRunner(
                         bytes = snapshot.bytes,
                         endReason = reason,
                         interrupted = interrupted,
+                        scheduleLabel = sessionScheduleLabel,
                     ),
                 )
                 dao.prune()

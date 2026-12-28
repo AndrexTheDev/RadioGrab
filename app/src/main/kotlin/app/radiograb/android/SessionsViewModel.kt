@@ -53,11 +53,12 @@ class SessionsViewModel(application: Application) : AndroidViewModel(application
         stationName = session.stationName,
         whenLabel = WHEN.format(Instant.ofEpochMilli(session.startedAtMs)),
         durationLabel = duration(session.durationMs),
-        detailLabel = buildString {
-            append("${session.files} Dateien")
-            if (session.bytes > 0) append(" · ${"%.1f".format(session.bytes / 1024.0 / 1024.0)} MB")
-            session.endReason?.takeIf { it.isNotBlank() }?.let { append(" · $it") }
-        },
+        detailLabel = SessionSummary.detail(
+            files = session.files,
+            bytes = session.bytes,
+            endReason = session.endReason,
+            scheduleLabel = session.scheduleLabel,
+        ),
         interrupted = session.interrupted,
     )
 

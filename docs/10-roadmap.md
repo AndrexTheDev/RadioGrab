@@ -98,8 +98,9 @@ kaputter Stream → verständliche Fehlermeldung statt Crash.
   gedacht für Talk-Sender.
 * **Sleep-Timer implementiert** (15/30/60/90 min): die Uhr läuft im `PlaybackService`
   (`Handler.postDelayed` → `player.pause()`), damit sie auch bei geschlossener App greift; die
-  Oberfläche setzt sie per Intent. „Play recordings“ und Speed für Talk **offen**. Audio-Fokus und
-  Noisy-Handling (Kopfhörer raus → Pause) **implementiert**.
+  Oberfläche setzt sie per Intent. „Play recordings“ im **Live**-Tab (Aufnahmen im selben Player wie
+  der Stream) **offen** — Aufnahmen laufen im Bibliotheks-Player, inklusive „Weiterhören“. Audio-Fokus
+  und Noisy-Handling (Kopfhörer raus → Pause) **implementiert**.
 * Record-and-Listen über einen Socket (Ringpuffer + `RelayDataSource`) **optional**, sonst zwei
   Verbindungen (dokumentiert).
 
@@ -156,7 +157,7 @@ eingehender Anruf pausiert und setzt fort; „Skip back 30 s“ funktioniert im 
   „Von vorn“ als Gegenknopf.
   **Suche + Sortierung implementiert** (`LibraryQuery`, `LibraryQueryTest`): Volltext über Titel,
   Künstler, Sender, Sendungstitel und Dateiname (mehrere Wörter = UND), Sortierung Neueste/Älteste/
-  Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`. **Offen:**
+  Gespielt/Größte; die Regel ist rein und wandert später unverändert in `RecordingDao`.
   **Gruppierung implementiert** (`LibraryQuery.groups`): Künstler/Alben/Sender als Übersichtskarten
   mit Anzahl; ein Tipp setzt die Gruppe als Suchbegriff (eine Filterlogik, nicht zwei).
   **Tag-Edit implementiert** (`TagRewriter` im Kern + Dialog in der Bibliothek): neuer ID3v2.3-Tag
@@ -219,7 +220,8 @@ behandelt — nicht in 40 Schnipsel zerlegt. Signale/Gewichte: Kap. 05 § 12, Sc
   `FIXED_INTERVAL` + Hinweis im UI); Sendername wechselt mitten im Set.
 * UI: Umschalter „Shows & mixes als eine Datei (empfohlen) / in Einzeltitel zerlegen“
   (**implementiert** in den Einstellungen, samt „Nachlauf abtrennen“), Anzeige der erkannten
-  Signale („Why is this one file?“) und Badge `MIX`/`SHOW` in der Bibliothek (**offen**).
+  Signale („Why is this one file?“) und Badge `MIX`/`SHOW` in der Bibliothek (**implementiert**:
+  `LibraryViewModel.Entry.kindLabel` aus `TrackTags.kind`, gerendert in der Listenzeile).
 * Akzeptanz-Messung: 10 echte Mix-Sendungen aufnehmen → ≥ 8 als **eine** Datei erkannt, keine
   Sendung zerlegt, ≤ 1 Fehlalarm bei einem normalen Musiksender über 6 h; Titelliste enthält
   ≥ 90 % der angesagten Titel mit Zeitmarke ±2 s.
@@ -249,8 +251,13 @@ liefert exakt das alte Verhalten.
   Einstellungen **und** Sender-Detail genutzt, mit vorausgewähltem Sender); die Eingabeprüfung ist
   als reine Funktion `ScheduleInput` herausgezogen und in `ScheduleInputTest` festgenagelt (Uhrzeit,
   deutsches/ISO-Datum, laufendes Jahr, unmögliche Daten, Liste mit einem Fehler = ungültig).
-  **Offen:** Verknüpfung Zeitplan → Verlaufseintrag, eingebauter Feiertagskalender (bewusst nicht:
-  je Region falsch).
+  **Zeitplan → Verlauf implementiert:** Beim Feuern wandert die Kurzform des Plans
+  (`Schedule.sessionLabel`: „Mo–Fr 07:30, 1 h 30 min“) durch `CaptureRuntime` → `CaptureService`
+  bzw. `CaptureRequest` (Job-Pfad) → `CaptureRunner` und landet als `sessions.scheduleLabel` (DB
+  Version 4) im Verlauf; die Zeile beginnt dann mit „Zeitplan: …“ (`SessionSummary`, Test in
+  `SessionSummaryTest`, Plan-Text in `ScheduleTest`). Bewusst **Text statt Plan-ID**: der Verlauf
+  bleibt lesbar, wenn der Plan gelöscht wird. Ein von Hand gestarteter Mitschnitt trägt keinen
+  Hinweis. **Bewusst nicht:** eingebauter Feiertagskalender (je Region falsch).
 * MediaStore-Export (**implementiert**: `MediaStoreExport.kt`, `IS_PENDING` auf API 29+, Legacy-Weg
   für 26–28, idempotent, `docs/07` § 2a), SAF-Auto-Export (**implementiert**: `SafExport.kt` +
   `RecordingExport`, `docs/07` § 3), LAN-HTTP-Server (**implementiert**: `LanServer`, `Range`,
@@ -307,8 +314,10 @@ M0 ──► M1 ──► M5(Schedules/Export)
 ```
 
 `M4b` setzt auf der Streaming-/Signallogik aus M0/M4 auf; der Kern (`MixDetector`) ist bereits
-implementiert und getestet, ebenso die Engine-Integration und der Cue-/JSON-Export. In M4b offen
-sind Player-Kapitel und der UI-Umschalter.
+implementiert und getestet, ebenso die Engine-Integration, der Cue-/JSON-Export, die
+Player-Kapitel (`…​.tracklist.json` → Sprung an die Stelle) und der UI-Umschalter in den
+Einstellungen. Offen bleibt nur die Feldmessung (Erkennungsquote auf echten Sendungen, siehe
+`docs/11` § 4b).
 
 ## Was bewusst in v2 wandert
 

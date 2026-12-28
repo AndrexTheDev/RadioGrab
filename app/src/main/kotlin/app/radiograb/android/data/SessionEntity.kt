@@ -25,6 +25,12 @@ data class SessionEntity(
     val endReason: String? = null,
     /** `true`, wenn die Sitzung nicht sauber endete (Resume-Angebot, Zeitbudget, Fehler). */
     val interrupted: Boolean = false,
+    /**
+     * Kurzform des Zeitplans, der diese Aufnahme gestartet hat („Mo–Fr 07:30, 90 min“), sonst
+     * `null` (von Hand gestartet). Bewusst Text statt Plan-ID: der Verlauf bleibt lesbar, auch wenn
+     * der Plan später gelöscht wird.
+     */
+    val scheduleLabel: String? = null,
 ) {
     val durationMs: Long get() = (endedAtMs - startedAtMs).coerceAtLeast(0)
 }

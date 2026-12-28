@@ -32,15 +32,22 @@ object CaptureRuntime {
      * langer Job, wenn eingeschaltet und möglich — sonst Vordergrunddienst.
      *
      * @param stopAfterMs > 0 beendet die Aufnahme nach dieser Dauer von selbst (Zeitpläne).
+     * @param scheduleLabel Kurzform des Zeitplans („Mo–Fr 07:30, 90 min“) oder `null`; landet im
+     *   Verlauf, damit später sichtbar ist, **warum** aufgenommen wurde.
      */
-    fun start(context: Context, station: StationRef, stopAfterMs: Long = 0L) {
+    fun start(
+        context: Context,
+        station: StationRef,
+        stopAfterMs: Long = 0L,
+        scheduleLabel: String? = null,
+    ) {
         if (isRunning) return
         val longCapture = SettingsRepository(context).state.value.longCapture
         val backend = CaptureBackend.choose(Build.VERSION.SDK_INT, longCapture)
         if (backend == CaptureBackend.USER_INITIATED_JOB &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
         ) {
-            CaptureRequest.save(context, station, stopAfterMs)
+            CaptureRequest.save(context, station, stopAfterMs, scheduleLabel)
             val scheduled = runCatching {
                 UserInitiatedTransferService.schedule(context)
             }.getOrDefault(false)
@@ -52,13 +59,13 @@ object CaptureRuntime {
             // startet der Job später doppelt.
             CaptureRequest.clear(context)
             CaptureStatus.markBackend("Job nicht angenommen – Vordergrunddienst (6-h-Grenze)")
-            CaptureService.start(context, station, stopAfterMs)
+            CaptureService.start(context, station, stopAfterMs, scheduleLabel)
             return
         }
         CaptureStatus.markBackend(
             if (longCapture) "Vordergrunddienst (lange Aufnahme erst ab Android 14)" else "Vordergrunddienst",
         )
-        CaptureService.start(context, station, stopAfterMs)
+        CaptureService.start(context, station, stopAfterMs, scheduleLabel)
     }
 
     fun stop(context: Context) {
