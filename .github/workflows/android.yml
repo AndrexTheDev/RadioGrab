@@ -256,30 +256,24 @@ jobs:
 
       # Ohne diesen Schritt bleibt bei einem roten Lauf nur „No compose hierarchies“ — der Grund
       # (Absturz beim Start, fehlende Berechtigung) steht ausschließlich in logcat.
+      # Nur wenn wirklich etwas schiefging, und bewusst ohne verschachteltes Heredoc (das brach mit
+      # Exit 2 ab, obwohl die Tests grün waren) — eine kompakte Meldung statt vieler Zeilen.
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
-          # Bewusst in Python: kein `set -e`-Ärger mit leerem `grep`, und ein einziges
-          # `::error::` statt vieler Zeilen (GitHub behält pro Lauf nur wenige Annotationen).
-          # logcat steht schon in der Annotation aus dem Emulator-Schritt (dort lebt das Gerät noch).
-          python3 - <<'PY'
-          import glob, os, re
-          parts = []
-          for path in glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)[:5]:
-              text = open(path, encoding='utf-8', errors='ignore').read()
-              for match in re.finditer(r'<failure[^>]*>(.{0,300})', text, re.S):
-                  parts.append(os.path.basename(path) + ': ' + ' '.join(match.group(1).split()))
-                  break
-          if os.path.exists('gradle-connected.log'):
-              lines = open('gradle-connected.log', encoding='utf-8', errors='ignore').read().splitlines()
-              hits = [l for l in lines if re.search(r'FAILED|What went wrong|Caused by|error:|Exception|No connected devices', l)]
-              parts.append('gradle: ' + ' | '.join(hits[:6]))
-              parts.append('ende: ' + ' | '.join(lines[-6:]))
-          else:
-              parts.append('gradle-connected.log fehlt (Skript kam nicht bis Gradle)')
-          message = (" ### ".join(parts) or "kein Befund")[:1000].replace('%', '%25').replace('\r', ' ')
-          print('::error::' + message)
-          PY
+          set +e
+          parts=""
+          for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -5); do
+            hit=$(grep -A3 '<failure' "$xml" | head -4 | tr '\n' ' ' | cut -c1-300)
+            [ -n "$hit" ] && parts="$parts ### $(basename "$xml"): $hit"
+          done
+          if [ -f gradle-connected.log ]; then
+            hit=$(grep -E "FAILED|Caused by|No connected devices|Unresolved" gradle-connected.log | head -5 | tr '\n' ' ' | cut -c1-400)
+            parts="$parts ### gradle: $hit"
+          else
+            parts="$parts ### gradle-connected.log fehlt"
+          fi
+          echo "::error::$(printf '%s' "$parts" | cut -c1-900 | sed -e 's/%/%25/g' -e 's/\r//g')"
 
       - name: Berichte (immer)
         if: always()
