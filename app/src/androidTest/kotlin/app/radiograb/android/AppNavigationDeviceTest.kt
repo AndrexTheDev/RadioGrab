@@ -1,6 +1,5 @@
 package app.radiograb.android
 
-import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -59,13 +58,17 @@ class AppNavigationDeviceTest {
     }
 
     @Test
-    fun bibliothek_hat_ein_suchfeld() {
+    fun bibliothek_zeigt_leeren_zustand_und_lan_bereich() {
         openTab("Bibliothek")
         waitFor("Aktualisieren")
 
-        rule.onAllNodesWithText("Suchen (Titel, Künstler, Sender)")[0].assertExists()
-        // Der LAN-Zugang gehört zur Bibliothek (G9) — hier zählt nur, dass der Abschnitt existiert.
+        // Im Emulator ist die Bibliothek leer: Der Kopf muss das sagen, statt eine leere Liste zu
+        // zeigen. (Das Suchfeld erscheint bewusst erst, wenn es etwas zu durchsuchen gibt.)
+        waitFor("Noch keine Aufnahmen")
+        rule.onAllNodesWithText("Noch keine Aufnahmen")[0].assertExists()
+        // Der LAN-Zugang (G9) gehört zur Bibliothek — hier zählt, dass der Abschnitt da ist.
         rule.onAllNodesWithText("Im WLAN am PC")[0].assertExists()
+        rule.onAllNodesWithText("Server starten")[0].assertExists()
     }
 
     @Test
