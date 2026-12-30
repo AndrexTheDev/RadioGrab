@@ -305,6 +305,8 @@ jobs:
             parts="$parts ### gradle-connected.log fehlt"
           fi
           echo "::error::$(printf '%s' "$parts" | cut -c1-900 | sed -e 's/%/%25/g' -e 's/\r//g')"
+          # Diese Meldung ist eine Hilfe, kein Urteil — sie darf den Job nie selbst rot machen.
+          exit 0
 
       - name: Berichte (immer)
         if: always()
