@@ -126,16 +126,18 @@ jobs:
           digest=""
           for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log; do
             [ -f "$log" ] || continue
-            hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -6)
+            hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -4 || true)
             if [ -n "$hits" ]; then
-              # Der rote Schritt bekommt Platz, grüne Logs nur eine Andeutung.
-              digest="$digest ### $log: $(echo "$hits" | tr '\n' ' ' | tr -s ' ' | cut -c1-420)"
+              # Der rote Schritt bekommt Platz — und zwar ab „What went wrong“: dort steht die
+              # Ursache (fehlgeschlagene Tests, Ausnahme), nicht nur der Task-Name.
+              cause=$(grep -A8 -E "\* What went wrong|^e: " "$log" | head -16 | tr "\n" " " | tr -s " " | cut -c1-480)
+              digest="$digest ### $log: $(echo "$hits" | tr "\n" " " | tr -s " " | cut -c1-160) >> $cause"
             else
               digest="$digest ### $log: ok"
             fi
           done
           [ -n "$digest" ] || digest="kein Gradle-Log gefunden"
-          short=$(printf '%s' "$digest" | cut -c1-1100 | sed -e 's/%/%25/g' -e 's/\r//g')
+          short=$(printf '%s' "$digest" | cut -c1-1400 | sed -e 's/%/%25/g' -e 's/\r//g')
           echo "::error::$short"
 
       - name: Berichte bei Fehlern
