@@ -62,10 +62,20 @@ jobs:
           set -o pipefail
           gradle :core-capture:coreSelfTest --stacktrace --console=plain 2>&1 | tee gradle-core.log
 
+      # Robolectric zieht beim ersten Lauf eigene Artefakte (u. a. `nativeruntime-dist-compat`).
+      # Ein einzelner Download-Aussetzer hat den Lauf schon rot gemacht, ohne dass ein Test falsch
+      # war — deshalb zwei Versuche. Ein echter Testfehler scheitert auch im zweiten.
       - name: App-Unit-Tests (JVM, ohne Gerät)
         run: |
           set -o pipefail
-          gradle :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-test.log
+          for versuch in 1 2; do
+            if gradle :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-test.log; then
+              exit 0
+            fi
+            echo "::warning::JVM-Tests: Versuch $versuch fehlgeschlagen (bei Artefakt-Downloads bekannt)"
+            sleep 20
+          done
+          exit 1
 
       # Zwei stille Ausfälle bei JVM-Tests: „0 Tests grün“ (kaputter Filter) und ein Robolectric,
       # das nichts tut. Beides fällt hier auf — gezählt wird, und der Room-Test muss namentlich
