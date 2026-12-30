@@ -66,6 +66,19 @@ android {
         compose = true
     }
 
+    /**
+     * Robolectric (Ebene L1, `docs/12`): Room, DAOs und Ressourcen im JVM-Test.
+     *
+     * Ohne `isIncludeAndroidResources` findet Robolectric die `assets`/`res` der App nicht und
+     * `ApplicationProvider` liefert eine halbe Umgebung. Die SDK-Stufe steht in
+     * `src/test/resources/robolectric.properties`.
+     */
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
@@ -99,6 +112,9 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // L1: Android-Klassen (Context, SQLite, Ressourcen) im JVM-Test — siehe `docs/12`.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 
     // Gerätetests (docs/11): Compose-UI-Smoke-Tests und ein echter LAN-Server-Lauf.
     androidTestImplementation(platform(libs.androidx.compose.bom))
