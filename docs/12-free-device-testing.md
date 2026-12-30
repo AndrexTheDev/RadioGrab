@@ -1,7 +1,7 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: Emulator-Job **grün** — 9 Tests, 0 Fehler; JVM **117 Tests** in 20 Klassen (Lauf `52828171741`).
+Schluss ist. Stand: Emulator-Job **grün** — 9 Tests, 0 Fehler; JVM **122 Tests** in 21 Klassen (Lauf `52831492421`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -50,3 +50,8 @@ Erkenntnisse aus dem Aufbau (teuer erkauft, deshalb hier):
   verschachteltes Heredoc im `run:`-Block (das brach mit Exit 2 ab).
 - Ein Patch an der Workflow-Datei hatte den Gerätejob versehentlich mitgelöscht; der Lauf war grün,
   ohne dass ein Test lief. Seitdem prüft ein Schritt „Gerätejob ist noch da“.
+- Robolectric zieht eigene Artefakte nach (`nativeruntime-dist-compat`); ein Download-Aussetzer hat
+  einen Lauf rot gemacht, obwohl kein Test falsch war — die JVM-Tests haben jetzt zwei Versuche.
+- Im grünen Gerätejob steht gelegentlich noch eine Annotation „Process completed with exit code 2“.
+  Sie stammt aus dem Inneren der Emulator-Action (Herunterfahren), alle Schritte sind `success` —
+  das Urteil kommt aus dem Zähl-Schritt, nicht aus dieser Meldung.

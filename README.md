@@ -212,7 +212,7 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Tag-Rewriter, Playlist-Auflösung, Senderlisten-Import, Katalog-Cache, Quarantäne, `.part`-Reparatur.
 * **App-Logik (JVM):** `gradle :app:testDebugUnitTest` — Bibliothek (Suche, Gruppen, Filter),
   Zeitpläne samt Ausnahmedaten, LAN-Server über echte Sockets, Wahl des Aufnahme-Hosts.
-  Dazu seit Kurzem **Robolectric** (zusammen 117 Tests): Room-DAOs (Upsert, Abspielzähler, Position,
+  Dazu seit Kurzem **Robolectric** (zusammen 122 Tests): Room-DAOs (Upsert, Abspielzähler, Position,
   Quarantäne-Verschiebung, Verlauf), die Einstellungen samt Klemmgrenzen und die
   Aufnahme-Benachrichtigung (Kanal, „Stop“-Broadcast, Antippen öffnet die App).
 * **Gerät (`src/androidTest`, Emulator in der CI):** 9 Tests — Compose-Smoke über die vier Bereiche,
