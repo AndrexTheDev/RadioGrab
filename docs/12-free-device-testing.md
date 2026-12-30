@@ -13,12 +13,13 @@ Schluss ist. Stand: Emulator-Job **grün** — 6 Tests, 0 Fehler (Lauf `52401183
 
 ## Was auf der JVM läuft (L1)
 
-`app/src/test/kotlin/…/data/RoomDatabaseTest.kt` startet die echte Datenbank in einer
+`app/src/test/kotlin/…/data/RoomDatabaseTest.kt` (6 Tests; die CI zählt derzeit **112 JVM-Tests in 19 Klassen**) startet die echte Datenbank in einer
 In-Memory-Variante unter Robolectric (`sdk=34`, `robolectric.properties`). Das deckt die Lücke, die
 bisher niemand gesehen hätte: eine falsche `@Query` oder eine vergessene Entity-Änderung fällt jetzt
 als Testfehler auf, nicht als Absturz beim ersten Start. Die CI zählt die JVM-Tests **und** verlangt,
 dass `RoomDatabaseTest` namentlich dabei ist — sonst gilt der Lauf als rot, weil Robolectric still
-nichts getan hätte.
+nichts getan hätte. Die Test-JVM bekommt 1,5 GB Heap — mit den 512 MB von Gradle brach ein Lauf ohne
+eigentliche Testfehler ab.
 
 ## Was der Emulator-Job wirklich prüft
 

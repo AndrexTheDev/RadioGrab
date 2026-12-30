@@ -84,6 +84,14 @@ android {
     }
 }
 
+/**
+ * Robolectric lädt beim ersten Lauf die Android-Jar und braucht dafür mehr Platz als die 512 MB, die
+ * Gradle einer Test-JVM standardmäßig gibt — ein Lauf in der CI brach deshalb ohne Testfehler ab.
+ */
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "1536m"
+}
+
 dependencies {
     implementation(project(":core-capture"))
 
