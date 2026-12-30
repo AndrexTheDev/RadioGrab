@@ -62,6 +62,35 @@ jobs:
           set -o pipefail
           gradle :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-test.log
 
+      # Zwei stille Ausfälle bei JVM-Tests: „0 Tests grün“ (kaputter Filter) und ein Robolectric,
+      # das nichts tut. Beides fällt hier auf — gezählt wird, und der Room-Test muss namentlich
+      # vorkommen (er beweist, dass die Android-Umgebung wirklich hochkommt).
+      - name: JVM-Tests zählen (und Robolectric nachweisen)
+        run: |
+          python3 - <<'PY'
+          import glob, re, sys
+          files = glob.glob('app/build/test-results/testDebugUnitTest/*.xml')
+          total = failed = 0
+          names = []
+          for path in files:
+              text = open(path, encoding='utf-8', errors='ignore').read()
+              for tag in re.findall(r'<testsuite\b[^>]*>', text):
+                  t = re.search(r'tests="(\d+)"', tag)
+                  f = re.search(r'failures="(\d+)"', tag)
+                  e = re.search(r'errors="(\d+)"', tag)
+                  total += int(t.group(1)) if t else 0
+                  failed += (int(f.group(1)) if f else 0) + (int(e.group(1)) if e else 0)
+              names.append(path)
+          summary = f"JVM-Tests: {total} Tests, {failed} Fehler in {len(files)} Klassen"
+          print(summary)
+          print(f"::warning::{summary}")
+          if total == 0 or failed > 0:
+              sys.exit(1)
+          if not any('RoomDatabaseTest' in n for n in names):
+              print("::error::RoomDatabaseTest fehlt — Robolectric läuft nicht (stiller Ausfall)")
+              sys.exit(1)
+          PY
+
       - name: App bauen (Debug)
         run: |
           set -o pipefail
