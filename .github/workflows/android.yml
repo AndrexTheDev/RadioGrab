@@ -11,6 +11,11 @@ on:
     branches: ['arena/**', 'main']
   pull_request:
   workflow_dispatch:
+  # Wöchentlich (Montag 04:00 UTC): Die Gerätetests sind der einzige Wächter über echte
+  # Android-Pfade. Ohne festen Lauf verrotten sie unbemerkt, wenn eine neue Compose-/SDK-Version
+  # etwas verschiebt. Bei öffentlichen Repos kostet der Emulator-Lauf nichts.
+  schedule:
+    - cron: '0 4 * * 1'
 
 concurrency:
   group: android-${{ github.ref }}
@@ -171,6 +176,7 @@ jobs:
     name: Gerätetests (Emulator, API 34)
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 45

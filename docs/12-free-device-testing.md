@@ -1,23 +1,28 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: Emulator-Job **grün** — 6 Tests, 0 Fehler (Lauf `52401183819`).
+Schluss ist. Stand: Emulator-Job **grün** — 9 Tests, 0 Fehler; JVM **117 Tests** in 20 Klassen (Lauf `52828171741`).
+Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
+Lauf verrotten Gerätetests unbemerkt.
 
 | Ebene | Was | Kosten | Grenze |
 |---|---|---|---|
 | **L0 JVM** (`coreSelfTest`, `testDebugUnitTest`) | Kern, Dedup, Zeitpläne, Summary | 0, Sekunden | kein Android |
 | **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4 | 0 | kein Audio, kein FGS, Compose nur teilweise |
-| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | Compose-Smoke, Permissions, LAN-Socket, Intents | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
+| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **9 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Permissions, LAN-Socket | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
 | **L3 Cloud-Geräte** | echte Geräte, echte Funk-Chips | BrowserStack Open Source: frei für öffentliche Repos; Firebase Test Lab läuft **2027-09-30** aus | Datenschutz, Aufwärmzeit |
 | **L4 eigenes Gerät** (`tools/device-acceptance.sh`) | G1–G15: Dauerlauf, exakte Alarme, Screen-off, TalkBack | — | einzige Quelle für diese Fälle |
 
 ## Was auf der JVM läuft (L1)
 
-`app/src/test/kotlin/…/data/RoomDatabaseTest.kt` (6 Tests; die CI zählt derzeit **112 JVM-Tests in 19 Klassen**) startet die echte Datenbank in einer
+`app/src/test/kotlin/…/data/RoomDatabaseTest.kt` (6 Tests) startet die echte Datenbank in einer
 In-Memory-Variante unter Robolectric (`sdk=34`, `robolectric.properties`). Das deckt die Lücke, die
 bisher niemand gesehen hätte: eine falsche `@Query` oder eine vergessene Entity-Änderung fällt jetzt
-als Testfehler auf, nicht als Absturz beim ersten Start. Die CI zählt die JVM-Tests **und** verlangt,
-dass `RoomDatabaseTest` namentlich dabei ist — sonst gilt der Lauf als rot, weil Robolectric still
+als Testfehler auf, nicht als Absturz beim ersten Start. Dazu kommen `SettingsRepositoryTest` (Standardwerte, Persistenz über eine neue Instanz,
+Klemmgrenzen 1–180 min / 0–2 s, unbekannter Schnittmodus fällt auf den Standard zurück, Übersetzung
+in die `SplitPolicy`) und `CaptureNotificationsTest` (Kanal leise und ohne Badge, `ongoing`,
+„Stop“-Knopf schickt den Broadcast an `StopCaptureReceiver`, Antippen öffnet `MainActivity`).
+Die CI zählt die JVM-Tests **und** verlangt, dass `RoomDatabaseTest` namentlich dabei ist — sonst gilt der Lauf als rot, weil Robolectric still
 nichts getan hätte. Die Test-JVM bekommt 1,5 GB Heap — mit den 512 MB von Gradle brach ein Lauf ohne
 eigentliche Testfehler ab.
 
