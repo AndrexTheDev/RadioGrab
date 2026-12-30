@@ -1,7 +1,7 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: Emulator-Job **grün** — 9 Tests, 0 Fehler; JVM **122 Tests** in 21 Klassen (Lauf `52831492421`).
+Schluss ist. Stand: Emulator-Job **grün** — 9 Tests, 0 Fehler; JVM **130 Tests** in 22 Klassen (Lauf `52834221414`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -20,9 +20,10 @@ In-Memory-Variante unter Robolectric (`sdk=34`, `robolectric.properties`). Das d
 bisher niemand gesehen hätte: eine falsche `@Query` oder eine vergessene Entity-Änderung fällt jetzt
 als Testfehler auf, nicht als Absturz beim ersten Start. Dazu kommen `SettingsRepositoryTest` (Standardwerte, Persistenz über eine neue Instanz,
 Klemmgrenzen 1–180 min / 0–2 s, unbekannter Schnittmodus fällt auf den Standard zurück, Übersetzung
-in die `SplitPolicy`) und `CaptureNotificationsTest` (Kanal leise und ohne Badge, `ongoing`,
+in die `SplitPolicy`), `CaptureNotificationsTest` (Kanal leise und ohne Badge, `ongoing`,
 „Stop“-Knopf schickt den Broadcast an `StopCaptureReceiver`, Antippen öffnet `MainActivity`).
-Die CI zählt die JVM-Tests **und** verlangt, dass `RoomDatabaseTest` namentlich dabei ist — sonst gilt der Lauf als rot, weil Robolectric still
+Dazu `AutoLibraryTest` (Media-IDs für Android Auto, abspielbar/aufklappbar, Cover als Cache-Datei
+inklusive Aufräumen). Die CI zählt die JVM-Tests **und** verlangt, dass `RoomDatabaseTest` namentlich dabei ist — sonst gilt der Lauf als rot, weil Robolectric still
 nichts getan hätte. Die Test-JVM bekommt 1,5 GB Heap — mit den 512 MB von Gradle brach ein Lauf ohne
 eigentliche Testfehler ab.
 
