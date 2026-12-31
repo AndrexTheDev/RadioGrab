@@ -26,6 +26,9 @@ import java.net.URL
 @RunWith(AndroidJUnit4::class)
 class LanServerDeviceTest {
 
+    /** Ein echter Tagesordner (ISO-Datum) — nur daraus baut `DayExport` Manifest, M3U und ZIP. */
+    private val TAG = "2026-12-26"
+
     private lateinit var root: File
     private lateinit var server: LanServer
     private var port = 0
@@ -34,8 +37,9 @@ class LanServerDeviceTest {
     fun setUp() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         root = File(context.cacheDir, "lan-test-${System.nanoTime()}").apply { mkdirs() }
-        File(root, "tag").mkdirs()
-        File(root, "tag/12-00 Test - Titel.mp3").writeBytes(ByteArray(32) { (it + 1).toByte() })
+        // Der Tagesordner heißt wie ein Datum — `/day/<tag>.m3u` und `/zip/<tag>` parsen ihn.
+        File(root, TAG).mkdirs()
+        File(root, "$TAG/12-00 Test - Titel.mp3").writeBytes(ByteArray(32) { (it + 1).toByte() })
         port = ServerSocket(0).use { it.localPort }
         server = LanServer(root = root, port = port, workDir = File(root, "zip"))
         server.start()
@@ -68,7 +72,7 @@ class LanServerDeviceTest {
 
     @Test
     fun datei_wird_ausgeliefert() {
-        val (code, body) = get("/tag/12-00%20Test%20-%20Titel.mp3")
+        val (code, body) = get("/$TAG/12-00%20Test%20-%20Titel.mp3")
         assertEquals(200, code)
         assertTrue("Bytes kommen an", body.isNotEmpty())
     }
@@ -91,7 +95,7 @@ class LanServerDeviceTest {
 
     @Test
     fun tagesliste_ist_eine_abspielbare_m3u() {
-        val (code, body) = get("/day/tag.m3u")
+        val (code, body) = get("/day/$TAG.m3u")
         assertEquals(200, code)
         assertTrue("M3U-Kopf fehlt: ${body.take(40)}", body.startsWith("#EXTM3U"))
         assertTrue("Datei fehlt in der Liste", body.contains("12-00"))
@@ -99,7 +103,7 @@ class LanServerDeviceTest {
 
     @Test
     fun zip_liefert_ein_archiv_mit_der_datei() {
-        val (code, bytes) = getBytes("/zip/tag")
+        val (code, bytes) = getBytes("/zip/$TAG")
         assertEquals(200, code)
         assertTrue("kein ZIP-Kopf", bytes.size > 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte())
         val alsText = String(bytes, Charsets.ISO_8859_1)
@@ -123,11 +127,11 @@ class LanServerDeviceTest {
 
             // Ohne Code: 401 — und zwar bevor der Pfad aufgelöst wird, sonst verrät die Antwort,
             // welche Dateien es gibt.
-            val (ohne, _) = request("$basis/tag/12-00%20Test%20-%20Titel.mp3")
+            val (ohne, _) = request("$basis/$TAG/12-00%20Test%20-%20Titel.mp3")
             assertEquals(401, ohne)
 
             // Mit Code in der Adresse: die Datei kommt.
-            val (mit, _) = request("$basis/tag/12-00%20Test%20-%20Titel.mp3?t=geheim")
+            val (mit, _) = request("$basis/$TAG/12-00%20Test%20-%20Titel.mp3?t=geheim")
             assertEquals(200, mit)
 
             // Falscher Code hilft nicht.
