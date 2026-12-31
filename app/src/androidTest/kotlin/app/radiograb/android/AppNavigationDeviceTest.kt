@@ -1,9 +1,11 @@
 package app.radiograb.android
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import org.junit.Rule
@@ -69,6 +71,20 @@ class AppNavigationDeviceTest {
         // Der LAN-Zugang (G9) gehört zur Bibliothek — hier zählt, dass der Abschnitt da ist.
         rule.onAllNodesWithText("Im WLAN am PC")[0].assertExists()
         rule.onAllNodesWithText("Server starten")[0].assertExists()
+    }
+
+    @Test
+    fun zeitplaene_sagen_ohne_favoriten_was_zu_tun_ist() {
+        openTab("Einstellungen")
+        waitFor("Zeitplan hinzufügen")
+
+        // Ohne Favoriten ist der Knopf gesperrt — dann muss die Zeile den Grund nennen (G6: der
+        // Weg zum Zeitplan beginnt mit einem Stern im Aufnahme-Tab).
+        rule.onAllNodesWithText("Zeitplan hinzufügen")[0].performScrollTo().assertIsNotEnabled()
+        rule.onAllNodesWithText("Noch kein Zeitplan.")[0].assertExists()
+        rule.onAllNodesWithText(
+            "Zeitpläne nehmen Sender aus den Favoriten — im Aufnahme-Tab zuerst einen Stern vergeben.",
+        )[0].assertExists()
     }
 
     @Test
