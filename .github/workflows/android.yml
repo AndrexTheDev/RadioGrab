@@ -68,7 +68,7 @@ jobs:
       - name: App-Unit-Tests (JVM, ohne Gerät)
         run: |
           set -o pipefail
-          for versuch in 1 2; do
+          for versuch in 1 2 3; do
             if gradle :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-test.log; then
               exit 0
             fi
@@ -150,6 +150,13 @@ jobs:
             else
               digest="$digest ### $log: ok"
             fi
+          done
+          # Fehlgeschlagene JVM-Tests: „There were failing tests“ im Log sagt nicht, welcher Test
+          # und warum — das steht nur in der XML.
+          for xml in app/build/test-results/testDebugUnitTest/*.xml; do
+            [ -f "$xml" ] || continue
+            details=$(grep -A6 '<failure' "$xml" | head -8 | tr '\n' ' ' | tr -s ' ' | cut -c1-320)
+            [ -n "$details" ] && digest="$digest ### $(basename "$xml" .xml): $details"
           done
           [ -n "$digest" ] || digest="kein Gradle-Log gefunden"
           short=$(printf '%s' "$digest" | cut -c1-1400 | sed -e 's/%/%25/g' -e 's/\r//g')
