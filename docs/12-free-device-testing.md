@@ -1,7 +1,7 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: beide CI-Jobs grün — JVM **146 Tests** in 25 Klassen, **10 Gerätetests** (Lauf `53044732395`, auf `main` `53044300516`).
+Schluss ist. Stand: beide CI-Jobs grün — JVM **146 Tests** in 25 Klassen, **14 Gerätetests** (Lauf `53050250196`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -9,7 +9,7 @@ Lauf verrotten Gerätetests unbemerkt.
 |---|---|---|---|
 | **L0 JVM** (`coreSelfTest`, `testDebugUnitTest`) | Kern, Dedup, Zeitpläne, Summary | 0, Sekunden | kein Android |
 | **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4 | 0 | kein Audio, kein FGS, Compose nur teilweise |
-| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **10 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Berechtigungen, LAN-Socket | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
+| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **14 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Berechtigungen, LAN-Server inkl. Tagesauslieferung und Zugriffsschutz | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
 | **L3 Cloud-Geräte** | echte Geräte, echte Funk-Chips | BrowserStack Open Source: frei für öffentliche Repos; Firebase Test Lab läuft **2027-09-30** aus | Datenschutz, Aufwärmzeit |
 | **L4 eigenes Gerät** (`tools/device-acceptance.sh`) | G1–G15: Dauerlauf, exakte Alarme, Screen-off, TalkBack | — | einzige Quelle für diese Fälle |
 
@@ -48,7 +48,7 @@ Die Zuordnung ist wichtig, damit niemand einen grünen Lauf für eine Hardware-A
 | `StationImportTest` | L1 | Senderlisten-Import über SAF: BOM, Obergrenze, HLS-Abweisung, Riesendatei |
 | `AppSmokeTest` | L2 | Start, vier Tabs, Einstellungen, Bibliothek |
 | `AppNavigationDeviceTest` | L2 | Live-Tab, leerer Bibliothekszustand, Zeitplan-Hinweis, Activity-Neuaufbau |
-| `LanServerDeviceTest` | L2 | LAN-Server mit echtem `HttpURLConnection` im Android-Prozess |
+| `LanServerDeviceTest` | L2 | LAN-Server im Android-Prozess: Liste, Datei, Pfad-Ausbruch, Manifest, Tages-M3U, ZIP, `401` ohne Code |
 | `tools/device-acceptance.sh` G1–G15 | L4 | Dauerlauf, exakte Alarme, Doze/OEM-Killer, TalkBack, 200 %-Schrift, R8 |
 
 ## Was der Emulator-Job wirklich prüft

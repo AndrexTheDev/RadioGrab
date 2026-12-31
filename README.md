@@ -217,9 +217,9 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Aufnahme-Benachrichtigung (Kanal, „Stop“-Broadcast, Antippen öffnet die App) und den
   Android-Auto-Baum (Media-IDs, Cover-Cache), der Musikordner-Export (API 29+ und 26–28),
   der „Fortsetzen?“-Marker nach einem Prozess-Tod und der Senderlisten-Import über SAF.
-* **Gerät (`src/androidTest`, Emulator in der CI):** 10 Tests — Compose-Smoke über die vier Bereiche,
-  Navigation (Live-Tab, Bibliothek, Zeitplan-Hinweis, Tab über einen Activity-Neuaufbau), ein LAN-Server-Lauf mit
-  echtem `HttpURLConnection`. Der Job **`instrumented`** in `.github/workflows/android.yml` bootet
+* **Gerät (`src/androidTest`, Emulator in der CI):** 14 Tests — Compose-Smoke über die vier Bereiche,
+  Navigation (Live-Tab, Bibliothek, Zeitplan-Hinweis, Tab über einen Activity-Neuaufbau) und vier LAN-Server-Läufe
+  mit echtem `HttpURLConnection` (Datei, Manifest, Tages-M3U, ZIP, `401` ohne Code). Der Job **`instrumented`** in `.github/workflows/android.yml` bootet
   dafür einen API-34-Emulator (KVM) und zählt die Ergebnisse; er läuft bei `workflow_dispatch`,
   auf `main` und **montags 04:00 UTC** — damit die Gerätetests nicht unbemerkt verrotten.
   Auf dem eigenen Gerät: `gradle :app:connectedDebugAndroidTest` oder `tools/device-acceptance.sh`
