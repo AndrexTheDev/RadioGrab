@@ -3,7 +3,7 @@
 ## 1. Testpyramide
 
 | Ebene | Was | Werkzeug | Anteil |
-|---|---|---|---|
+|---|---|---|---|---|
 | **Unit (JVM)** | `StreamTitleParser`, `Mp3Header`, JunkFilter, ID3-Writer, Dateinamen-Sanitizer, Dedup-Logik, `HttpHeaderParser`, Ringpuffer | JUnit 5, Kotest, Property-Tests | ~55 % |
 | **Fixture/Integration (JVM)** | kompletter Capture-Lauf gegen `testdata/*.bin`, Golden-Files | JUnit + temporäre Ordner | ~15 % |
 | **App-Unit (JVM)** | JSON-Ablage (Favoriten/Sitzungs-Marker), Tag-Lesen (`TrackTags`), Export-Ziele und Tagesordner (`RecordingExport`, `MediaStoreExport.dayFolder`) | JUnit 4, `gradle :app:testDebugUnitTest` (in der CI) | wachsend |
@@ -151,7 +151,7 @@ Benachrichtigungen, Media3-Wiedergabe, Akku). Diese Punkte bleiben in der Gerät
 
 ## 4. Manuelle Release-Checkliste (Gerätematrix)
 
-| Gerät | Warum |
+| Gerät | Warum | L4 |
 |---|---|
 | Pixel (aktuelles Android 17) | Referenz für neue Restrictions |
 | Samsung One UI (Android 15/16) | restriktives Batteriemanagement |
@@ -174,23 +174,28 @@ gradle :app:connectedDebugAndroidTest     # Compose-Smoke + LAN-Server am echten
 tools/device-acceptance.sh                # Gerät prüfen, bauen, installieren, Tests, Liste ausgeben
 ```
 
-| # | Prüfung | Erwartung | Stand |
-|---|---|---|---|
-| G1 | Aufnahme 20 min, Bildschirm aus | keine Lücke, Datei spielbar, Benachrichtigung zeigt den Titel | **offen** |
-| G2 | Flugmodus 60 s mitten in der Aufnahme | Fortsetzung ohne zweite Datei, ein Trackresult | **offen** |
-| G3 | Android 14+: „Lange Aufnahmen“ an | UIDT-Job wird angenommen, kein 6-h-Abbruch; Ablehnung fällt sichtbar auf den Dienst zurück | **offen** |
-| G4 | `dataSync`-Timeout (DeviceConfig 60 s) | sauberer Stop + „Fortsetzen?“-Karte, kein Crash | **offen** |
-| G5 | Zeitplan in 2 min, App geschlossen | startet ±60 s; Ausnahmedatum verhindert den Start | **offen** |
-| G6 | Sender-Detail → „Zeitplan“, dann feuern lassen | Sender vorausgewählt, Eintrag erscheint in den Einstellungen; nach dem Lauf beginnt die Verlaufszeile mit „Zeitplan: …“ (auch über den UIDT-Job-Pfad) | **offen** |
-| G7 | Cover-Schalter **aus** | kein Netz zu `musicbrainz.org`/`coverartarchive.org` (Wireshark/`netstats`) | **offen** |
-| G8 | Cover-Schalter **an**, Sender ohne API | Cover landet als `APIC` in der Datei, Suche kommt aus MusicBrainz | **offen** |
-| G9 | LAN-Server + Zugriffsschutz | ohne Code `401` (auch für existierende Dateien), Adresse aus der App `200` | **offen** |
-| G10 | Tagesauslieferung | `/zip/<tag>` nur dieser Tag, `/day/<tag>.m3u` spielt im PC-Player, `/manifest.json` korrekt | **offen** |
-| G11 | TalkBack | Aufnahme starten/stoppen ohne Hinsehen | **offen** |
-| G12 | Schriftgröße 200 % | nichts abgeschnitten in Aufnahme, Bibliothek, Einstellungen | **offen** |
-| G13 | R8-Release auf dem Gerät | Start ohne Crash, Aufnahme läuft, Tags lesbar | **offen** |
-| G14 | Media3-Wiedergabe 1 h Screen-off | stabil, Lockscreen-Steuerung, Anruf pausiert | **offen** |
-| G15 | „Dubletten aufräumen“ im Dubletten-Filter | Bestand danach dublettenfrei, Verlierer im Fach „Quarantäne“ und per „Zurückholen“ wieder da | **offen** |
+| # | Prüfung | Erwartung | Stand | Ebene |
+|---|---|---|---|---|
+| G1 | Aufnahme 20 min, Bildschirm aus | keine Lücke, Datei spielbar, Benachrichtigung zeigt den Titel | **offen** | L4 |
+| G2 | Flugmodus 60 s mitten in der Aufnahme | Fortsetzung ohne zweite Datei, ein Trackresult | **offen** | L4 |
+| G3 | Android 14+: „Lange Aufnahmen“ an | UIDT-Job wird angenommen, kein 6-h-Abbruch; Ablehnung fällt sichtbar auf den Dienst zurück | **offen** | L4 |
+| G4 | `dataSync`-Timeout (DeviceConfig 60 s) | sauberer Stop + „Fortsetzen?“-Karte, kein Crash | **offen** | L4 |
+| G5 | Zeitplan in 2 min, App geschlossen | startet ±60 s; Ausnahmedatum verhindert den Start | **offen** | L0 + L4 |
+| G6 | Sender-Detail → „Zeitplan“, dann feuern lassen | Sender vorausgewählt, Eintrag erscheint in den Einstellungen; nach dem Lauf beginnt die Verlaufszeile mit „Zeitplan: …“ (auch über den UIDT-Job-Pfad) | **offen** | L1 + L4 |
+| G7 | Cover-Schalter **aus** | kein Netz zu `musicbrainz.org`/`coverartarchive.org` (Wireshark/`netstats`) | **offen** | L4 |
+| G8 | Cover-Schalter **an**, Sender ohne API | Cover landet als `APIC` in der Datei, Suche kommt aus MusicBrainz | **offen** | L4 |
+| G9 | LAN-Server + Zugriffsschutz | ohne Code `401` (auch für existierende Dateien), Adresse aus der App `200` | **offen** | L1 + L2 + L4 |
+| G10 | Tagesauslieferung | `/zip/<tag>` nur dieser Tag, `/day/<tag>.m3u` spielt im PC-Player, `/manifest.json` korrekt | **offen** | L0 + L2 |
+| G11 | TalkBack | Aufnahme starten/stoppen ohne Hinsehen | **offen** | L4 |
+| G12 | Schriftgröße 200 % | nichts abgeschnitten in Aufnahme, Bibliothek, Einstellungen | **offen** | L4 |
+| G13 | R8-Release auf dem Gerät | Start ohne Crash, Aufnahme läuft, Tags lesbar | **offen** | L4 |
+| G14 | Media3-Wiedergabe 1 h Screen-off | stabil, Lockscreen-Steuerung, Anruf pausiert | **offen** | L4 |
+| G15 | „Dubletten aufräumen“ im Dubletten-Filter | Bestand danach dublettenfrei, Verlierer im Fach „Quarantäne“ und per „Zurückholen“ wieder da | **offen** | L1 + L4 |
+
+Spalte **Ebene** sagt, wer die Zeile abnimmt (`docs/12`): `L0` JVM-Kern, `L1` Robolectric/Room,
+`L2` Emulator in der CI, `L4` eigenes Gerät. Wichtig: L0–L2 sind **Vorarbeit**, sie ersetzen keine
+L4-Zeile — „offen“ heißt weiterhin „auf Hardware nicht gesehen“. Wo eine Zeile mehrere Ebenen nennt,
+ist der mechanische Teil automatisiert und nur der Geräteteil offen.
 
 Solange eine Zeile „offen“ ist, steht das im Freigabestand von `docs/10` — und die Prozentangaben
 im README sind Schätzungen, keine Messungen.

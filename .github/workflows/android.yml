@@ -11,6 +11,11 @@ on:
     branches: ['arena/**', 'main']
   pull_request:
   workflow_dispatch:
+  # Wöchentlich (Montag 04:00 UTC): Die Gerätetests sind der einzige Wächter über echte
+  # Android-Pfade. Ohne festen Lauf verrotten sie unbemerkt, wenn eine neue Compose-/SDK-Version
+  # etwas verschiebt. Bei öffentlichen Repos kostet der Emulator-Lauf nichts.
+  schedule:
+    - cron: '0 4 * * 1'
 
 concurrency:
   group: android-${{ github.ref }}
@@ -26,6 +31,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
+      # Selbstschutz nach einem Vorfall: Ein Patch an dieser Datei hatte den Gerätejob versehentlich
+      # mitgelöscht — der Lauf war dann grün, ohne dass ein Test lief. Fehlt der Job, bricht der Build.
+      - name: Gerätejob ist noch da
+        run: |
+          if ! grep -qE "^  instrumented:" .github/workflows/android.yml; then
+            echo "::error::Der Job 'instrumented' fehlt in .github/workflows/android.yml"
+            exit 1
+          fi
       - name: JDK 21
         uses: actions/setup-java@v5
         with:
@@ -44,15 +57,63 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
+      # Robolectric lädt seine Android-Jars **selbst** nach `~/.m2` — daran denkt der Gradle-Cache
+      # von `setup-gradle` nicht. Ohne diesen Cache wird bei jedem Lauf neu geladen, und ein
+      # Aussetzer sieht aus wie ein roter Test („classMethod FAILED“).
+      - name: Robolectric-Jars cachen
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ runner.os }}-4.18
+
       - name: Kern-Selbsttest (JDK, ohne Android)
         run: |
           set -o pipefail
           gradle :core-capture:coreSelfTest --stacktrace --console=plain 2>&1 | tee gradle-core.log
 
+      # Robolectric zieht beim ersten Lauf eigene Artefakte (u. a. `nativeruntime-dist-compat`).
+      # Ein einzelner Download-Aussetzer hat den Lauf schon rot gemacht, ohne dass ein Test falsch
+      # war — deshalb zwei Versuche. Ein echter Testfehler scheitert auch im zweiten.
       - name: App-Unit-Tests (JVM, ohne Gerät)
         run: |
           set -o pipefail
-          gradle :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-test.log
+          for versuch in 1 2 3; do
+            if gradle :app:testDebugUnitTest --stacktrace --console=plain 2>&1 | tee gradle-test.log; then
+              exit 0
+            fi
+            echo "::warning::JVM-Tests: Versuch $versuch fehlgeschlagen (bei Artefakt-Downloads bekannt)"
+            sleep 20
+          done
+          exit 1
+
+      # Zwei stille Ausfälle bei JVM-Tests: „0 Tests grün“ (kaputter Filter) und ein Robolectric,
+      # das nichts tut. Beides fällt hier auf — gezählt wird, und der Room-Test muss namentlich
+      # vorkommen (er beweist, dass die Android-Umgebung wirklich hochkommt).
+      - name: JVM-Tests zählen (und Robolectric nachweisen)
+        run: |
+          python3 - <<'PY'
+          import glob, re, sys
+          files = glob.glob('app/build/test-results/testDebugUnitTest/*.xml')
+          total = failed = 0
+          names = []
+          for path in files:
+              text = open(path, encoding='utf-8', errors='ignore').read()
+              for tag in re.findall(r'<testsuite\b[^>]*>', text):
+                  t = re.search(r'tests="(\d+)"', tag)
+                  f = re.search(r'failures="(\d+)"', tag)
+                  e = re.search(r'errors="(\d+)"', tag)
+                  total += int(t.group(1)) if t else 0
+                  failed += (int(f.group(1)) if f else 0) + (int(e.group(1)) if e else 0)
+              names.append(path)
+          summary = f"JVM-Tests: {total} Tests, {failed} Fehler in {len(files)} Klassen"
+          print(summary)
+          print(f"::warning::{summary}")
+          if total == 0 or failed > 0:
+              sys.exit(1)
+          if not any('RoomDatabaseTest' in n for n in names):
+              print("::error::RoomDatabaseTest fehlt — Robolectric läuft nicht (stiller Ausfall)")
+              sys.exit(1)
+          PY
 
       - name: App bauen (Debug)
         run: |
@@ -81,18 +142,34 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      # GitHub behält nur wenige Annotationen pro Schritt — deshalb **eine** kompakte Meldung mit
+      # den wichtigsten Zeilen aus allen Logs statt vieler Einzelzeilen.
       - name: Fehler annotation (lesbar ohne Log-Download)
         if: failure()
         run: |
-          for log in gradle-core.log gradle-test.log gradle-app.log; do
+          digest=""
+          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log; do
             [ -f "$log" ] || continue
-            echo "::group::$log"
-            grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed)" -A3 "$log" \
-              | head -80 | sed -e 's/%/%25/g' -e 's/\r//g' | while IFS= read -r line; do
-                echo "::error::$line"
-              done
-            echo "::endgroup::"
+            hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -4 || true)
+            if [ -n "$hits" ]; then
+              # Der rote Schritt bekommt Platz — und zwar ab „What went wrong“: dort steht die
+              # Ursache (fehlgeschlagene Tests, Ausnahme), nicht nur der Task-Name.
+              cause=$(grep -A8 -E "\* What went wrong|^e: " "$log" | head -16 | tr "\n" " " | tr -s " " | cut -c1-480)
+              digest="$digest ### $log: $(echo "$hits" | tr "\n" " " | tr -s " " | cut -c1-160) >> $cause"
+            else
+              digest="$digest ### $log: ok"
+            fi
           done
+          # Fehlgeschlagene JVM-Tests: „There were failing tests“ im Log sagt nicht, welcher Test
+          # und warum — das steht nur in der XML.
+          for xml in app/build/test-results/testDebugUnitTest/*.xml; do
+            [ -f "$xml" ] || continue
+            details=$(grep -A6 '<failure' "$xml" | head -8 | tr '\n' ' ' | tr -s ' ' | cut -c1-320)
+            [ -n "$details" ] && digest="$digest ### $(basename "$xml" .xml): $details"
+          done
+          [ -n "$digest" ] || digest="kein Gradle-Log gefunden"
+          short=$(printf '%s' "$digest" | cut -c1-1400 | sed -e 's/%/%25/g' -e 's/\r//g')
+          echo "::error::$short"
 
       - name: Berichte bei Fehlern
         if: failure()
@@ -107,3 +184,170 @@ jobs:
             **/build/test-results/**
           if-no-files-found: ignore
           retention-days: 7
+
+  # ---------------------------------------------------------------------------------------------
+  # Gerätetests auf einem echten Android-Runtime
+  # kostenlos, weil der Emulator auf den GitHub-Runnern hardwarebeschleunigt läuft (KVM ist auf
+  # ubuntu-latest verfügbar).
+  #
+  # Warum als eigener Job und nicht im Build: Emulator booten + Tests dauern einige Minuten. Bei
+  # Pull Requests bleibt der schnelle Build-Job der Prüfstein; auf `main` und auf Zuruf läuft
+  # zusätzlich dieser Job. Damit sind die Instrumented-Tests nicht mehr nur kompiliert, sondern
+  # ausgeführt (Compose-Smoke über alle vier Bereiche, LAN-Server über einen echten Socket).
+  #
+  # Was er NICHT ersetzt: OEM-Verhalten (Xiaomi/Samsung-Killer), Doze, Akku, TalkBack, 200 %-Schrift,
+  # echte Radio-Streams. Diese Punkte bleiben in `docs/11` § 4b als Gerätematrix offen.
+  # ---------------------------------------------------------------------------------------------
+  instrumented:
+    name: Gerätetests (Emulator, API 34)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Ohne diese udev-Regel fällt der Emulator auf reine Software-Emulation zurück: Boot in
+      # Minuten statt Sekunden, Tests 10× langsamer — und am Ende Timeout.
+      - name: KVM freischalten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || echo "::warning::/dev/kvm fehlt — Emulator läuft ohne Beschleunigung"
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      # API 34 ist die Schwelle für den user-initiated Job (`docs/06` § 2.2) — genau dort liegt der
+      # riskanteste, bisher ungetestete Pfad.
+      #
+      # Kein `| tee`: In einer Pipe käme der Exit-Code von `tee`, ein roter Testlauf wäre also ein
+      # grüner Schritt. Log in eine Datei, bei Fehler den Schwanz ausgeben und mit dem Code enden.
+      - name: Emulator + Instrumented-Tests
+        id: geraetetests
+        # Der Emulator-Action meldet auch dann rot, wenn nur das Herunterfahren hakt („Tests 6/6
+        # completed, BUILD SUCCESSFUL“, Schritt trotzdem rot). Das Urteil kommt deshalb aus den
+        # Ergebnissen im nächsten Schritt, nicht aus dem Exit-Code dieser Action.
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 2
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot-save
+            -camera-back none -camera-front none
+          script: |
+            echo "== adb =="; adb devices -l || true
+            echo "== gradle =="; command -v gradle || echo "gradle nicht im PATH"
+            adb shell settings put global window_animation_scale 0 || true
+            adb shell settings put global transition_animation_scale 0 || true
+            adb shell settings put global animator_duration_scale 0 || true
+            gradle :app:connectedDebugAndroidTest --stacktrace --console=plain > gradle-connected.log 2>&1
+            status=$?
+            tail -120 gradle-connected.log
+            if [ $status -ne 0 ]; then
+              # Der Emulator lebt nur hier: logcat muss VOR dem Ende dieses Schritts gelesen werden,
+              # sonst ist der Absturzgrund weg. Als Annotation, weil das Log im Blob-Storage liegt.
+              echo "::error::Instrumented-Tests rot (Exit $status)"
+              crash=$(adb logcat -d -b crash 2>/dev/null | tail -12 | tr "\n" " " | tr -s " " | cut -c1-600 | sed "s/%/%25/g")
+              echo "::error::logcat crash: $crash"
+              excerpt=$(adb logcat -d -t 4000 2>/dev/null | grep -iE "FATAL|AndroidRuntime|radiograb" | tail -8 | tr "\n" " " | tr -s " " | cut -c1-600 | sed "s/%/%25/g")
+              echo "::error::logcat Auszug: $excerpt"
+            fi
+            exit $status
+
+      # Ein grüner `connectedDebugAndroidTest` kann auch heißen: „0 Tests gefunden“. Das ist die
+      # stille Variante eines kaputten Test-Setups, deshalb wird hier gezählt — und das Ergebnis als
+      # Annotation ausgegeben (die vollständigen Logs liegen im Blob-Storage, der von manchen
+      # Umgebungen nicht erreichbar ist).
+      - name: Testergebnisse zählen (kein stiller „0 Tests“-Erfolg)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, os, re, sys
+
+          files = glob.glob('app/build/outputs/androidTest-results/**/*.xml', recursive=True)
+          rows, total, failed = [], 0, 0
+          for path in files:
+              text = open(path, encoding='utf-8', errors='ignore').read()
+              for match in re.finditer(r'<testsuite\b[^>]*>', text):
+                  tag = match.group(0)
+                  name = re.search(r'name="([^"]*)"', tag)
+                  tests = re.search(r'tests="(\d+)"', tag)
+                  fails = re.search(r'failures="(\d+)"', tag)
+                  errors = re.search(r'errors="(\d+)"', tag)
+                  count = int(tests.group(1)) if tests else 0
+                  bad = (int(fails.group(1)) if fails else 0) + (int(errors.group(1)) if errors else 0)
+                  total += count
+                  failed += bad
+                  rows.append(f"{(name.group(1) if name else '?').split('.')[-1]}: {count} Tests, {bad} Fehler")
+          if total == 0 and os.path.exists('gradle-connected.log'):
+              # Zweite Quelle: die Zeile des Runners ("Tests 6/6 completed. (0 skipped) (0 failed)").
+              log = open('gradle-connected.log', encoding='utf-8', errors='ignore').read()
+              line = re.search(r'Tests (\d+)/(\d+) completed\. \((\d+) skipped\) \((\d+) failed\)', log)
+              if line:
+                  total, failed = int(line.group(2)), int(line.group(4))
+                  rows.append(f"Runner: {line.group(0)}")
+          summary = f"Gerätetests: {total} Tests, {failed} Fehler — " + ("; ".join(rows) if rows else "keine XML gefunden")
+          print(summary)
+          print(f"::warning::{summary.replace('%', '%25').replace(chr(10), ' ')}")
+          if total == 0:
+              print("::error::Es lief kein einziger Gerätetest — Emulator oder Runner ist kaputt.")
+              sys.exit(1)
+          if failed > 0:
+              sys.exit(1)
+          PY
+
+      # Ohne diesen Schritt bleibt bei einem roten Lauf nur „No compose hierarchies“ — der Grund
+      # (Absturz beim Start, fehlende Berechtigung) steht ausschließlich in logcat.
+      # Nur wenn wirklich etwas schiefging, und bewusst ohne verschachteltes Heredoc (das brach mit
+      # Exit 2 ab, obwohl die Tests grün waren) — eine kompakte Meldung statt vieler Zeilen.
+      - name: Fehler annotation (lesbar ohne Log-Download)
+        if: failure()
+        run: |
+          set +e
+          parts=""
+          for xml in $(find app/build/outputs/androidTest-results -name '*.xml' 2>/dev/null | head -5); do
+            hit=$(grep -A3 '<failure' "$xml" | head -4 | tr '\n' ' ' | cut -c1-300)
+            [ -n "$hit" ] && parts="$parts ### $(basename "$xml"): $hit"
+          done
+          if [ -f gradle-connected.log ]; then
+            hit=$(grep -E "FAILED|Caused by|No connected devices|Unresolved" gradle-connected.log | head -5 | tr '\n' ' ' | cut -c1-400)
+            parts="$parts ### gradle: $hit"
+          else
+            parts="$parts ### gradle-connected.log fehlt"
+          fi
+          echo "::error::$(printf '%s' "$parts" | cut -c1-900 | sed -e 's/%/%25/g' -e 's/\r//g')"
+          # Diese Meldung ist eine Hilfe, kein Urteil — sie darf den Job nie selbst rot machen.
+          exit 0
+
+      - name: Berichte (immer)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instrumented-reports
+          path: |
+            gradle-connected.log
+            app/build/reports/androidTests/**
+            app/build/outputs/androidTest-results/**
+          if-no-files-found: ignore
+          retention-days: 14

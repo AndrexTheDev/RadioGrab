@@ -66,9 +66,30 @@ android {
         compose = true
     }
 
+    /**
+     * Robolectric (Ebene L1, `docs/12`): Room, DAOs und Ressourcen im JVM-Test.
+     *
+     * Ohne `isIncludeAndroidResources` findet Robolectric die `assets`/`res` der App nicht und
+     * `ApplicationProvider` liefert eine halbe Umgebung. Die SDK-Stufe steht in
+     * `src/test/resources/robolectric.properties`.
+     */
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
     }
+}
+
+/**
+ * Robolectric lädt beim ersten Lauf die Android-Jar und braucht dafür mehr Platz als die 512 MB, die
+ * Gradle einer Test-JVM standardmäßig gibt — ein Lauf in der CI brach deshalb ohne Testfehler ab.
+ */
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "1536m"
 }
 
 dependencies {
@@ -99,11 +120,15 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // L1: Android-Klassen (Context, SQLite, Ressourcen) im JVM-Test — siehe `docs/12`.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
 
     // Gerätetests (docs/11): Compose-UI-Smoke-Tests und ein echter LAN-Server-Lauf.
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

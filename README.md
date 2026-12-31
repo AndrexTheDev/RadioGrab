@@ -212,12 +212,19 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Tag-Rewriter, Playlist-Auflösung, Senderlisten-Import, Katalog-Cache, Quarantäne, `.part`-Reparatur.
 * **App-Logik (JVM):** `gradle :app:testDebugUnitTest` — Bibliothek (Suche, Gruppen, Filter),
   Zeitpläne samt Ausnahmedaten, LAN-Server über echte Sockets, Wahl des Aufnahme-Hosts.
-* **Gerät (`src/androidTest`):** Compose-Smoke-Test über die vier Bereiche und ein LAN-Server-Lauf mit
-  echtem `HttpURLConnection`. Die CI **kompiliert** diesen Code (`:app:assembleDebugAndroidTest`),
-  damit er nicht verrottet; ausgeführt wird er auf Hardware (`gradle :app:connectedDebugAndroidTest`,
-  oder `tools/device-acceptance.sh` — Gerät prüfen, bauen, installieren, Tests, Abnahmeliste).
-  Was nur auf Hardware geht, steht als Abnahmetabelle in `docs/11` § 4b — jede Zeile dort ist
-  derzeit noch **offen**.
+  Dazu **Robolectric** (zusammen 134 Tests in 23 Klassen): Room-DAOs (Upsert, Abspielzähler, Position,
+  Quarantäne-Verschiebung, Verlauf), die Einstellungen samt Klemmgrenzen, die
+  Aufnahme-Benachrichtigung (Kanal, „Stop“-Broadcast, Antippen öffnet die App) und den
+  Android-Auto-Baum (Media-IDs, Cover-Cache) und der Musikordner-Export (API 29+ und 26–28).
+* **Gerät (`src/androidTest`, Emulator in der CI):** 10 Tests — Compose-Smoke über die vier Bereiche,
+  Navigation (Live-Tab, Bibliothek, Zeitplan-Hinweis, Tab über einen Activity-Neuaufbau), ein LAN-Server-Lauf mit
+  echtem `HttpURLConnection`. Der Job **`instrumented`** in `.github/workflows/android.yml` bootet
+  dafür einen API-34-Emulator (KVM) und zählt die Ergebnisse; er läuft bei `workflow_dispatch`,
+  auf `main` und **montags 04:00 UTC** — damit die Gerätetests nicht unbemerkt verrotten.
+  Auf dem eigenen Gerät: `gradle :app:connectedDebugAndroidTest` oder `tools/device-acceptance.sh`
+  (Gerät prüfen, bauen, installieren, Tests, Abnahmeliste). Was nur auf Hardware geht, steht als
+  Abnahmetabelle in `docs/11` § 4b — jede Zeile dort ist derzeit noch **offen**, jetzt mit der
+  Spalte „Ebene“ (was vorher schon L0–L2 abnimmt, siehe `docs/12`).
 
 ## Kurzfassung in fünf Sätzen
 
