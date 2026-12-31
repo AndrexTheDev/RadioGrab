@@ -1,7 +1,7 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: Emulator-Job **grün** — 9 Tests, 0 Fehler; JVM **130 Tests** in 22 Klassen (Lauf `52834221414`).
+Schluss ist. Stand: Emulator-Job **grün** — 9 Tests, 0 Fehler; JVM **134 Tests** in 23 Klassen, 10 Gerätetests (Läufe `53039041356`, `53037730837`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -9,7 +9,7 @@ Lauf verrotten Gerätetests unbemerkt.
 |---|---|---|---|
 | **L0 JVM** (`coreSelfTest`, `testDebugUnitTest`) | Kern, Dedup, Zeitpläne, Summary | 0, Sekunden | kein Android |
 | **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4 | 0 | kein Audio, kein FGS, Compose nur teilweise |
-| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **9 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Permissions, LAN-Socket | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
+| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **10 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Berechtigungen, LAN-Socket | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
 | **L3 Cloud-Geräte** | echte Geräte, echte Funk-Chips | BrowserStack Open Source: frei für öffentliche Repos; Firebase Test Lab läuft **2027-09-30** aus | Datenschutz, Aufwärmzeit |
 | **L4 eigenes Gerät** (`tools/device-acceptance.sh`) | G1–G15: Dauerlauf, exakte Alarme, Screen-off, TalkBack | — | einzige Quelle für diese Fälle |
 
@@ -23,7 +23,9 @@ Klemmgrenzen 1–180 min / 0–2 s, unbekannter Schnittmodus fällt auf den Stan
 in die `SplitPolicy`), `CaptureNotificationsTest` (Kanal leise und ohne Badge, `ongoing`,
 „Stop“-Knopf schickt den Broadcast an `StopCaptureReceiver`, Antippen öffnet `MainActivity`).
 Dazu `AutoLibraryTest` (Media-IDs für Android Auto, abspielbar/aufklappbar, Cover als Cache-Datei
-inklusive Aufräumen). Die CI zählt die JVM-Tests **und** verlangt, dass `RoomDatabaseTest` namentlich dabei ist — sonst gilt der Lauf als rot, weil Robolectric still
+inklusive Aufräumen) und `MediaStoreExportTest` (Musikordner-Export: Tagesordner aus dem Dateidatum,
+API 29+ über MediaStore, API 26–28 über den app-eigenen Musikordner inklusive Idempotenz — der alte
+Weg lässt sich auf einem aktuellen Emulator sonst nie auslösen). Die CI zählt die JVM-Tests **und** verlangt, dass `RoomDatabaseTest` namentlich dabei ist — sonst gilt der Lauf als rot, weil Robolectric still
 nichts getan hätte. Die Test-JVM bekommt 1,5 GB Heap — mit den 512 MB von Gradle brach ein Lauf ohne
 eigentliche Testfehler ab.
 
@@ -51,8 +53,9 @@ Erkenntnisse aus dem Aufbau (teuer erkauft, deshalb hier):
   verschachteltes Heredoc im `run:`-Block (das brach mit Exit 2 ab).
 - Ein Patch an der Workflow-Datei hatte den Gerätejob versehentlich mitgelöscht; der Lauf war grün,
   ohne dass ein Test lief. Seitdem prüft ein Schritt „Gerätejob ist noch da“.
-- Robolectric zieht eigene Artefakte nach (`nativeruntime-dist-compat`); ein Download-Aussetzer hat
-  einen Lauf rot gemacht, obwohl kein Test falsch war — die JVM-Tests haben jetzt zwei Versuche.
+- Robolectric zieht eigene Artefakte nach (`nativeruntime-dist-compat`, Android-Jars in `~/.m2`) —
+  ein Download-Aussetzer hat Läufe rot gemacht, obwohl kein Test falsch war („`classMethod FAILED`“).
+  Deshalb: `~/.m2/repository` im CI-Cache und drei Versuche für die JVM-Tests.
 - Im grünen Gerätejob steht gelegentlich noch eine Annotation „Process completed with exit code 2“.
   Sie stammt aus dem Inneren der Emulator-Action (Herunterfahren), alle Schritte sind `success` —
   das Urteil kommt aus dem Zähl-Schritt, nicht aus dieser Meldung.
