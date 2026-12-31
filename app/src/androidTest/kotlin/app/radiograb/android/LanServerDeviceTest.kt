@@ -78,4 +78,86 @@ class LanServerDeviceTest {
         val (code, _) = get("/../../etc/hosts")
         assertTrue("Status war $code", code == 403 || code == 404)
     }
+
+    // ---------------------------------------------------------------- Tagesauslieferung (G10)
+
+    @Test
+    fun manifest_ist_json_und_nennt_die_datei() {
+        val (code, body) = get("/manifest.json")
+        assertEquals(200, code)
+        assertTrue("kein JSON: ${body.take(80)}", body.trimStart().startsWith("{"))
+        assertTrue("Datei fehlt im Manifest", body.contains("12-00"))
+    }
+
+    @Test
+    fun tagesliste_ist_eine_abspielbare_m3u() {
+        val (code, body) = get("/day/tag.m3u")
+        assertEquals(200, code)
+        assertTrue("M3U-Kopf fehlt: ${body.take(40)}", body.startsWith("#EXTM3U"))
+        assertTrue("Datei fehlt in der Liste", body.contains("12-00"))
+    }
+
+    @Test
+    fun zip_liefert_ein_archiv_mit_der_datei() {
+        val (code, bytes) = getBytes("/zip/tag")
+        assertEquals(200, code)
+        assertTrue("kein ZIP-Kopf", bytes.size > 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte())
+        val alsText = String(bytes, Charsets.ISO_8859_1)
+        assertTrue("Dateiname fehlt im Archiv", alsText.contains("12-00"))
+    }
+
+    // ---------------------------------------------------------------- Zugriffsschutz (G9)
+
+    @Test
+    fun ohne_code_kein_zugriff_auch_auf_vorhandene_dateien() {
+        val geschuetztPort = ServerSocket(0).use { it.localPort }
+        val geschuetzt = LanServer(
+            root = root,
+            port = geschuetztPort,
+            workDir = File(root, "zip-geschuetzt"),
+            token = "geheim",
+        )
+        geschuetzt.start()
+        try {
+            val basis = "http://127.0.0.1:$geschuetztPort"
+
+            // Ohne Code: 401 — und zwar bevor der Pfad aufgelöst wird, sonst verrät die Antwort,
+            // welche Dateien es gibt.
+            val (ohne, _) = request("$basis/tag/12-00%20Test%20-%20Titel.mp3")
+            assertEquals(401, ohne)
+
+            // Mit Code in der Adresse: die Datei kommt.
+            val (mit, _) = request("$basis/tag/12-00%20Test%20-%20Titel.mp3?t=geheim")
+            assertEquals(200, mit)
+
+            // Falscher Code hilft nicht.
+            val (falsch, _) = request("$basis/?t=raten")
+            assertEquals(401, falsch)
+        } finally {
+            geschuetzt.stop()
+        }
+    }
+
+    /** Wie [get], aber für Binärdaten (ZIP) und beliebige Basis-Adressen. */
+    private fun getBytes(path: String): Pair<Int, ByteArray> {
+        val connection = URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 10_000
+        val code = connection.responseCode
+        val bytes = (if (code < 400) connection.inputStream else connection.errorStream)
+            ?.use { it.readBytes() } ?: ByteArray(0)
+        connection.disconnect()
+        return code to bytes
+    }
+
+    private fun request(url: String): Pair<Int, String> {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 5_000
+        val code = connection.responseCode
+        (if (code < 400) connection.inputStream else connection.errorStream)
+            ?.use { it.readBytes() }
+        connection.disconnect()
+        return code to ""
+    }
 }
