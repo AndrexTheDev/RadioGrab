@@ -212,10 +212,11 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Tag-Rewriter, Playlist-Auflösung, Senderlisten-Import, Katalog-Cache, Quarantäne, `.part`-Reparatur.
 * **App-Logik (JVM):** `gradle :app:testDebugUnitTest` — Bibliothek (Suche, Gruppen, Filter),
   Zeitpläne samt Ausnahmedaten, LAN-Server über echte Sockets, Wahl des Aufnahme-Hosts.
-  Dazu **Robolectric** (zusammen 134 Tests in 23 Klassen): Room-DAOs (Upsert, Abspielzähler, Position,
+  Dazu **Robolectric** (zusammen 146 Tests in 25 Klassen): Room-DAOs (Upsert, Abspielzähler, Position,
   Quarantäne-Verschiebung, Verlauf), die Einstellungen samt Klemmgrenzen, die
   Aufnahme-Benachrichtigung (Kanal, „Stop“-Broadcast, Antippen öffnet die App) und den
-  Android-Auto-Baum (Media-IDs, Cover-Cache) und der Musikordner-Export (API 29+ und 26–28).
+  Android-Auto-Baum (Media-IDs, Cover-Cache), der Musikordner-Export (API 29+ und 26–28),
+  der „Fortsetzen?“-Marker nach einem Prozess-Tod und der Senderlisten-Import über SAF.
 * **Gerät (`src/androidTest`, Emulator in der CI):** 10 Tests — Compose-Smoke über die vier Bereiche,
   Navigation (Live-Tab, Bibliothek, Zeitplan-Hinweis, Tab über einen Activity-Neuaufbau), ein LAN-Server-Lauf mit
   echtem `HttpURLConnection`. Der Job **`instrumented`** in `.github/workflows/android.yml` bootet
