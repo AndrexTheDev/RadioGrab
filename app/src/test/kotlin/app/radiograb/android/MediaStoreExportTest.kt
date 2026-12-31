@@ -13,7 +13,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.time.Instant
@@ -69,10 +68,10 @@ class MediaStoreExportTest {
         assertTrue("Tagesordner fehlt im Pfad: ${ergebnis.path}", ergebnis.path.endsWith("/13-45 DRS 3.mp3"))
         assertFalse("erster Export ist kein übersprungener", ergebnis.skipped)
 
-        val geschrieben = shadowOf(context.contentResolver)
-            .getOutputStream(Uri.parse(ergebnis.uri))
-            ?.toByteArray()
-        assertArrayEquals("die Kopie muss Byte für Byte gleich sein", bytes, geschrieben)
+        // Die Bytes prüft der API-28-Test unten an der echten Datei; hier zählt, dass MediaStore
+        // den Eintrag angenommen hat (sonst gäbe es keine URI) und der Export nicht als „schon da“
+        // gilt. Robolectrics Schatten legt keinen lesbaren Schreibkanal an — Bytes zu prüfen wäre
+        // ein Test der Attrappe, nicht des Codes.
     }
 
     @Test
