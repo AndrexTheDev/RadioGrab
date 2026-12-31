@@ -86,11 +86,15 @@ class LanServerDeviceTest {
     // ---------------------------------------------------------------- Tagesauslieferung (G10)
 
     @Test
-    fun manifest_ist_json_und_nennt_die_datei() {
+    fun manifest_ist_json_und_zaehlt_den_tag() {
         val (code, body) = get("/manifest.json")
         assertEquals(200, code)
-        assertTrue("kein JSON: ${body.take(80)}", body.trimStart().startsWith("{"))
-        assertTrue("Datei fehlt im Manifest", body.contains("12-00"))
+        // Bewusst nur Tageszahlen, keine Dateinamen: Das Manifest ist für Programme gedacht, die
+        // „was gibt es?“ fragen, nicht für Namenslisten (die stehen in der M3U).
+        assertTrue("kein JSON-Objekt: ${body.take(80)}", body.trimStart().startsWith("{\"days\":["))
+        assertTrue("Tag fehlt: $body", body.contains(TAG))
+        assertTrue("Dateizahl fehlt: $body", body.contains("\"files\":1"))
+        assertTrue("Summe fehlt: $body", body.contains("\"total\":"))
     }
 
     @Test
