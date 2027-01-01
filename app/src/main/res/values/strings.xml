@@ -4,5 +4,4 @@
     <string name="capture_channel_name">Aufnahme</string>
     <string name="capture_channel_description">Zeigt die laufende Senderaufnahme</string>
     <string name="capture_running">Aufnahme läuft</string>
-    <string name="capture_stopped">Aufnahme beendet</string>
 </resources>

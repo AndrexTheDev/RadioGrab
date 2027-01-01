@@ -1,5 +1,6 @@
 package app.radiograb.android
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import app.radiograb.capture.StationRef
@@ -14,6 +15,14 @@ import app.radiograb.capture.StationRef
  */
 object CaptureRuntime {
 
+    /**
+     * Der laufende Runner — prozessweit, absichtlich: Oberfläche und Benachrichtigung müssen ihn
+     * ohne Umweg erreichen, und beide Hosts (Dienst/Job) liegen im selben Prozess.
+     *
+     * `StaticFieldLeak` ist hier bewusst unterdrückt: [CaptureRunner] hält nur den
+     * **Anwendungskontext** (siehe dort), und [detach] räumt die Referenz beim Ende der Aufnahme ab.
+     */
+    @SuppressLint("StaticFieldLeak")
     @Volatile
     private var runner: CaptureRunner? = null
 

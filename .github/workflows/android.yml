@@ -134,6 +134,57 @@ jobs:
           set -o pipefail
           gradle :app:assembleRelease --stacktrace --console=plain 2>&1 | tee gradle-release.log
 
+      # Android Lint findet, was Tests nicht sehen: zurückgezogene APIs, Rechte, die im Manifest
+      # stehen und nirgends benutzt werden, fehlende Übersetzungen, falsch deklarierte Dienste.
+      # Seit der Bereinigung (0 Fehler, 62 Warnungen) ist das ein **Gate**: Ein neuer Fehler macht
+      # den Lauf rot, die Zahlen und die ersten Befunde stehen als Annotation am Check-Run.
+      - name: Android Lint (Fehler blockieren)
+        run: |
+          set +e
+          gradle :app:lintDebug --stacktrace --console=plain > gradle-lint.log 2>&1
+          status=$?
+          tail -25 gradle-lint.log
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          files = glob.glob('app/build/reports/lint-results-debug.xml')
+          if not files:
+              print('::warning::Lint hat keinen Bericht geschrieben')
+              raise SystemExit(0)
+          root = ET.parse(files[0]).getroot()
+          issues = root.findall('issue')
+          errors = [i for i in issues if i.get('severity') == 'Error']
+          warnings = [i for i in issues if i.get('severity') == 'Warning']
+          summary = f"Lint: {len(errors)} Fehler, {len(warnings)} Warnungen"
+          # Die häufigsten Warnungs-IDs mitzählen: So sieht man beim Lesen der Annotation, ob der
+          # Bestand schrumpft oder nur umverteilt wird.
+          counts = {}
+          for issue in warnings:
+              counts[issue.get('id')] = counts.get(issue.get('id'), 0) + 1
+          top = ', '.join(f"{name}×{count}" for name, count in sorted(counts.items(), key=lambda kv: -kv[1])[:6])
+          if top:
+              summary += f" — häufigste: {top}"
+          print(summary)
+          print(f"::warning::{summary.replace('%', '%25')[:900]}")
+          # Die verbleibenden Warnungen einzeln zeigen — sie sind der Bestand, den man abarbeitet.
+          details = []
+          for issue in warnings[:8]:
+              location = issue.find('location')
+              where = ''
+              if location is not None:
+                  where = ' @' + '/'.join(filter(None, [location.get('file', '').split('/')[-1], location.get('line')]))
+              details.append(issue.get('id') + where)
+          if details:
+              print('::warning::Lint-Warnungen: ' + ', '.join(details).replace('%', '%25')[:900])
+          for issue in errors[:6]:
+              location = issue.find('location')
+              where = ''
+              if location is not None:
+                  where = ' (' + '/'.join(filter(None, [location.get('file'), location.get('line')])) + ')'
+              message = ' '.join((issue.get('message') or '').split())[:200]
+              print(f"::error::{issue.get('id')}{where}: {message}".replace('%', '%25'))
+          PY
+          exit $status
+
       - name: APK ablegen
         uses: actions/upload-artifact@v4
         with:
@@ -148,7 +199,7 @@ jobs:
         if: failure()
         run: |
           digest=""
-          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log; do
+          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log gradle-lint.log; do
             [ -f "$log" ] || continue
             hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -4 || true)
             if [ -n "$hits" ]; then

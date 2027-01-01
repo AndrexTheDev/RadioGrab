@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -19,16 +20,21 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- `MissingIntentFilterForMediaSearch` bewusst abgeschaltet: Wir bieten keine Suche über
+         Sprachassistenten/Auto an (die Kästen sind bewusst flach, `AutoLibrary`). Lint verlangt den
+         Filter nur, weil ein `MediaLibraryService` existiert — ohne Handler wäre eine Attrappe. -->
     <application
+        tools:ignore="MissingIntentFilterForMediaSearch"
+        android:icon="@drawable/ic_launcher"
         android:allowBackup="true"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.RadioGrab">
 
+        <!-- Kein eigenes `android:label`: Es wäre identisch mit dem der App (`RedundantLabel`). -->
         <activity
             android:name=".MainActivity"
-            android:exported="true"
-            android:label="@string/app_name">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -68,13 +74,22 @@
         </receiver>
 
         <!-- Live-Wiedergabe: mediaPlayback ist (anders als dataSync) unbegrenzt. -->
+        <!-- `ExportedService` ist hier Absicht: Head-Units und Auto-Browser finden den
+             Wiedergabedienst nur, wenn er exportiert ist und den MediaBrowser-Filter trägt. Er
+             liefert ausschließlich die eigenen Aufnahmen aus. -->
         <service
             android:name=".PlaybackService"
+            tools:ignore="ExportedService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
                 <action android:name="androidx.media3.session.MediaLibraryService" />
+            </intent-filter>
+            <!-- Für Head-Units und ältere Auto-Browser: Sie suchen den Dienst über den klassischen
+                 MediaBrowser-Action-Namen, nicht über die Media3-Namen. -->
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
     </application>

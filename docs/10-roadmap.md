@@ -9,7 +9,8 @@ Definition of Done = Code + Unit-Tests + Doku + Review.
 
 * Gradle-Setup, Version-Catalog, CI (**implementiert**: `settings.gradle.kts`, Version-Catalog,
   `:core-capture` als reines JVM-Modul mit `coreSelfTest`-Task, `:app`; CI auf GitHub Actions mit
-  `assembleDebug` + Kern-Selbsttest und APK-Artefakt — `detekt`/`ktlint` stehen noch aus).
+  `assembleDebug` + Kern-Selbsttest und APK-Artefakt; **Android Lint** ist inzwischen ein Gate
+  (**0 Fehler, 0 Warnungen**), `detekt`/`ktlint` stehen noch aus).
 * ICY-Client (Socket/SSL, Statuszeilen `ICY`/`HTTP`, Redirects, `m3u`/`pls`).
 * JunkFilter, `Mp3Header`, Frame-Splitter, `FileSink` (`.part` + atomarer Rename).
 * Fixture-Korpus (Kapitel 03.7) + Golden-Tests.
@@ -290,6 +291,8 @@ Aufnahme starten und stoppen ohne Sicht.
 
 ## M6 — Release-Vorbereitung (1,5 Wochen + Puffer)
 
+* **App-Symbol implementiert:** `res/drawable/ic_launcher.xml` (Vektor: Punkt zwischen zwei Wellen)
+  — vorher hatte die App **kein** Icon (`MissingApplicationIcon`); F-Droid verlangt eins.
 * **Lizenz + Metadaten implementiert:** `LICENSE` (Apache-2.0), `NOTICE` (eingebundene
   Komponenten, radio-browser/MusicBrainz-Attribution, Marken-Hinweis), F-Droid-Metadaten unter
   `fastlane/metadata/android/{de-DE,en-US}/`.

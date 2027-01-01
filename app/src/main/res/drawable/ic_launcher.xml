@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  App-Symbol: ein Punkt (der laufende Stream) zwischen zwei Wellen — die Aufnahme.
+
+  Bewusst ein Vektor: eine Datei, scharf in jeder Größe, kein PNG-Satz für sieben Dichten.
+  `minSdk 26`, also überall darstellbar.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:fillColor="#FF11161C"
+        android:pathData="M0,0h108v108h-108z" />
+
+    <!-- Punkt: der Ton, der gerade läuft. -->
+    <path
+        android:fillColor="#FF7FD1FF"
+        android:pathData="M54,54m-9,0a9,9 0 1,1 18,0a9,9 0 1,1 -18,0" />
+
+    <!-- Zwei Wellen links und rechts. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M38,34 A22,22 0 0 0 38,74"
+        android:strokeColor="#FF7FD1FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M70,34 A22,22 0 0 1 70,74"
+        android:strokeColor="#FF7FD1FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="5" />
+</vector>
