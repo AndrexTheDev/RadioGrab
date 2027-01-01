@@ -155,8 +155,16 @@ jobs:
           errors = [i for i in issues if i.get('severity') == 'Error']
           warnings = [i for i in issues if i.get('severity') == 'Warning']
           summary = f"Lint: {len(errors)} Fehler, {len(warnings)} Warnungen"
+          # Die häufigsten Warnungs-IDs mitzählen: So sieht man beim Lesen der Annotation, ob der
+          # Bestand schrumpft oder nur umverteilt wird.
+          counts = {}
+          for issue in warnings:
+              counts[issue.get('id')] = counts.get(issue.get('id'), 0) + 1
+          top = ', '.join(f"{name}×{count}" for name, count in sorted(counts.items(), key=lambda kv: -kv[1])[:6])
+          if top:
+              summary += f" — häufigste: {top}"
           print(summary)
-          print(f"::warning::{summary}")
+          print(f"::warning::{summary.replace('%', '%25')[:900]}")
           for issue in errors[:6]:
               location = issue.find('location')
               where = ''
