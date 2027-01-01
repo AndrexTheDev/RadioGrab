@@ -134,6 +134,38 @@ jobs:
           set -o pipefail
           gradle :app:assembleRelease --stacktrace --console=plain 2>&1 | tee gradle-release.log
 
+      # Android Lint findet, was Tests nicht sehen: zurückgezogene APIs, Rechte, die im Manifest
+      # stehen und nirgends benutzt werden, fehlende Übersetzungen, falsch deklarierte Dienste.
+      # Erster Schritt ist **sichtbar machen**, nicht blockieren (`continue-on-error`), damit ein
+      # Bestandsbefund nicht die ganze CI anhält. Die Zahlen stehen als Annotation am Lauf.
+      - name: Android Lint (Bericht, nicht blockierend)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle :app:lintDebug --stacktrace --console=plain > gradle-lint.log 2>&1 || true
+          tail -25 gradle-lint.log
+          python3 - <<'PY'
+          import glob, re, xml.etree.ElementTree as ET
+          files = glob.glob('app/build/reports/lint-results-debug.xml')
+          if not files:
+              print('::warning::Lint hat keinen Bericht geschrieben')
+              raise SystemExit(0)
+          root = ET.parse(files[0]).getroot()
+          issues = root.findall('issue')
+          errors = [i for i in issues if i.get('severity') == 'Error']
+          warnings = [i for i in issues if i.get('severity') == 'Warning']
+          summary = f"Lint: {len(errors)} Fehler, {len(warnings)} Warnungen"
+          print(summary)
+          print(f"::warning::{summary}")
+          for issue in errors[:6]:
+              location = issue.find('location')
+              where = ''
+              if location is not None:
+                  where = ' (' + '/'.join(filter(None, [location.get('file'), location.get('line')])) + ')'
+              message = ' '.join((issue.get('message') or '').split())[:200]
+              print(f"::error::{issue.get('id')}{where}: {message}".replace('%', '%25'))
+          PY
+
       - name: APK ablegen
         uses: actions/upload-artifact@v4
         with:
