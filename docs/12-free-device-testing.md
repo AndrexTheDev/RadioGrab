@@ -1,7 +1,7 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: beide CI-Jobs grün — JVM **165 Tests** in 29 Klassen, **16 Gerätetests** (Lauf `53062920235`).
+Schluss ist. Stand: beide CI-Jobs grün — JVM **165 Tests** in 29 Klassen, **18 Gerätetests** (Lauf `53117677434`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -9,7 +9,7 @@ Lauf verrotten Gerätetests unbemerkt.
 |---|---|---|---|
 | **L0 JVM** (`coreSelfTest`, `testDebugUnitTest`) | Kern, Dedup, Zeitpläne, Summary | 0, Sekunden | kein Android |
 | **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4 | 0 | kein Audio, kein FGS, Compose nur teilweise |
-| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **16 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Verlauf mit echtem DB-Eintrag, Berechtigungen, LAN-Server inkl. Tagesauslieferung und Zugriffsschutz | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
+| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **18 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Verlauf mit echtem DB-Eintrag, Wiederaufnahme-Karte, Berechtigungen, LAN-Server inkl. Tagesauslieferung und Zugriffsschutz | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
 | **L3 Cloud-Geräte** | echte Geräte, echte Funk-Chips | BrowserStack Open Source: frei für öffentliche Repos; Firebase Test Lab läuft **2027-09-30** aus | Datenschutz, Aufwärmzeit |
 | **L4 eigenes Gerät** (`tools/device-acceptance.sh`) | G1–G15: Dauerlauf, exakte Alarme, Screen-off, TalkBack | — | einzige Quelle für diese Fälle |
 
@@ -54,6 +54,7 @@ Die Zuordnung ist wichtig, damit niemand einen grünen Lauf für eine Hardware-A
 | `AppNavigationDeviceTest` | L2 | Live-Tab, leerer Bibliothekszustand, Zeitplan-Hinweis, Activity-Neuaufbau |
 | `LanServerDeviceTest` | L2 | LAN-Server im Android-Prozess: Liste, Datei, Pfad-Ausbruch, Manifest, Tages-M3U, ZIP, `401` ohne Code |
 | `SessionHistoryDeviceTest` | L2 | Verlauf mit echtem DB-Eintrag: „Zeitplan: …“, Sender, Dauer, Grund (G6 sichtbar) |
+| `RecoveryDeviceTest` | L2 | Karte „Aufnahme unterbrochen“ mit Sender/Zeitpunkt; „Verwerfen“ räumt Karte **und** Marker ab (G4) |
 | `tools/device-acceptance.sh` G1–G15 | L4 | Dauerlauf, exakte Alarme, Doze/OEM-Killer, TalkBack, 200 %-Schrift, R8 |
 
 ## Was der Emulator-Job wirklich prüft

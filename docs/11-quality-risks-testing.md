@@ -179,7 +179,7 @@ tools/device-acceptance.sh                # Gerät prüfen, bauen, installieren,
 | G1 | Aufnahme 20 min, Bildschirm aus | keine Lücke, Datei spielbar, Benachrichtigung zeigt den Titel | **offen** | L4 |
 | G2 | Flugmodus 60 s mitten in der Aufnahme | Fortsetzung ohne zweite Datei, ein Trackresult | **offen** | L4 |
 | G3 | Android 14+: „Lange Aufnahmen“ an | UIDT-Job wird angenommen, kein 6-h-Abbruch; Ablehnung fällt sichtbar auf den Dienst zurück | **offen** | L4 |
-| G4 | `dataSync`-Timeout (DeviceConfig 60 s) | sauberer Stop + „Fortsetzen?“-Karte, kein Crash | **offen** | L4 |
+| G4 | `dataSync`-Timeout (DeviceConfig 60 s) | sauberer Stop + „Fortsetzen?“-Karte, kein Crash | **offen** (Karte und „Verwerfen“ L2-grün; der Timeout selbst nur am Gerät) | L2 + L4 |
 | G5 | Zeitplan in 2 min, App geschlossen | startet ±60 s; Ausnahmedatum verhindert den Start | **offen** | L0 + L4 |
 | G6 | Sender-Detail → „Zeitplan“, dann feuern lassen | Sender vorausgewählt, Eintrag erscheint in den Einstellungen; nach dem Lauf beginnt die Verlaufszeile mit „Zeitplan: …“ (auch über den UIDT-Job-Pfad) | **offen** (Verlaufszeile und gemerkte Job-Anfrage L1/L2-grün; Feuern auf Hardware) | L1 + L2 + L4 |
 | G7 | Cover-Schalter **aus** | kein Netz zu `musicbrainz.org`/`coverartarchive.org` (Wireshark/`netstats`) | **offen** | L4 |

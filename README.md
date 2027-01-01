@@ -219,9 +219,9 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   der „Fortsetzen?“-Marker nach einem Prozess-Tod, der Senderlisten-Import über SAF, die
   Verlaufs-Beschriftungen, die Cover-Verkleinerung (≤ 48 KB, ≤ 500 px), die gemerkte
   Aufnahme-Anfrage für den langen Job und die SAF-Freigabe des Zielordners.
-* **Gerät (`src/androidTest`, Emulator in der CI):** 16 Tests — Compose-Smoke über die vier Bereiche,
+* **Gerät (`src/androidTest`, Emulator in der CI):** 18 Tests — Compose-Smoke über die vier Bereiche,
   Navigation (Live-Tab, Bibliothek, Zeitplan-Hinweis, Tab über einen Activity-Neuaufbau), der Verlauf
-  mit echtem Datenbank-Eintrag („Zeitplan: …“) und vier LAN-Server-Läufe mit echtem `HttpURLConnection`
+  mit echtem Datenbank-Eintrag („Zeitplan: …“), die Wiederaufnahme-Karte nach einem Abbruch und vier LAN-Server-Läufe mit echtem `HttpURLConnection`
   (Datei, Manifest, Tages-M3U, ZIP, `401` ohne Code). Der Job **`instrumented`** in `.github/workflows/android.yml` bootet
   dafür einen API-34-Emulator (KVM) und zählt die Ergebnisse; er läuft bei `workflow_dispatch`,
   auf `main` und **montags 04:00 UTC** — damit die Gerätetests nicht unbemerkt verrotten.
