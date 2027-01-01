@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug-Overlay: erlaubt Klartext nur zu localhost (Instrumented-Tests gegen den LAN-Server). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:networkSecurityConfig="@xml/network_security_config" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Lint meldet den fehlenden Intent-Filter für die Mediensuche am **zusammengeführten**
+         `<application>`-Knoten; im Debug-Build stammt der aus dieser Datei. Die Begründung steht im
+         Haupt-Manifest: Wir bieten keine Sprach-/Autosuche an, ein Filter ohne Handler wäre eine
+         Attrappe. -->
+    <application
+        android:networkSecurityConfig="@xml/network_security_config"
+        tools:ignore="MissingIntentFilterForMediaSearch" />
 </manifest>
