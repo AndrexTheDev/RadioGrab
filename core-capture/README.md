@@ -8,7 +8,7 @@ Desktop reproduzierbar; der Android-Dienst (M1b) setzt nur noch Decoder, Speiche
 Benachrichtigungen drumherum.
 
 Stand: **2026-12-26** · 28 Produktionsdateien (5 690 Zeilen), 17 Testdateien (3 694 Zeilen),
-**176 Tests / 668 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
+**233 Tests / 842 Assertions, alle grün** · Java 11+, Kotlin 2.x, keine Abhängigkeiten außer
 `java.*` und `javax.net.ssl`.
 
 ## Was drin ist
@@ -203,7 +203,7 @@ Regeln (in `MetadataTests` festgenagelt):
 ## Verifikation
 
 ```bash
-./tools/run-selftest.sh     # 176 Tests, Exit-Code 0 = grün
+./tools/run-selftest.sh     # 233 Tests, Exit-Code 0 = grün
 ./tools/run-demo.sh         # nimmt einen synthetischen Sender auf, zeigt Dateien + Tags
 ```
 
