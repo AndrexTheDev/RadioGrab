@@ -181,7 +181,7 @@ tools/device-acceptance.sh                # Gerät prüfen, bauen, installieren,
 | G3 | Android 14+: „Lange Aufnahmen“ an | UIDT-Job wird angenommen, kein 6-h-Abbruch; Ablehnung fällt sichtbar auf den Dienst zurück | **offen** | L4 |
 | G4 | `dataSync`-Timeout (DeviceConfig 60 s) | sauberer Stop + „Fortsetzen?“-Karte, kein Crash | **offen** | L4 |
 | G5 | Zeitplan in 2 min, App geschlossen | startet ±60 s; Ausnahmedatum verhindert den Start | **offen** | L0 + L4 |
-| G6 | Sender-Detail → „Zeitplan“, dann feuern lassen | Sender vorausgewählt, Eintrag erscheint in den Einstellungen; nach dem Lauf beginnt die Verlaufszeile mit „Zeitplan: …“ (auch über den UIDT-Job-Pfad) | **offen** | L1 + L4 |
+| G6 | Sender-Detail → „Zeitplan“, dann feuern lassen | Sender vorausgewählt, Eintrag erscheint in den Einstellungen; nach dem Lauf beginnt die Verlaufszeile mit „Zeitplan: …“ (auch über den UIDT-Job-Pfad) | **offen** (Verlaufszeile und gemerkte Job-Anfrage L1/L2-grün; Feuern auf Hardware) | L1 + L2 + L4 |
 | G7 | Cover-Schalter **aus** | kein Netz zu `musicbrainz.org`/`coverartarchive.org` (Wireshark/`netstats`) | **offen** | L4 |
 | G8 | Cover-Schalter **an**, Sender ohne API | Cover landet als `APIC` in der Datei, Suche kommt aus MusicBrainz | **offen** | L4 |
 | G9 | LAN-Server + Zugriffsschutz | ohne Code `401` (auch für existierende Dateien), Adresse aus der App `200` | **offen** (Mechanik seit `53050250196` L2-grün) | L1 + L2 + L4 |
