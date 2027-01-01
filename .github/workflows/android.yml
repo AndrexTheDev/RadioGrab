@@ -250,6 +250,14 @@ jobs:
               digest="$digest ### $log: ok"
             fi
           done
+          # Fehlgeschlagene Kern-Selbsttests namentlich: Der Runner schreibt „FAIL <Name>“ mit der
+          # Ursache in der Folgezeile — ohne das weiß man nur, dass der Job rot ist.
+          if [ -f gradle-core.log ]; then
+            kern=$(grep -A1 "^FAIL " gradle-core.log | head -12 | tr "\n" " " | tr -s " " | cut -c1-900)
+            if [ -n "$kern" ]; then
+              echo "::error::Kern-Selbsttest: $kern"
+            fi
+          fi
           # Fehlgeschlagene JVM-Tests: „There were failing tests“ im Log sagt nicht, welcher Test
           # und warum — das steht nur in der XML.
           for xml in app/build/test-results/testDebugUnitTest/*.xml; do
