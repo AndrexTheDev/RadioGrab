@@ -212,14 +212,17 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Tag-Rewriter, Playlist-Auflösung, Senderlisten-Import, Katalog-Cache, Quarantäne, `.part`-Reparatur.
 * **App-Logik (JVM):** `gradle :app:testDebugUnitTest` — Bibliothek (Suche, Gruppen, Filter),
   Zeitpläne samt Ausnahmedaten, LAN-Server über echte Sockets, Wahl des Aufnahme-Hosts.
-  Dazu **Robolectric** (zusammen 146 Tests in 25 Klassen): Room-DAOs (Upsert, Abspielzähler, Position,
+  Dazu **Robolectric** (zusammen 165 Tests in 29 Klassen): Room-DAOs (Upsert, Abspielzähler, Position,
   Quarantäne-Verschiebung, Verlauf), die Einstellungen samt Klemmgrenzen, die
   Aufnahme-Benachrichtigung (Kanal, „Stop“-Broadcast, Antippen öffnet die App) und den
   Android-Auto-Baum (Media-IDs, Cover-Cache), der Musikordner-Export (API 29+ und 26–28),
-  der „Fortsetzen?“-Marker nach einem Prozess-Tod und der Senderlisten-Import über SAF.
-* **Gerät (`src/androidTest`, Emulator in der CI):** 14 Tests — Compose-Smoke über die vier Bereiche,
-  Navigation (Live-Tab, Bibliothek, Zeitplan-Hinweis, Tab über einen Activity-Neuaufbau) und vier LAN-Server-Läufe
-  mit echtem `HttpURLConnection` (Datei, Manifest, Tages-M3U, ZIP, `401` ohne Code). Der Job **`instrumented`** in `.github/workflows/android.yml` bootet
+  der „Fortsetzen?“-Marker nach einem Prozess-Tod, der Senderlisten-Import über SAF, die
+  Verlaufs-Beschriftungen, die Cover-Verkleinerung (≤ 48 KB, ≤ 500 px), die gemerkte
+  Aufnahme-Anfrage für den langen Job und die SAF-Freigabe des Zielordners.
+* **Gerät (`src/androidTest`, Emulator in der CI):** 18 Tests — Compose-Smoke über die vier Bereiche,
+  Navigation (Live-Tab, Bibliothek, Zeitplan-Hinweis, Tab über einen Activity-Neuaufbau), der Verlauf
+  mit echtem Datenbank-Eintrag („Zeitplan: …“), die Wiederaufnahme-Karte nach einem Abbruch und vier LAN-Server-Läufe mit echtem `HttpURLConnection`
+  (Datei, Manifest, Tages-M3U, ZIP, `401` ohne Code). Der Job **`instrumented`** in `.github/workflows/android.yml` bootet
   dafür einen API-34-Emulator (KVM) und zählt die Ergebnisse; er läuft bei `workflow_dispatch`,
   auf `main` und **montags 04:00 UTC** — damit die Gerätetests nicht unbemerkt verrotten.
   Auf dem eigenen Gerät: `gradle :app:connectedDebugAndroidTest` oder `tools/device-acceptance.sh`

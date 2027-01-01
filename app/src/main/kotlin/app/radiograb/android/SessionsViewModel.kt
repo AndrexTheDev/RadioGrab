@@ -11,10 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * Verlauf der Aufnahme-Sitzungen (`data/SessionEntity`).
@@ -51,8 +47,8 @@ class SessionsViewModel(application: Application) : AndroidViewModel(application
     private fun toRow(session: SessionEntity): Row = Row(
         id = session.id,
         stationName = session.stationName,
-        whenLabel = WHEN.format(Instant.ofEpochMilli(session.startedAtMs)),
-        durationLabel = duration(session.durationMs),
+        whenLabel = SessionRowText.whenLabel(session.startedAtMs),
+        durationLabel = SessionRowText.duration(session.durationMs),
         detailLabel = SessionSummary.detail(
             files = session.files,
             bytes = session.bytes,
@@ -71,9 +67,5 @@ class SessionsViewModel(application: Application) : AndroidViewModel(application
 
     companion object {
         private const val LIMIT = 5
-
-        private val WHEN: DateTimeFormatter = DateTimeFormatter
-            .ofPattern("dd.MM. HH:mm", Locale.GERMAN)
-            .withZone(ZoneId.systemDefault())
     }
 }

@@ -305,6 +305,12 @@ Aufnahme starten und stoppen ohne Sicht.
   `FlowRow` in der Wiedergabeleiste (200 %-Schrift bricht um statt abzuschneiden). **Offen und nur
   am Gerät prüfbar:** kompletter TalkBack-Durchlauf, 200 %-Schrift aller Ansichten,
   Fokus-Reihenfolge, Kontrastmessung.
+* **Gerätenahe Tests in der CI implementiert (`docs/12`):** eigener Job `instrumented` mit
+  API-34-Emulator (KVM), montags per Cron; **18 Gerätetests** (Compose-Smoke, Navigation inkl.
+  Activity-Neuaufbau, Verlauf mit echtem DB-Eintrag, Wiederaufnahme-Karte, LAN-Server inkl.
+  Tagesauslieferung und Zugriffsschutz) und **165 JVM-Tests**, davon ein Robolectric-Block für Room,
+  Einstellungen, Benachrichtigung, Auto-Baum, Musikordner-Export, Prozess-Tod-Marker,
+  Senderlisten-Import, Verlaufstexte und Cover. **Offen:** die Hardware-Abnahme G1–G15.
 * R8/Minify bleibt aus, bis ein Gerätetest die Regeln belegen kann.
 
 * Perf-Budget-Messung (Kap. 06.7) auf 3 Geräteklassen, Baseline Profile.
