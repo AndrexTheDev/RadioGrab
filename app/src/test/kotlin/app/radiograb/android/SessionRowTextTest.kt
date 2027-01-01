@@ -45,7 +45,11 @@ class SessionRowTextTest {
         // Zürich ist im Winter UTC+1, UTC bleibt UTC — dieselbe Sitzung, zwei Uhren.
         assertEquals("26.12. 07:30", SessionRowText.whenLabel(start, ZoneId.of("Europe/Zurich")))
         assertEquals("26.12. 06:30", SessionRowText.whenLabel(start, ZoneOffset.UTC))
-        // Über Mitternacht hinweg muss das Datum mitwandern (Nachtexporte!).
-        assertEquals("01.01. 00:30", SessionRowText.whenLabel(start, ZoneId.of("Pacific/Kiritimati")))
+        assertEquals("26.12. 20:30", SessionRowText.whenLabel(start, ZoneId.of("Pacific/Kiritimati")))
+        // Über Mitternacht hinweg muss das Datum mitwandern (Nachtexporte laufen 23:30 los).
+        val spaet = Instant.parse("2026-12-26T23:30:00Z").toEpochMilli()
+        assertEquals("26.12. 23:30", SessionRowText.whenLabel(spaet, ZoneOffset.UTC))
+        assertEquals("27.12. 00:30", SessionRowText.whenLabel(spaet, ZoneId.of("Europe/Zurich")))
+        assertEquals("27.12. 13:30", SessionRowText.whenLabel(spaet, ZoneId.of("Pacific/Kiritimati")))
     }
 }
