@@ -25,6 +25,7 @@
          Filter nur, weil ein `MediaLibraryService` existiert — ohne Handler wäre eine Attrappe. -->
     <application
         tools:ignore="MissingIntentFilterForMediaSearch"
+        android:icon="@drawable/ic_launcher"
         android:allowBackup="true"
         android:label="@string/app_name"
         android:supportsRtl="true"

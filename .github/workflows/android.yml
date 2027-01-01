@@ -165,6 +165,16 @@ jobs:
               summary += f" — häufigste: {top}"
           print(summary)
           print(f"::warning::{summary.replace('%', '%25')[:900]}")
+          # Die verbleibenden Warnungen einzeln zeigen — sie sind der Bestand, den man abarbeitet.
+          details = []
+          for issue in warnings[:8]:
+              location = issue.find('location')
+              where = ''
+              if location is not None:
+                  where = ' @' + '/'.join(filter(None, [location.get('file', '').split('/')[-1], location.get('line')]))
+              details.append(issue.get('id') + where)
+          if details:
+              print('::warning::Lint-Warnungen: ' + ', '.join(details).replace('%', '%25')[:900])
           for issue in errors[:6]:
               location = issue.find('location')
               where = ''

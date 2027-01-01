@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import androidx.core.app.NotificationCompat
 
 /**
@@ -28,7 +27,8 @@ object CaptureNotifications {
     const val NOTIFICATION_ID = 42
 
     fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        // Kein Versionscheck: `minSdk 26` heißt, die Kanal-API ist immer vorhanden (Lint:
+        // `ObsoleteSdkInt` — der Zweig wäre toter Code).
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val channel = NotificationChannel(
             CHANNEL_ID,
