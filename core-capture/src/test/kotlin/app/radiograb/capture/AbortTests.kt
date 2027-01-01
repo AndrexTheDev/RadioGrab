@@ -108,7 +108,9 @@ object AbortTests {
                 override fun onFrame(header: Mp3FrameHeader, frame: ByteArray) = Unit
             })
             val frame = Fixtures.mp3Frame()
-            assembler.feed(frame)
+            // Zwei Frames: Der Assembler gibt einen Frame erst heraus, wenn er den Folge-Sync
+            // gesehen hat (Schutz vor Fehlsync) — genau deshalb steht hier der zweite mit dabei.
+            assembler.feed(frame + frame)
             T.eq(assembler.frameCount, 1L, "ein Frame vor dem reset")
             T.eq(assembler.discardedBytes, 0L, "nichts verworfen")
 
