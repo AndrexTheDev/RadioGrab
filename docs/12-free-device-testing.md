@@ -1,7 +1,7 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: beide CI-Jobs grün — JVM **146 Tests** in 25 Klassen, **14 Gerätetests** (Lauf `53050250196`).
+Schluss ist. Stand: beide CI-Jobs grün — JVM **155 Tests** in 27 Klassen, **14 Gerätetests** (Läufe `53060308659`, `53050250196`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -44,7 +44,9 @@ Die Zuordnung ist wichtig, damit niemand einen grünen Lauf für eine Hardware-A
 | `CaptureNotificationsTest` | L1 | Aufnahme-Benachrichtigung, „Stop“-Broadcast, Antippen öffnet die App |
 | `AutoLibraryTest` | L1 | Android-Auto-Baum, Media-IDs, Cover-Cache inkl. Aufräumen |
 | `MediaStoreExportTest` | L1 | Musikordner-Export (API 29+ und 26–28), Idempotenz, Tagesordner |
+| `SessionRowTextTest` | L0 | Verlaufs-Beschriftungen („2 h 5 min“, Zeitzone, Mitternacht) |
 | `SessionMarkerTest` | L1 | „Fortsetzen?“ nach Prozess-Tod, sauberer Stop räumt ab |
+| `CoverEncoderTest` | L1 | Cover auf ≤ 48 KB und ≤ 500 px, Vorschau, Müll bleibt Müll |
 | `StationImportTest` | L1 | Senderlisten-Import über SAF: BOM, Obergrenze, HLS-Abweisung, Riesendatei |
 | `AppSmokeTest` | L2 | Start, vier Tabs, Einstellungen, Bibliothek |
 | `AppNavigationDeviceTest` | L2 | Live-Tab, leerer Bibliothekszustand, Zeitplan-Hinweis, Activity-Neuaufbau |
