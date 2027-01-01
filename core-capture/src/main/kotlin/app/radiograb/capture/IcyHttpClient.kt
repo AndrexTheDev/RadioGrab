@@ -1,6 +1,7 @@
 package app.radiograb.capture
 
 import java.io.Closeable
+import java.net.URISyntaxException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -195,7 +196,7 @@ internal object UrlTools {
         val normalized = normalize(url)
         return try {
             URI(normalized)
-        } catch (e: Exception) {
+        } catch (e: URISyntaxException) {
             throw IcyHttpException(0, normalized, "ungültige URL '$url': ${e.message}")
         }
     }
@@ -205,7 +206,7 @@ internal object UrlTools {
         val base = parse(baseUrl)
         return try {
             base.resolve(location.trim()).toString()
-        } catch (e: Exception) {
+        } catch (e: IllegalArgumentException) {
             throw IcyHttpException(0, baseUrl, "ungültige Weiterleitung '$location': ${e.message}")
         }
     }

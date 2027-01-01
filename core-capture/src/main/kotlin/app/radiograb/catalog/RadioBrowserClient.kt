@@ -171,6 +171,9 @@ class RadioBrowserClient(
 
     // ---------------------------------------------------------------- Intern
 
+    // Bewusst `Exception` (detekt: `TooGenericExceptionCaught`): Beim Mirror-Failover ist jeder
+    // Fehler ein Grund, den nächsten Server zu probieren — der letzte Fehler wird mitgegeben.
+    @Suppress("TooGenericExceptionCaught")
     private fun requestWithFailover(path: String): String {
         if (mirrors.isEmpty()) throw CatalogException("no catalog mirrors configured")
         var lastError: Throwable? = null

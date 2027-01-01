@@ -1,6 +1,7 @@
 package app.radiograb.capture
 
 import java.net.URI
+import java.net.URISyntaxException
 
 /**
  * Erkennt Wiedergabelisten und zieht die eigentliche Stream-URL heraus.
@@ -116,7 +117,9 @@ object PlaylistResolver {
         if (absolute) return cleaned
         return try {
             URI(baseUrl).resolve(cleaned).toString()
-        } catch (_: Exception) {
+        } catch (ignored: URISyntaxException) {
+            cleaned // Unlesbare Basis: Das Ziel bleibt, wie es in der Playlist stand.
+        } catch (ignored: IllegalArgumentException) {
             cleaned
         }
     }

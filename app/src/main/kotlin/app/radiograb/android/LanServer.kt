@@ -65,7 +65,7 @@ class LanServer(
             while (!socket.isClosed) {
                 val client = try {
                     socket.accept()
-                } catch (e: IOException) {
+                } catch (ignored: IOException) {
                     break // Socket geschlossen → Schleife beenden
                 }
                 Thread({ handle(client) }, "radiograb-http-client").apply {
@@ -202,7 +202,7 @@ class LanServer(
                     sendFile(output, target, rangeHeader, headOnly = method == "HEAD")
                 }
             }
-        } catch (e: IOException) {
+        } catch (ignored: IOException) {
             // Verbindung abgebrochen — normal, wenn der Nutzer den Tab schließt.
         }
     }

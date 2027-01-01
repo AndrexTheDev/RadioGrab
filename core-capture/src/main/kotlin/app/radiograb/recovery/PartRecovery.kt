@@ -72,6 +72,10 @@ class PartRecovery(
         return parts.mapNotNull { part -> runCatching { salvage(part) }.getOrNull() }
     }
 
+    // Bewusst `Exception` (detekt: `TooGenericExceptionCaught`): Beim Reparieren soll **jeder**
+    // Fehler dazu führen, dass die `.part` liegen bleibt — eine gerettete Aufnahme ist besser als
+    // eine Ausnahme, die den ganzen Lauf abbricht.
+    @Suppress("TooGenericExceptionCaught")
     fun salvage(part: File): Salvage? {
         if (!part.isFile) return null
         val directory = part.parentFile ?: return null
@@ -133,7 +137,7 @@ class PartRecovery(
             val discardedBytes = part.length() - bytes
             part.delete()
             return Salvage(part, target, frames, durationUs / 1000, discardedBytes)
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             temp.delete()
             return null // .part bleibt liegen — nie Daten wegwerfen
         }

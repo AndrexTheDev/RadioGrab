@@ -68,7 +68,8 @@ class CoverStore(
             Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             evict()
             bytes
-        } catch (e: IOException) {
+        } catch (ignored: IOException) {
+            // Cache-Schreibfehler sind nicht schlimm: Das Cover wird dann eben erneut geladen.
             temp.delete()
             null
         }

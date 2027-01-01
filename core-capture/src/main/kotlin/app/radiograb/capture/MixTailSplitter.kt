@@ -84,6 +84,10 @@ object MixTailSplitter {
      * etwas schiefgeht — dann bleibt die Datei unverändert (die Trennung ist eine Verbesserung,
      * kein Muss).
      */
+    // Bewusst `Exception` (detekt: `TooGenericExceptionCaught`): Ein gescheiterter Schnitt darf
+    // höchstens den Mix-Teil kosten — die Aufnahme läuft weiter, und beide Arbeitsdateien werden
+    // aufgeräumt.
+    @Suppress("TooGenericExceptionCaught")
     fun split(
         file: File,
         info: TrackInfo,
@@ -183,7 +187,7 @@ object MixTailSplitter {
                 mixDurationMs = mixDurationMs,
                 remainingEntries = plan.remainingEntries,
             )
-        } catch (e: Exception) {
+        } catch (ignored: Exception) {
             head.delete()
             tail.delete()
             return null

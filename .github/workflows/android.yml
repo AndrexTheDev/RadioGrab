@@ -215,6 +215,10 @@ jobs:
           print(summary)
           print(f"::warning::{summary}")
           # Bis zu 20 Befunde einzeln: Das ist die Arbeitsliste, wenn das Gate zum ersten Mal greift.
+          if len(findings) > 8:
+              # Alles auf einen Blick: Die Einzelannotationen sind auf 10 pro Lauf begrenzt.
+              alle = ', '.join(f"{r}@{n}:{l}" for r, n, l, _ in findings)
+              print(f"::warning::Alle Befunde: {alle.replace('%', '%25')[:900]}")
           for rule, name, line, message in findings[:20]:
               print(f"::error::{rule} ({name}:{line}): {message}".replace('%', '%25'))
           PY
