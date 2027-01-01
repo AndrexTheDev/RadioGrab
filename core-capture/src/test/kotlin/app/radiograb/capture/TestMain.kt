@@ -34,6 +34,9 @@ fun main() {
     SilenceTests.register()
     SplitTests.register()
     WriterTests.register()
+    AbortTests.register()
+    app.radiograb.catalog.CatalogLookupTests.register()
+    app.radiograb.metadata.RateLimitTests.register()
 
     val ok = T.summary()
     exitProcess(if (ok) 0 else 1)
