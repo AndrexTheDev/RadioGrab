@@ -69,6 +69,22 @@ Der erste Lauf fand **17 Befunde über 92 Quelldateien**, alle aus drei Regeln:
 * Benannte Ignorier-Fänge: `catch (ignored: …)` statt `catch (e: …)` macht im Code sichtbar, dass
   das Weglassen gewollt ist.
 
+### Zweite Stufe: toter Code
+
+Danach wurde `style` als Regelsatz eingeschaltet, aber **nur die fünf `Unused*`-Regeln** (`UnusedImports`,
+`UnusedPrivateClass`, `UnusedPrivateMember`, `UnusedPrivateProperty`, `UnusedParameter`);
+die übrigen 82 Regeln des Satzes stehen einzeln auf `false`. Grund: Formatierungs- und Namensregeln
+hätten hunderte Hinweise erzeugt und das Gate unglaubwürdig gemacht — toter Code dagegen ist ein
+echter Befund, den keine Testsuite sieht.
+
+Acht Befunde, alle behoben:
+
+* sechs ungenutzte Importe (u. a. `StationRef` und `java.time.LocalDate` in `SettingsScreen`);
+* `CaptureSupervisor.attemptOnce(… attempt: Int)` — der Zähler gehört dem Aufrufer, nicht der Funktion;
+* `StationQuality.recordable(codec, hls)` — der `codec`-Parameter wurde nie gelesen, die Entscheidung
+  hängt allein an HLS. Der Parameter ist weg; er hat nur den Eindruck erzeugt, AAC würde geprüft.
+  Die Kern-Selbsttests rufen die Funktion mit der neuen Signatur.
+
 Damit die Schranke nicht leer sein *kann*, wurde sie mit einer absichtlich eingebauten leeren
 `catch`-Klausel geprüft: Der Lauf wurde rot und meldete beide Regeln (Selbsttest wieder entfernt).
 

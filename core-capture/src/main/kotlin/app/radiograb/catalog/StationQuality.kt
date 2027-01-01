@@ -30,7 +30,10 @@ object StationQuality {
      * Kann dieser Sender aufgenommen werden? (`docs/03`: HLS ist eine Segmentliste, kein
      * MP3-Strom — die Aufnahme lehnt sie bewusst ab, statt eine Textdatei zu schreiben.)
      */
-    fun recordable(codec: String?, hls: Boolean): Boolean = !hls
+    // Kein `codec`-Parameter mehr: Aufnehmbar heißt aufnehmbar — die Entscheidung hängt allein an
+    // HLS. Der ungenutzte Parameter hat nur den Eindruck erzeugt, AAC/HE-AAC würden geprüft
+    // (detekt: `UnusedParameter`).
+    fun recordable(hls: Boolean): Boolean = !hls
 
     /** Kurze, ehrliche Begründung für die Oberfläche; `null`, wenn nichts zu sagen ist. */
     fun recordingHint(hls: Boolean): String? = if (hls) {

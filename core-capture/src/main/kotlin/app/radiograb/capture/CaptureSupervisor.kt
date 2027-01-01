@@ -131,8 +131,8 @@ class CaptureSupervisor(
                 attemptOnce(
                     url = url,
                     station = station,
+                    // Nach einem Abbruch zählt die Zeit ab dem neuen Versuch, sonst ab Sitzungsstart.
                     sessionStartEpochMs = if (attempt == 0) sessionStartEpochMs else startedAt,
-                    attempt = attempt,
                 )
             } catch (e: UnsupportedStreamException) {
                 return Outcome(segments, EndReason.UNSUPPORTED_STREAM, e.message, attempts = attempt + 1)
@@ -194,7 +194,6 @@ class CaptureSupervisor(
         url: String,
         station: StationRef,
         sessionStartEpochMs: Long,
-        attempt: Int,
     ): AttemptResult {
         val connection = opener.open(url)
         currentConnection = connection
