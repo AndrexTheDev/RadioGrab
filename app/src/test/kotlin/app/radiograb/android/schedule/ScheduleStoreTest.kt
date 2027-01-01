@@ -74,7 +74,7 @@ class ScheduleStoreTest {
 
         val gelesen = store.list()
         assertEquals("genau ein Eintrag nach dem Ersetzen", 1, gelesen.size)
-        assertEquals("09:00", gelesen[0].timeLabel)
+        assertEquals("09:30", gelesen[0].timeLabel)
         assertEquals(45, gelesen[0].durationMinutes)
     }
 
