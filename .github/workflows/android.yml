@@ -71,6 +71,14 @@ jobs:
           set -o pipefail
           gradle :core-capture:coreSelfTest --stacktrace --console=plain 2>&1 | tee gradle-core.log
 
+      # Damit die Zahlen im README nachvollziehbar bleiben: Der Selbsttest schreibt am Ende
+      # „N tests, M assertions“ — diese Zeile landet als Annotation am Lauf.
+      - name: Kern-Zahlen melden
+        run: |
+          zeile=$(grep -E "^[0-9]+ tests, [0-9]+ assertions" gradle-core.log | tail -1 || true)
+          echo "Kern-Selbsttest: ${zeile:-keine Zusammenfassung gefunden}"
+          echo "::warning::Kern-Selbsttest: ${zeile:-keine Zusammenfassung gefunden}"
+
       # Robolectric zieht beim ersten Lauf eigene Artefakte (u. a. `nativeruntime-dist-compat`).
       # Ein einzelner Download-Aussetzer hat den Lauf schon rot gemacht, ohne dass ein Test falsch
       # war — deshalb zwei Versuche. Ein echter Testfehler scheitert auch im zweiten.
