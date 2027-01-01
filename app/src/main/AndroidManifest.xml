@@ -74,8 +74,12 @@
         </receiver>
 
         <!-- Live-Wiedergabe: mediaPlayback ist (anders als dataSync) unbegrenzt. -->
+        <!-- `ExportedService` ist hier Absicht: Head-Units und Auto-Browser finden den
+             Wiedergabedienst nur, wenn er exportiert ist und den MediaBrowser-Filter trägt. Er
+             liefert ausschließlich die eigenen Aufnahmen aus. -->
         <service
             android:name=".PlaybackService"
+            tools:ignore="ExportedService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>

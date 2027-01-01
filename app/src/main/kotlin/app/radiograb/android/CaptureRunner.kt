@@ -46,10 +46,18 @@ import android.os.Looper
  * Alles andere (Zeitpläne, Prozess-Kill, Fortsetzen) bleibt beim Host bzw. in [SessionMarker].
  */
 class CaptureRunner(
-    private val context: Context,
+    context: Context,
     private val showNotification: (Notification) -> Unit,
     private val onFinished: () -> Unit,
 ) {
+
+    /**
+     * Immer der **Anwendungskontext**: Der Runner liegt statisch in [CaptureRuntime] (damit
+     * Oberfläche und Benachrichtigung ihn erreichen) und darf deshalb keinen Dienst festhalten —
+     * sonst lebt ein beendeter `CaptureService` samt Benachrichtigung weiter (Lint:
+     * `StaticFieldLeak`).
+     */
+    private val context: Context = context.applicationContext
 
     /** Momentaufnahme der Einstellungen beim Start (gilt für diese Session). */
     private var exportTargets: RecordingExport.Targets = RecordingExport.Targets.NONE

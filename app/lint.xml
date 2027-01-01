@@ -11,4 +11,9 @@
     <issue id="GradleDependency" severity="ignore" />
     <issue id="AndroidGradlePluginVersion" severity="ignore" />
     <issue id="OldTargetApi" severity="ignore" />
+
+    <!-- `InlinedApi`: Wir vergleichen nicht mit einer neueren API-Stufe, sondern nutzen
+         **String**-Konstanten (z. B. `Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM`). Die werden
+         beim Kompilieren eingesetzt und sind auf älteren Geräten harmlos. -->
+    <issue id="InlinedApi" severity="ignore" />
 </lint>
