@@ -71,6 +71,9 @@ object TagRewriter {
      * @return `true`, wenn die Datei ersetzt wurde.
      */
     @JvmStatic
+    // Bewusst `Exception` (detekt: `TooGenericExceptionCaught`): Ein nicht schreibbarer Tag darf
+    // eine fertige Aufnahme nicht unbrauchbar machen — im Fehlerfall bleibt die Originaldatei.
+    @Suppress("TooGenericExceptionCaught")
     fun rewriteInPlace(
         file: File,
         meta: TagMetadata,
@@ -95,7 +98,8 @@ object TagRewriter {
     private fun move(from: java.nio.file.Path, to: java.nio.file.Path) {
         try {
             Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        } catch (_: Exception) {
+        } catch (ignored: IOException) {
+            // Dateisystem ohne atomares Verschieben (z. B. exFAT auf der SD-Karte).
             Files.move(from, to, StandardCopyOption.REPLACE_EXISTING)
         }
     }

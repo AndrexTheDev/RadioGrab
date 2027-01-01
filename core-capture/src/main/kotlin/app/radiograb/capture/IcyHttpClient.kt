@@ -1,6 +1,7 @@
 package app.radiograb.capture
 
 import java.io.Closeable
+import java.net.URISyntaxException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -73,7 +74,7 @@ class IcyHttpClient(
                 IcyResponseHead.readAny(socket.getInputStream())
             } catch (e: IOException) {
                 closeQuietly(socket)
-                throw IcyHttpException(0, current, "no valid response: ${e.message}")
+                throw IcyHttpException(0, current, "no valid response: ${e.message}", cause = e)
             }
 
             if (head.statusCode in 200..299) {
@@ -170,7 +171,12 @@ class IcyHttpException(
     val statusCode: Int,
     val url: String,
     message: String,
-) : IOException(message)
+    /**
+     * Ursache, wenn die Ausnahme eine andere umhüllt (z. B. ein abgerissener Socket). Ohne sie
+     * bleibt im Fehlerbericht nur der Text — und der sagt selten, *wo* es klemmt.
+     */
+    cause: Throwable? = null,
+) : IOException(message, cause)
 
 /** Der Sender liefert ein Format, das der MP3-Pfad nicht verarbeiten kann (z. B. HLS). */
 class UnsupportedStreamException(message: String) : IOException(message)
@@ -195,8 +201,8 @@ internal object UrlTools {
         val normalized = normalize(url)
         return try {
             URI(normalized)
-        } catch (e: Exception) {
-            throw IcyHttpException(0, normalized, "ungültige URL '$url': ${e.message}")
+        } catch (e: URISyntaxException) {
+            throw IcyHttpException(0, normalized, "ungültige URL '$url': ${e.message}", cause = e)
         }
     }
 
@@ -205,8 +211,8 @@ internal object UrlTools {
         val base = parse(baseUrl)
         return try {
             base.resolve(location.trim()).toString()
-        } catch (e: Exception) {
-            throw IcyHttpException(0, baseUrl, "ungültige Weiterleitung '$location': ${e.message}")
+        } catch (e: IllegalArgumentException) {
+            throw IcyHttpException(0, baseUrl, "ungültige Weiterleitung '$location': ${e.message}", cause = e)
         }
     }
 }

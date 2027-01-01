@@ -9,6 +9,7 @@ coroutines = "1.9.0"
 media3 = "1.5.1"
 room = "2.7.1"
 ksp = "2.1.0-1.0.29"
+detekt = "1.23.8"
 junit = "4.13.2"
 androidxTestJunit = "1.2.1"
 androidxTestRules = "1.6.1"
@@ -50,3 +51,4 @@ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }

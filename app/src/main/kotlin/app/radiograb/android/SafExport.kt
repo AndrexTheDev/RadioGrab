@@ -112,13 +112,13 @@ object SafExport {
                 ?: throw IOException("Kein Schreibkanal für ${source.name}")
             out.use { sink -> source.inputStream().use { it.copyTo(sink, BUFFER) } }
             Result(docUri, skipped = false)
-        } catch (e: SecurityException) {
+        } catch (ignored: SecurityException) {
             // Freigabe entzogen (Neuinstallation, Nutzer hat den Ordner gelöscht) → aufräumen.
             forget(context)
             null
-        } catch (e: IOException) {
-            null
-        } catch (e: IllegalArgumentException) {
+        } catch (ignored: IOException) {
+            null // Der Aufrufer meldet den Fehlschlag; hier gibt es nichts zu retten.
+        } catch (ignored: IllegalArgumentException) {
             null
         }
     }

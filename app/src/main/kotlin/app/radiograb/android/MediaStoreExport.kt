@@ -62,6 +62,9 @@ object MediaStoreExport {
 
     // ------------------------------------------------------------------ API 29+ (Scoped Storage)
 
+    // Bewusst `Throwable` (detekt: `TooGenericExceptionCaught`): Was auch immer schiefgeht — die
+    // halb geschriebene Datei muss weg, sonst bleibt sie für immer „pending“ im Musik-Ordner.
+    @Suppress("TooGenericExceptionCaught")
     private fun exportViaMediaStore(
         context: Context,
         source: File,

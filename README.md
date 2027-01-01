@@ -225,6 +225,15 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   (Datei, Manifest, Tages-M3U, ZIP, `401` ohne Code). Der Job **`instrumented`** in `.github/workflows/android.yml` bootet
   dafür einen API-34-Emulator (KVM) und zählt die Ergebnisse; er läuft bei `workflow_dispatch`,
   auf `main` und **montags 04:00 UTC** — damit die Gerätetests nicht unbemerkt verrotten.
+* **Statische Prüfung:** `gradle :app:lintDebug` läuft in der CI als **Gate** — ein neuer Lint-Fehler
+  macht den Lauf rot. Bestand: **0 Fehler, 0 Warnungen** (Versionshinweise sind in `app/lint.xml`
+  abgeschaltet, sie hängen an fremden Releases). Was Lint beim Einbau gefunden hat — falscher
+  Media3-Fehlercode, fehlender MediaBrowser-Filter, ein Dienst-Kontext im statischen Aufnahme-Runner,
+  ein fehlendes App-Symbol — steht in `docs/12`.
+* **Statische Prüfung, zweite Schranke:** `gradle :app:detekt :core-capture:detekt` prüft die
+  Kotlin-Quellen auf Korrektheit (verschluckte Ausnahmen, zu breite `catch`, falsch benutzte
+  Nebenläufigkeit). Bestand: **0 Befunde über 92 Quelldateien**. Die Regeldatei
+  (`config/detekt/detekt.yml`) lässt Stil- und Namensregeln bewusst aus; jeder Befund blockiert.
   Auf dem eigenen Gerät: `gradle :app:connectedDebugAndroidTest` oder `tools/device-acceptance.sh`
   (Gerät prüfen, bauen, installieren, Tests, Abnahmeliste). Was nur auf Hardware geht, steht als
   Abnahmetabelle in `docs/11` § 4b — jede Zeile dort ist derzeit noch **offen**, jetzt mit der

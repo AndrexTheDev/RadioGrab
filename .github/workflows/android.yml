@@ -185,6 +185,45 @@ jobs:
           PY
           exit $status
 
+      # detekt prüft, was Tests und Lint nicht sehen: verschluckte Ausnahmen, falsch benutzte
+      # Nebenläufigkeit, offensichtlich fehlerhafte Bedingungen. Die Regeldatei steht in
+      # `config/detekt/detekt.yml`; jeder Befund blockiert (`maxIssues: 0`).
+      - name: detekt (Korrektheit blockieren)
+        run: |
+          set +e
+          gradle :core-capture:detekt :app:detekt --console=plain > gradle-detekt.log 2>&1
+          status=$?
+          tail -20 gradle-detekt.log
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          findings = []
+          reports = glob.glob('*/build/reports/detekt/detekt.xml')
+          for path in reports:
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for f in root.findall('file'):
+                  for e in f.findall('error'):
+                      rule = (e.get('source') or '').replace('detekt.', '')
+                      name = (f.get('name') or '').split('/')[-1]
+                      findings.append((rule, name, e.get('line'), ' '.join((e.get('message') or '').split())[:180]))
+          if not reports:
+              print('::error::detekt hat keinen Bericht geschrieben (siehe gradle-detekt.log)')
+          sources = len(glob.glob('*/src/main/kotlin/**/*.kt', recursive=True))
+          summary = f"detekt: {len(findings)} Befunde ({sources} Quelldateien geprüft)"
+          print(summary)
+          print(f"::warning::{summary}")
+          # Bis zu 20 Befunde einzeln: Das ist die Arbeitsliste, wenn das Gate zum ersten Mal greift.
+          if len(findings) > 8:
+              # Alles auf einen Blick: Die Einzelannotationen sind auf 10 pro Lauf begrenzt.
+              alle = ', '.join(f"{r}@{n}:{l}" for r, n, l, _ in findings)
+              print(f"::warning::Alle Befunde: {alle.replace('%', '%25')[:900]}")
+          for rule, name, line, message in findings[:20]:
+              print(f"::error::{rule} ({name}:{line}): {message}".replace('%', '%25'))
+          PY
+          exit $status
+
       - name: APK ablegen
         uses: actions/upload-artifact@v4
         with:
@@ -199,7 +238,7 @@ jobs:
         if: failure()
         run: |
           digest=""
-          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log gradle-lint.log; do
+          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log gradle-lint.log gradle-detekt.log; do
             [ -f "$log" ] || continue
             hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -4 || true)
             if [ -n "$hits" ]; then
