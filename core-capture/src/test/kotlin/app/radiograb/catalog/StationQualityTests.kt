@@ -24,8 +24,8 @@ object StationQualityTests {
         }
 
         T.test("quality: Aufnehmbar nur ohne HLS") {
-            T.check(StationQuality.recordable("mp3", hls = false), "mp3 aufnehmbar")
-            T.check(!StationQuality.recordable("aac", hls = true), "HLS nicht aufnehmbar")
+            T.check(StationQuality.recordable(hls = false), "mp3 aufnehmbar")
+            T.check(!StationQuality.recordable(hls = true), "HLS nicht aufnehmbar")
             T.eq(StationQuality.recordingHint(hls = false), null, "kein Hinweis noetig")
             T.check(
                 StationQuality.recordingHint(hls = true)?.contains("Aufnehmen nicht") == true,

@@ -10,7 +10,6 @@ import android.net.NetworkRequest
 import android.net.NetworkCapabilities
 import android.os.Build
 import androidx.annotation.RequiresApi
-import app.radiograb.capture.StationRef
 
 /**
  * Aufnahme in einem **user-initiated data transfer job** (Android 14+, `docs/06` § 1).

@@ -38,12 +38,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import app.radiograb.android.schedule.ScheduleTimes
 import app.radiograb.android.schedule.SchedulesViewModel
 import app.radiograb.capture.SplitMode
-import app.radiograb.capture.StationRef
-import java.time.DayOfWeek
-import java.time.LocalDate
 
 /**
  * Einstellungen (`docs/08`): was geschnitten wird, ob Sendungen bleiben, ob Stations-APIs gefragt
