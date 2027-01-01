@@ -51,6 +51,27 @@ Warnungen ausgemacht. Beim Einbau hatte Lint echte Befunde, die kein Test gesehe
 * ein doppeltes Activity-Label, ein unbenutzter String und ein toter Versionscheck (unter `minSdk`)
   sind weg.
 
+## detekt als zweite Schranke
+
+Lint sieht das Manifest und die Android-APIs, aber nicht, *wie* Fehler behandelt werden. Dafür läuft
+`detekt` über `app` und `core-capture` (`config/detekt/detekt.yml`, Standardregeln gezielt
+beschnitten: `style`, `naming` und `complexity` bleiben aus, jeder Befund blockiert).
+
+Der erste Lauf fand **17 Befunde über 92 Quelldateien**, alle aus drei Regeln:
+
+* `SwallowedException` — gefangene Ausnahme ohne Spur. An vier Stellen war das ein echter Verlust:
+  `IcyHttpException` umhüllte Socket- und URL-Fehler und warf die Ursache weg — im Fehlerbericht
+  blieb nur ein Text ohne Herkunft. Sie trägt jetzt `cause`.
+* `TooGenericExceptionCaught` — `catch (Exception)`. Wo das Absicht ist (Mirror-Failover, Reparatur
+  einer `.part`, Aufräumen einer halb geschriebenen MediaStore-Datei), steht jetzt eine
+  begründete `@Suppress`-Annotation; wo nicht, wurde der Fang präzisiert
+  (`URISyntaxException`/`IllegalArgumentException`/`IOException`).
+* Benannte Ignorier-Fänge: `catch (ignored: …)` statt `catch (e: …)` macht im Code sichtbar, dass
+  das Weglassen gewollt ist.
+
+Damit die Schranke nicht leer sein *kann*, wurde sie mit einer absichtlich eingebauten leeren
+`catch`-Klausel geprüft: Der Lauf wurde rot und meldete beide Regeln (Selbsttest wieder entfernt).
+
 ## Wer prüft was (Testmatrix)
 
 Die Zuordnung ist wichtig, damit niemand einen grünen Lauf für eine Hardware-Abnahme hält.
