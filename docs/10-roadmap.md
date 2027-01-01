@@ -9,7 +9,8 @@ Definition of Done = Code + Unit-Tests + Doku + Review.
 
 * Gradle-Setup, Version-Catalog, CI (**implementiert**: `settings.gradle.kts`, Version-Catalog,
   `:core-capture` als reines JVM-Modul mit `coreSelfTest`-Task, `:app`; CI auf GitHub Actions mit
-  `assembleDebug` + Kern-Selbsttest und APK-Artefakt — `detekt`/`ktlint` stehen noch aus).
+  `assembleDebug` + Kern-Selbsttest und APK-Artefakt; **Android Lint** ist inzwischen ein Gate
+  (0 Fehler, 62 Warnungen), `detekt`/`ktlint` stehen noch aus).
 * ICY-Client (Socket/SSL, Statuszeilen `ICY`/`HTTP`, Redirects, `m3u`/`pls`).
 * JunkFilter, `Mp3Header`, Frame-Splitter, `FileSink` (`.part` + atomarer Rename).
 * Fixture-Korpus (Kapitel 03.7) + Golden-Tests.

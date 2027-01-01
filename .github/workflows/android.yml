@@ -136,16 +136,16 @@ jobs:
 
       # Android Lint findet, was Tests nicht sehen: zurückgezogene APIs, Rechte, die im Manifest
       # stehen und nirgends benutzt werden, fehlende Übersetzungen, falsch deklarierte Dienste.
-      # Erster Schritt ist **sichtbar machen**, nicht blockieren (`continue-on-error`), damit ein
-      # Bestandsbefund nicht die ganze CI anhält. Die Zahlen stehen als Annotation am Lauf.
-      - name: Android Lint (Bericht, nicht blockierend)
-        continue-on-error: true
+      # Seit der Bereinigung (0 Fehler, 62 Warnungen) ist das ein **Gate**: Ein neuer Fehler macht
+      # den Lauf rot, die Zahlen und die ersten Befunde stehen als Annotation am Check-Run.
+      - name: Android Lint (Fehler blockieren)
         run: |
-          set -o pipefail
-          gradle :app:lintDebug --stacktrace --console=plain > gradle-lint.log 2>&1 || true
+          set +e
+          gradle :app:lintDebug --stacktrace --console=plain > gradle-lint.log 2>&1
+          status=$?
           tail -25 gradle-lint.log
           python3 - <<'PY'
-          import glob, re, xml.etree.ElementTree as ET
+          import glob, xml.etree.ElementTree as ET
           files = glob.glob('app/build/reports/lint-results-debug.xml')
           if not files:
               print('::warning::Lint hat keinen Bericht geschrieben')
@@ -165,6 +165,7 @@ jobs:
               message = ' '.join((issue.get('message') or '').split())[:200]
               print(f"::error::{issue.get('id')}{where}: {message}".replace('%', '%25'))
           PY
+          exit $status
 
       - name: APK ablegen
         uses: actions/upload-artifact@v4
@@ -180,7 +181,7 @@ jobs:
         if: failure()
         run: |
           digest=""
-          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log; do
+          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log gradle-lint.log; do
             [ -f "$log" ] || continue
             hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -4 || true)
             if [ -n "$hits" ]; then
