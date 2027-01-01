@@ -19,10 +19,22 @@ class ScheduleStore(context: Context) {
 
     fun find(id: String): Schedule? = list().firstOrNull { it.id == id }
 
-    /** Einfügen oder ersetzen (per [Schedule.id]). */
+    /**
+     * Einfügen oder ersetzen (per [Schedule.id]).
+     *
+     * Ersetzen behält den **Platz** in der Liste: Ein bearbeiteter Plan springt sonst ans Ende,
+     * und der Nutzer sucht ihn dort, wo er vorher stand. (Gefunden von `ScheduleStoreTest`.)
+     */
     fun save(schedule: Schedule) {
-        val current = list().filterNot { it.id == schedule.id }
-        write(current + schedule.normalized())
+        val normalized = schedule.normalized()
+        val current = list()
+        val index = current.indexOfFirst { it.id == schedule.id }
+        val updated = if (index >= 0) {
+            current.toMutableList().also { it[index] = normalized }
+        } else {
+            current + normalized
+        }
+        write(updated)
     }
 
     fun setEnabled(id: String, enabled: Boolean) {

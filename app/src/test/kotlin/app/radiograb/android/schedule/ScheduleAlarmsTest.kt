@@ -123,7 +123,7 @@ class ScheduleAlarmsTest {
     }
 
     @Test
-    @Config(sdk = [30])
+    @Config(sdk = [28])
     fun `unter Android 12 gilt der exakte Alarm immer als erlaubt`() {
         // Die Freigabe `SCHEDULE_EXACT_ALARM` gibt es erst ab API 31 — davor ist die Frage sinnlos
         // und die Antwort muss `true` sein, ohne den Dienst überhaupt zu fragen.
