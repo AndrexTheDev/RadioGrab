@@ -73,6 +73,16 @@ android {
      * `ApplicationProvider` liefert eine halbe Umgebung. Die SDK-Stufe steht in
      * `src/test/resources/robolectric.properties`.
      */
+    /**
+     * Lint: `app/lint.xml` schaltet nur Versionshinweise ab (siehe Datei selbst). Alles andere bleibt
+     * Fehler bzw. Warnung und blockiert den Lauf bei einem Fehler.
+     */
+    lint {
+        lintConfig = file("lint.xml")
+        warningsAsErrors = false
+        abortOnError = true
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
