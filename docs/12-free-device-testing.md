@@ -1,15 +1,15 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: beide CI-Jobs grün — Kern **233 Tests** mit 842 Zusicherungen, JVM **165 Tests** in 29 Klassen,
-**18 Gerätetests** (Läufe `53207275205`, `53211235576`; letzter Beleg für die Gerätetests `53207275205`).
+Schluss ist. Stand: beide CI-Jobs grün — Kern **233 Tests** mit 842 Zusicherungen, JVM **189 Tests** in 32 Klassen,
+**18 Gerätetests** (Läufe `53216661322`, `53212984644`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
 | Ebene | Was | Kosten | Grenze |
 |---|---|---|---|
 | **L0 JVM** (`coreSelfTest`, `testDebugUnitTest`) | Kern, Dedup, Zeitpläne, Summary | 0, Sekunden | kein Android |
-| **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4 | 0 | kein Audio, kein FGS, Compose nur teilweise |
+| **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4; `ScheduleStoreTest` (9), `ScheduleAlarmsTest` (7) und `CaptureStatusTest` (7) für Ablage, Wecker und Aufnahmezustand | 0 | kein Audio, kein FGS, Compose nur teilweise |
 | **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **18 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Verlauf mit echtem DB-Eintrag, Wiederaufnahme-Karte, Berechtigungen, LAN-Server inkl. Tagesauslieferung und Zugriffsschutz | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
 | **L3 Cloud-Geräte** | echte Geräte, echte Funk-Chips | BrowserStack Open Source: frei für öffentliche Repos; Firebase Test Lab läuft **2027-09-30** aus | Datenschutz, Aufwärmzeit |
 | **L4 eigenes Gerät** (`tools/device-acceptance.sh`) | G1–G15: Dauerlauf, exakte Alarme, Screen-off, TalkBack | — | einzige Quelle für diese Fälle |
@@ -106,6 +106,27 @@ Hauptfluss liegen. Sie sind jetzt abgedeckt (216 → **233 Tests**, 842 Zusicher
 Nebenbefund aus dem ersten Lauf: Der Assembler gibt einen Frame erst heraus, wenn er den **Folge-Sync**
 gesehen hat (Schutz vor Fehlsync) — der Test füttert deshalb zwei Frames. Das ist genau die Art
 Verhalten, die ein Test festschreiben soll, statt sie beim nächsten Umbau zu verlieren.
+
+## Nachtrag: Zeitpläne und Aufnahmezustand (L1)
+
+Die Zeitplan-Pfade hatten eine Lücke: `ScheduleTest` prüfte die **Rechnung** (wann ist der nächste
+Termin), aber nicht die drei Stellen, an denen ein Fehler eine verpasste Aufnahme bedeutet:
+
+| Test | Was er festhält |
+|---|---|
+| `ScheduleStoreTest` | Ablage in `SharedPreferences`: Rundlauf, Ersetzen per ID, `setEnabled`, `delete`, Aufräumen beim Speichern (Klemmen, leerer Name → URL, sortierte Tage), einmaliger Termin und Ausnahmen. |
+| `ScheduleAlarmsTest` | Der Wecker: **ein** Alarm pro aktivem Plan, Brennzeit = Uhrzeit des Plans, `cancel` räumt genau seinen eigenen weg, `armAll` stellt aktive und räumt abgeschaltete ab, ein vergangener Einmal-Termin erzeugt **keinen** Wecker. Dazu die Freigabe-Frage (`exactAlarmsAllowed`): unter API 31 lautet sie immer „ja“, ab 31 gibt sie die Antwort des `AlarmManager` weiter. |
+| `CaptureStatusTest` | Der gemeinsame Zustand von Dienst und Oberfläche: `markStarted`/`markStopped`, „Titel im Strom“ vs. „ohne Titel“, `TrackFinished` zählt Dateien **und** Bytes hoch, die kurzen Zeilen für Benachrichtigung und Log. |
+
+**Dabei gefunden und behoben:** `ScheduleStore.save` hängte einen bearbeiteten Plan ans **Ende** der
+Liste (`current.filterNot{…} + schedule`). Im UI springt der Plan damit beim Bearbeiten nach unten —
+der Test erwartete zuerst genau dieses Verhalten als „richtig“ und fiel auf, weil die Reihenfolge
+kippte. Jetzt ersetzt `save` den Eintrag an seiner Stelle.
+
+Zwei Grenzen bleiben ehrlich benannt: Robolectric stellt den Wecker nur **nach**, ein echtes Wecken
+aus dem Tiefschlaf (Doze, OEM-Eigenheiten) ist Hardware (G-Risiken in `docs/11` § 4b); und die
+`SCHEDULE_EXACT_ALARM`-Freigabe lässt sich im Schatten nicht setzen — geprüft wird die
+Weitergabe der Plattform-Antwort, nicht das Verhalten eines Telefons ohne Freigabe.
 
 ## Wer prüft was (Testmatrix)
 
