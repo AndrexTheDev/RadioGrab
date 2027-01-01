@@ -13,7 +13,10 @@ plugins {
 subprojects {
     plugins.withId("io.gitlab.arturbosch.detekt") {
         extensions.configure<io.gitlab.arturbosch.detekt.extensions.DetektExtension>("detekt") {
-            buildUponDefaultConfig = false
+            // `true`: Die Regeln behalten ihre Standard-Aktivierung (viele ältere detekt-Regeln sind
+            // nur in der Standarddatei aktiv, nicht im Code annotiert). Abgeschaltet wird gezielt
+            // über die Regelsätze in `config/detekt/detekt.yml`.
+            buildUponDefaultConfig = true
             config.setFrom(rootProject.file("config/detekt/detekt.yml"))
             source.setFrom(files("src/main/kotlin"))
             parallel = true

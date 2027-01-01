@@ -210,7 +210,8 @@ jobs:
                       findings.append((rule, name, e.get('line'), ' '.join((e.get('message') or '').split())[:180]))
           if not reports:
               print('::error::detekt hat keinen Bericht geschrieben (siehe gradle-detekt.log)')
-          summary = f"detekt: {len(findings)} Befunde"
+          sources = len(glob.glob('*/src/main/kotlin/**/*.kt', recursive=True))
+          summary = f"detekt: {len(findings)} Befunde ({sources} Quelldateien geprüft)"
           print(summary)
           print(f"::warning::{summary}")
           for rule, name, line, message in findings[:8]:

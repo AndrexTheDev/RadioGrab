@@ -1,5 +1,6 @@
 # detekt — statische Prüfung der Kotlin-Quellen (zweite Schranke neben Android Lint).
 #
+# Basis sind die detekt-Standardregeln (`buildUponDefaultConfig = true`), gezielt beschnitten:
 # Bewusst klein angefangen: Es geht hier um **Korrektheit**, nicht um Geschmack. Aktive Regelsätze
 # sind `potential-bugs` (wahrscheinlich Fehler), `exceptions` (verschluckte Ausnahmen),
 # `coroutines` (falsch benutzte Nebenläufigkeit) und `empty-blocks` (leere Fänge/Funktionen).
