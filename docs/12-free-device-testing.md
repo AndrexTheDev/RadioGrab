@@ -31,8 +31,10 @@ eigentliche Testfehler ab.
 
 ## Lint als Gate
 
-`gradle :app:lintDebug` läuft in der CI und **blockiert** seit der Bereinigung (0 Fehler,
-62 Warnungen). Beim Einbau hatte Lint drei echte Befunde, die kein Test gesehen hätte:
+`gradle :app:lintDebug` läuft in der CI und **blockiert**; der Bestand ist inzwischen **0 Fehler,
+0 Warnungen**. Versionshinweise („es gibt eine neuere Version von X“) sind in `app/lint.xml`
+abgeschaltet — sie hängen an fremden Veröffentlichungen, nicht am Code, und hatten 51 der 62
+Warnungen ausgemacht. Beim Einbau hatte Lint echte Befunde, die kein Test gesehen hätte:
 
 * `PlaybackService` gab als Fehlercode eine Konstante aus dem falschen Namensraum zurück
   (`LibraryResult.RESULT_ERROR_BAD_VALUE` → `SessionError.ERROR_BAD_VALUE`) — Media3 erwartet
@@ -41,7 +43,13 @@ eigentliche Testfehler ab.
   über den Head-Units und ältere Auto-Browser den Dienst suchen — ohne ihn bleibt der Auto-Browser
   leer, obwohl die Bibliothek da ist;
 * die Autosuche (`MEDIA_PLAY_FROM_SEARCH`) wird bewusst **nicht** unterstützt; der Filter ist mit
-  Begründung abgeschaltet statt als Attrappe eingebaut.
+  Begründung abgeschaltet statt als Attrappe eingebaut;
+* `StaticFieldLeak` zeigte auf den prozessweiten `CaptureRunner`: Er hielt den **Dienst**-Kontext.
+  Jetzt hält er nur den Anwendungskontext — sonst lebt ein beendeter Dienst samt Benachrichtigung
+  weiter;
+* die App hatte **kein eigenes Symbol** (`MissingApplicationIcon`) — jetzt ein Vektor,
+* ein doppeltes Activity-Label, ein unbenutzter String und ein toter Versionscheck (unter `minSdk`)
+  sind weg.
 
 ## Wer prüft was (Testmatrix)
 
