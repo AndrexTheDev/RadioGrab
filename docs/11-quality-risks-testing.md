@@ -184,8 +184,8 @@ tools/device-acceptance.sh                # Gerät prüfen, bauen, installieren,
 | G6 | Sender-Detail → „Zeitplan“, dann feuern lassen | Sender vorausgewählt, Eintrag erscheint in den Einstellungen; nach dem Lauf beginnt die Verlaufszeile mit „Zeitplan: …“ (auch über den UIDT-Job-Pfad) | **offen** | L1 + L4 |
 | G7 | Cover-Schalter **aus** | kein Netz zu `musicbrainz.org`/`coverartarchive.org` (Wireshark/`netstats`) | **offen** | L4 |
 | G8 | Cover-Schalter **an**, Sender ohne API | Cover landet als `APIC` in der Datei, Suche kommt aus MusicBrainz | **offen** | L4 |
-| G9 | LAN-Server + Zugriffsschutz | ohne Code `401` (auch für existierende Dateien), Adresse aus der App `200` | **offen** | L1 + L2 + L4 |
-| G10 | Tagesauslieferung | `/zip/<tag>` nur dieser Tag, `/day/<tag>.m3u` spielt im PC-Player, `/manifest.json` korrekt | **offen** | L0 + L2 |
+| G9 | LAN-Server + Zugriffsschutz | ohne Code `401` (auch für existierende Dateien), Adresse aus der App `200` | **offen** (Mechanik seit `53050250196` L2-grün) | L1 + L2 + L4 |
+| G10 | Tagesauslieferung | `/zip/<tag>` nur dieser Tag, `/day/<tag>.m3u` spielt im PC-Player, `/manifest.json` korrekt | **offen** (ZIP/M3U/Manifest L2-grün; PC-Player bleibt Handarbeit) | L0 + L2 + L4 |
 | G11 | TalkBack | Aufnahme starten/stoppen ohne Hinsehen | **offen** | L4 |
 | G12 | Schriftgröße 200 % | nichts abgeschnitten in Aufnahme, Bibliothek, Einstellungen | **offen** | L4 |
 | G13 | R8-Release auf dem Gerät | Start ohne Crash, Aufnahme läuft, Tags lesbar | **offen** | L4 |

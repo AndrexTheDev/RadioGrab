@@ -1,7 +1,7 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: Emulator-Job **grün** — 9 Tests, 0 Fehler; JVM **134 Tests** in 23 Klassen, 10 Gerätetests (Läufe `53039041356`, `53037730837`).
+Schluss ist. Stand: beide CI-Jobs grün — JVM **146 Tests** in 25 Klassen, **14 Gerätetests** (Lauf `53050250196`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -9,7 +9,7 @@ Lauf verrotten Gerätetests unbemerkt.
 |---|---|---|---|
 | **L0 JVM** (`coreSelfTest`, `testDebugUnitTest`) | Kern, Dedup, Zeitpläne, Summary | 0, Sekunden | kein Android |
 | **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4 | 0 | kein Audio, kein FGS, Compose nur teilweise |
-| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **10 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Berechtigungen, LAN-Socket | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
+| **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **14 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Berechtigungen, LAN-Server inkl. Tagesauslieferung und Zugriffsschutz | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
 | **L3 Cloud-Geräte** | echte Geräte, echte Funk-Chips | BrowserStack Open Source: frei für öffentliche Repos; Firebase Test Lab läuft **2027-09-30** aus | Datenschutz, Aufwärmzeit |
 | **L4 eigenes Gerät** (`tools/device-acceptance.sh`) | G1–G15: Dauerlauf, exakte Alarme, Screen-off, TalkBack | — | einzige Quelle für diese Fälle |
 
@@ -28,6 +28,28 @@ API 29+ über MediaStore, API 26–28 über den app-eigenen Musikordner inklusiv
 Weg lässt sich auf einem aktuellen Emulator sonst nie auslösen). Die CI zählt die JVM-Tests **und** verlangt, dass `RoomDatabaseTest` namentlich dabei ist — sonst gilt der Lauf als rot, weil Robolectric still
 nichts getan hätte. Die Test-JVM bekommt 1,5 GB Heap — mit den 512 MB von Gradle brach ein Lauf ohne
 eigentliche Testfehler ab.
+
+## Wer prüft was (Testmatrix)
+
+Die Zuordnung ist wichtig, damit niemand einen grünen Lauf für eine Hardware-Abnahme hält.
+
+| Testklasse | Ebene | Was sie abnimmt |
+|---|---|---|
+| `core-capture` `coreSelfTest` (216 Tests) | L0 | ICY/MP3-Demux, ID3-Writer, Playlist-Auflösung, Katalog-Cache, `.part`-Reparatur |
+| `LibraryQueryTest`, `DuplicateScanTest`, `ScheduleTest`, `ResumePolicyTest`, `ReviewHeuristicTest`, `SessionSummaryTest` | L0 | Suche/Gruppen/Filter, Dubletten-Scan, Zeitplan-Termine, Weiterhören, Prüf-Heuristik, Verlaufstext |
+| `LanServerHttpTest`, `LanServerTest`, `LanAccessTest`, `DayExportTest`, `ZipExportTest` | L0 | Heimnetz-Server über echte Sockets, Code-Schutz, Tagesauslieferung |
+| `StreamResolverTest`, `StationJsonTest`, `TrackTagsTest`, `RecordingExportTest`, `CaptureBackendTest` | L0 | Stream-Auflösung, Sender-JSON, Tag-Schreiben, Export-Logik, Wahl des Aufnahme-Hosts |
+| `RoomDatabaseTest` | L1 | Room-DAOs, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4 |
+| `SettingsRepositoryTest` | L1 | Einstellungen, Persistenz, Klemmgrenzen, `SplitPolicy` |
+| `CaptureNotificationsTest` | L1 | Aufnahme-Benachrichtigung, „Stop“-Broadcast, Antippen öffnet die App |
+| `AutoLibraryTest` | L1 | Android-Auto-Baum, Media-IDs, Cover-Cache inkl. Aufräumen |
+| `MediaStoreExportTest` | L1 | Musikordner-Export (API 29+ und 26–28), Idempotenz, Tagesordner |
+| `SessionMarkerTest` | L1 | „Fortsetzen?“ nach Prozess-Tod, sauberer Stop räumt ab |
+| `StationImportTest` | L1 | Senderlisten-Import über SAF: BOM, Obergrenze, HLS-Abweisung, Riesendatei |
+| `AppSmokeTest` | L2 | Start, vier Tabs, Einstellungen, Bibliothek |
+| `AppNavigationDeviceTest` | L2 | Live-Tab, leerer Bibliothekszustand, Zeitplan-Hinweis, Activity-Neuaufbau |
+| `LanServerDeviceTest` | L2 | LAN-Server im Android-Prozess: Liste, Datei, Pfad-Ausbruch, Manifest, Tages-M3U, ZIP, `401` ohne Code |
+| `tools/device-acceptance.sh` G1–G15 | L4 | Dauerlauf, exakte Alarme, Doze/OEM-Killer, TalkBack, 200 %-Schrift, R8 |
 
 ## Was der Emulator-Job wirklich prüft
 
