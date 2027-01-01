@@ -1,0 +1,56 @@
+# detekt — statische Prüfung der Kotlin-Quellen (zweite Schranke neben Android Lint).
+#
+# Bewusst klein angefangen: Es geht hier um **Korrektheit**, nicht um Geschmack. Aktive Regelsätze
+# sind `potential-bugs` (wahrscheinlich Fehler), `exceptions` (verschluckte Ausnahmen),
+# `coroutines` (falsch benutzte Nebenläufigkeit) und `empty-blocks` (leere Fänge/Funktionen).
+#
+# `style` und `naming` sind aus: In einem gewachsenen Compose-Projekt erzeugen sie hunderte
+# Hinweise, die niemanden interessieren, und machen das Gate unglaubwürdig. Sobald der Bestand
+# stabil ist, kann man sie in einem eigenen Schritt dazunehmen — dann mit Baseline, nicht als
+# Überraschung.
+build:
+  # Jeder Befund blockiert. Kein `maxIssues`-Kontingent, das sich stillschweigend füllt.
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: false
+
+processors:
+  active: true
+  # Der Bestand ist ohne Annotationen gewachsen; `SuppressWarnings`-Auswertung bleibt an.
+  suppressId: ['Detekt']
+
+console-reports:
+  active: true
+  exclude:
+    - 'ProjectStatisticsReport'
+    - 'ComplexityReport'
+    - 'NotificationReport'
+
+complexity:
+  active: false
+
+naming:
+  active: false
+
+style:
+  active: false
+
+formatting:
+  active: false
+
+potential-bugs:
+  active: true
+
+exceptions:
+  active: true
+
+coroutines:
+  active: true
+
+empty-blocks:
+  active: true
+
+performance:
+  active: true
