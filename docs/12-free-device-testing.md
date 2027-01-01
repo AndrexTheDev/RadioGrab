@@ -1,7 +1,8 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: beide CI-Jobs grün — JVM **165 Tests** in 29 Klassen, **18 Gerätetests** (Lauf `53117677434`).
+Schluss ist. Stand: beide CI-Jobs grün — Kern **233 Tests** mit 842 Zusicherungen, JVM **165 Tests** in 29 Klassen,
+**18 Gerätetests** (Läufe `53207275205`, `53211235576`; letzter Beleg für die Gerätetests `53207275205`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -88,13 +89,31 @@ Acht Befunde, alle behoben:
 Damit die Schranke nicht leer sein *kann*, wurde sie mit einer absichtlich eingebauten leeren
 `catch`-Klausel geprüft: Der Lauf wurde rot und meldete beide Regeln (Selbsttest wieder entfernt).
 
+## Nachtrag: Lücken im Kern geschlossen
+
+Nach der statischen Runde blieben Pfade ohne Test, die man leicht übersieht, weil sie **nicht** im
+Hauptfluss liegen. Sie sind jetzt abgedeckt (216 → **233 Tests**, 842 Zusicherungen):
+
+| Pfad | Was der Test festhält |
+|---|---|
+| `RadioBrowserClient.byUuid` | Der Einzelabruf liefert nur den Sender mit **dieser** UUID — antwortet der Spiegel mit einem anderen, gibt es keinen Treffer statt eines falschen. Leere UUID fragt gar nicht erst. |
+| `RadioBrowserClient.reportClick` | Der „Danke“-Zähler trifft `/json/url/<uuid>` und meldet Erfolg; ein **500** wird geschluckt (`false`), weil er im Hintergrund läuft und nie die Wiedergabe stören darf. |
+| `HostRateLimiter.intervalFor` | Subdomains erben die Grenze ihres Eltern-Hosts (`api.musicbrainz.org` → 1 s), der genaueste Eintrag gewinnt, fremde Hosts bekommen den Standard. |
+| `HostRateLimiter.acquire` | Es wird **genau** die fehlende Zeit gewartet (Uhr und `sleep` injiziert), nie mehr — und der Aufruf wird gemerkt. |
+| `FileTrackWriter.abort` | Ein verworfener Lauf hinterlässt **keine** Datei: keine `.part`, kein Track, keine Cue-/JSON-Datei, auch nicht über einen späten `finish`. Zweimal abbrechen ist harmlos. |
+| `Mp3FrameAssembler.reset` | Ein angefangener Frame aus dem abgebrochenen Abschnitt rutscht nicht in die nächste Datei; die Reste landen in `discardedBytes`. |
+
+Nebenbefund aus dem ersten Lauf: Der Assembler gibt einen Frame erst heraus, wenn er den **Folge-Sync**
+gesehen hat (Schutz vor Fehlsync) — der Test füttert deshalb zwei Frames. Das ist genau die Art
+Verhalten, die ein Test festschreiben soll, statt sie beim nächsten Umbau zu verlieren.
+
 ## Wer prüft was (Testmatrix)
 
 Die Zuordnung ist wichtig, damit niemand einen grünen Lauf für eine Hardware-Abnahme hält.
 
 | Testklasse | Ebene | Was sie abnimmt |
 |---|---|---|
-| `core-capture` `coreSelfTest` (216 Tests) | L0 | ICY/MP3-Demux, ID3-Writer, Playlist-Auflösung, Katalog-Cache, `.part`-Reparatur |
+| `core-capture` `coreSelfTest` (233 Tests) | L0 | ICY/MP3-Demux, ID3-Writer, Playlist-Auflösung, Katalog-Cache, `.part`-Reparatur |
 | `LibraryQueryTest`, `DuplicateScanTest`, `ScheduleTest`, `ResumePolicyTest`, `ReviewHeuristicTest`, `SessionSummaryTest` | L0 | Suche/Gruppen/Filter, Dubletten-Scan, Zeitplan-Termine, Weiterhören, Prüf-Heuristik, Verlaufstext |
 | `LanServerHttpTest`, `LanServerTest`, `LanAccessTest`, `DayExportTest`, `ZipExportTest` | L0 | Heimnetz-Server über echte Sockets, Code-Schutz, Tagesauslieferung |
 | `StreamResolverTest`, `StationJsonTest`, `TrackTagsTest`, `RecordingExportTest`, `CaptureBackendTest` | L0 | Stream-Auflösung, Sender-JSON, Tag-Schreiben, Export-Logik, Wahl des Aufnahme-Hosts |

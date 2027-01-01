@@ -71,6 +71,14 @@ jobs:
           set -o pipefail
           gradle :core-capture:coreSelfTest --stacktrace --console=plain 2>&1 | tee gradle-core.log
 
+      # Damit die Zahlen im README nachvollziehbar bleiben: Der Selbsttest schreibt am Ende
+      # „N tests, M assertions“ — diese Zeile landet als Annotation am Lauf.
+      - name: Kern-Zahlen melden
+        run: |
+          zeile=$(grep -E "^[0-9]+ tests, [0-9]+ assertions" gradle-core.log | tail -1 || true)
+          echo "Kern-Selbsttest: ${zeile:-keine Zusammenfassung gefunden}"
+          echo "::warning::Kern-Selbsttest: ${zeile:-keine Zusammenfassung gefunden}"
+
       # Robolectric zieht beim ersten Lauf eigene Artefakte (u. a. `nativeruntime-dist-compat`).
       # Ein einzelner Download-Aussetzer hat den Lauf schon rot gemacht, ohne dass ein Test falsch
       # war — deshalb zwei Versuche. Ein echter Testfehler scheitert auch im zweiten.
@@ -250,6 +258,14 @@ jobs:
               digest="$digest ### $log: ok"
             fi
           done
+          # Fehlgeschlagene Kern-Selbsttests namentlich: Der Runner schreibt „FAIL <Name>“ mit der
+          # Ursache in der Folgezeile — ohne das weiß man nur, dass der Job rot ist.
+          if [ -f gradle-core.log ]; then
+            kern=$(grep -A1 "^FAIL " gradle-core.log | head -12 | tr "\n" " " | tr -s " " | cut -c1-900)
+            if [ -n "$kern" ]; then
+              echo "::error::Kern-Selbsttest: $kern"
+            fi
+          fi
           # Fehlgeschlagene JVM-Tests: „There were failing tests“ im Log sagt nicht, welcher Test
           # und warum — das steht nur in der XML.
           for xml in app/build/test-results/testDebugUnitTest/*.xml; do

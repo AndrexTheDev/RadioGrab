@@ -26,7 +26,7 @@ Alle Dokumente sind auf Deutsch (Analyse), die App-Oberfläche selbst ist zu 100
 | 12 | [`docs/12-code-skeletons.md`](docs/12-code-skeletons.md) | Kopierfähige Kotlin-Skelette (ICY-Reader, Splitter, ID3, MediaStore, Service) |
 | 13 | [`docs/13-sources.md`](docs/13-sources.md) | Quellenverzeichnis (Plattform, APIs, Recht, Vergleichsprojekte) |
 | — | [`docs/adr.md`](docs/adr.md) | 12 Architektur-Entscheidungen im ADR-Kurzformat |
-| — | [`core-capture/`](core-capture/README.md) | **Implementierter Aufnahme-Kern (M0)**: ICY-Demuxer, MP3-Frame-Splitter, Stille-Verfeinerung, ID3v2.3-Writer, Dateibenennung — 176 Tests grün |
+| — | [`core-capture/`](core-capture/README.md) | **Implementierter Aufnahme-Kern (M0)**: ICY-Demuxer, MP3-Frame-Splitter, Stille-Verfeinerung, ID3v2.3-Writer, Dateibenennung — 233 Tests grün |
 
 ## Implementierungsstand
 
@@ -80,7 +80,7 @@ Einzeltitel machen** — ist als reines JVM-Kotlin umgesetzt und getestet
 * **Ablage:** eigener ID3v2.3-Writer (UTF-16, `TIT2/TPE1/TALB/TPE2/TYER/TRCK/TCON/COMM/TXXX/APIC`,
   64 KiB reservierter Tag-Bereich) und Dateinamen nach Vorlage
   `{yyyy-MM-dd}/{HH-mm} {station} - {artist} - {title}.mp3` mit Kollisionszähler.
-* `./tools/run-selftest.sh` — 176 Tests / 668 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
+* `./tools/run-selftest.sh` — 233 Tests / 842 Assertions, Exit-Code 0 bei Grün (nur JDK + `kotlinc`);
 * `gradle :app:testDebugUnitTest` — App-Unit-Tests auf der JVM (JSON-Ablage, Tag-Lesen, Export-Logik);
   läuft in der CI vor dem APK-Bau;
   die Netzwerktests laufen gegen einen lokalen `FakeHttpServer` (HTTP, ICY, Redirects, 4xx/5xx,
@@ -208,8 +208,10 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
 
 ## Tests
 
-* **Kern (JVM, ohne Android):** `gradle :core-capture:coreSelfTest` — MP3/ICY-Demux, ID3-Writer und
-  Tag-Rewriter, Playlist-Auflösung, Senderlisten-Import, Katalog-Cache, Quarantäne, `.part`-Reparatur.
+* **Kern (JVM, ohne Android):** `gradle :core-capture:coreSelfTest` — 233 Tests, 842 Zusicherungen:
+  MP3/ICY-Demux, ID3-Writer und Tag-Rewriter, Playlist-Auflösung, Senderlisten-Import, Katalog-Cache,
+  Quarantäne, `.part`-Reparatur, dazu die Randpfade (Einzelabruf per UUID, „Danke“-Zählung,
+  Abstands-Wächter pro Host, verworfenes `abort`, `reset` im Frame-Assembler).
 * **App-Logik (JVM):** `gradle :app:testDebugUnitTest` — Bibliothek (Suche, Gruppen, Filter),
   Zeitpläne samt Ausnahmedaten, LAN-Server über echte Sockets, Wahl des Aufnahme-Hosts.
   Dazu **Robolectric** (zusammen 165 Tests in 29 Klassen): Room-DAOs (Upsert, Abspielzähler, Position,
