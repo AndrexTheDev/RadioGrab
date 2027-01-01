@@ -72,7 +72,7 @@ Der erste Lauf fand **17 Befunde über 92 Quelldateien**, alle aus drei Regeln:
 ### Zweite Stufe: toter Code
 
 Danach wurde `style` als Regelsatz eingeschaltet, aber **nur die fünf `Unused*`-Regeln** (`UnusedImports`,
-`UnusedImports`, `UnusedPrivateClass`, `UnusedPrivateMember`, `UnusedPrivateProperty`, `UnusedParameter`);
+`UnusedPrivateClass`, `UnusedPrivateMember`, `UnusedPrivateProperty`, `UnusedParameter`);
 die übrigen 82 Regeln des Satzes stehen einzeln auf `false`. Grund: Formatierungs- und Namensregeln
 hätten hunderte Hinweise erzeugt und das Gate unglaubwürdig gemacht — toter Code dagegen ist ein
 echter Befund, den keine Testsuite sieht.
