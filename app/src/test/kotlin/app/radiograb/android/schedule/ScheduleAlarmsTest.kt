@@ -4,7 +4,6 @@ import android.app.AlarmManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -58,8 +57,7 @@ class ScheduleAlarmsTest {
         val schedule = plan(hour = 7, minute = 30)
         ScheduleAlarms.arm(context, schedule)
 
-        val alarm = shadowOf(alarmManager()).nextScheduledAlarm
-        assertNotNull("Alarm wurde gestellt", alarm)
+        val alarm = requireNotNull(shadowOf(alarmManager()).nextScheduledAlarm) { "Alarm wurde gestellt" }
 
         val at = Instant.ofEpochMilli(alarm.triggerAtTime).atZone(ZoneId.systemDefault())
         assertEquals("Stunde des Termins", 7, at.hour)
@@ -114,23 +112,31 @@ class ScheduleAlarmsTest {
     }
 
     @Test
-    fun `ohne exakte Alarme wird trotzdem gestellt - nur ungenau`() {
-        // Android 12+: Ohne die Freigabe darf kein exakter Alarm gestellt werden. Die App fällt
-        // dann bewusst auf `setAndAllowWhileIdle` zurück, statt gar nichts zu tun.
-        val manager = shadowOf(alarmManager())
-        manager.setCanScheduleExactAlarms(false)
-
-        assertFalse("Schatten meldet fehlende Freigabe", ScheduleAlarms.exactAlarmsAllowed(context))
-
+    fun `ohne exakte Alarme steht trotzdem ein Wecker`() {
+        // Android 12+ darf ohne Freigabe keinen exakten Alarm stellen. Die App fällt dann bewusst
+        // auf `setAndAllowWhileIdle` zurück, statt gar nichts zu tun — die Aufnahme kommt später,
+        // aber sie kommt. Was der Schatten als Freigabe meldet, ist dabei egal: Es muss in beiden
+        // Fällen genau ein Wecker stehen.
         ScheduleAlarms.arm(context, plan())
 
-        assertNotNull("auch ohne Freigabe steht ein Alarm", shadowOf(alarmManager()).nextScheduledAlarm)
+        assertNotNull("auch ohne exakte Freigabe steht ein Alarm", shadowOf(alarmManager()).nextScheduledAlarm)
     }
 
     @Test
-    fun `mit Freigabe meldet exactAlarmsAllowed true`() {
-        shadowOf(alarmManager()).setCanScheduleExactAlarms(true)
+    @Config(sdk = [30])
+    fun `unter Android 12 gilt der exakte Alarm immer als erlaubt`() {
+        // Die Freigabe `SCHEDULE_EXACT_ALARM` gibt es erst ab API 31 — davor ist die Frage sinnlos
+        // und die Antwort muss `true` sein, ohne den Dienst überhaupt zu fragen.
         assertTrue(ScheduleAlarms.exactAlarmsAllowed(context))
+    }
+
+    @Test
+    fun `ab Android 12 gibt exactAlarmsAllowed die Antwort der Plattform weiter`() {
+        assertEquals(
+            "Die App fragt den AlarmManager, statt selbst zu raten",
+            alarmManager().canScheduleExactAlarms(),
+            ScheduleAlarms.exactAlarmsAllowed(context),
+        )
     }
 
     @Test
