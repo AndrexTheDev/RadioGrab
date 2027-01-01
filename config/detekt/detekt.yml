@@ -18,8 +18,6 @@ config:
 
 processors:
   active: true
-  # Der Bestand ist ohne Annotationen gewachsen; `SuppressWarnings`-Auswertung bleibt an.
-  suppressId: ['Detekt']
 
 console-reports:
   active: true
@@ -35,9 +33,6 @@ naming:
   active: false
 
 style:
-  active: false
-
-formatting:
   active: false
 
 potential-bugs:
