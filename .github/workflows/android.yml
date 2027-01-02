@@ -134,6 +134,17 @@ jobs:
           print(f"::warning::Schwächste Pakete: {schwach}"[:900])
           best = ', '.join(f"{n} {p:.0f}%" for n, p, _, _ in rows[-5:][::-1])
           print(f"::warning::Stärkste Pakete: {best}"[:900])
+
+          # Klassen mit vielen Zeilen und ohne Abdeckung: Das sind die Kandidaten für die nächste
+          # Testrunde — Dateien statt Bauchgefühl.
+          klassen = []
+          for cls in root.findall('class'):
+              c, m = line_cov(cls)
+              if c + m >= 15:
+                  klassen.append((cls.get('name', '').split('/')[-1], 100.0 * c / (c + m), c, c + m))
+          klassen.sort(key=lambda r: (r[1], -r[3]))
+          ungetestet = ', '.join(f"{n} {p:.0f}% ({t} Z.)" for n, p, _, t in klassen[:12])
+          print(f"::warning::Größte ungetestete Klassen: {ungetestet}"[:900])
           PY
           exit 0
 
