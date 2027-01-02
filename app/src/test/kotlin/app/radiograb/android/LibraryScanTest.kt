@@ -34,7 +34,7 @@ class LibraryScanTest {
     private fun taggedFile(
         dir: File,
         name: String,
-        title: String? = "So What",
+        title: String = "So What",
         artist: String? = "Miles Davis",
         station: String? = "Radio Example",
         kind: String? = null,
