@@ -94,6 +94,49 @@ jobs:
           done
           exit 1
 
+      # Abdeckung als Zahl, nicht als HTML-Bericht zum Herunterladen: Eine Zeile je Lauf sagt, ob
+      # die Testrunden dort ankommen, wo niemand hinsieht. Bewusst **nicht** blockierend — eine
+      # Schwelle, die man nicht begründen kann, erzieht nur zu `@Ignore`.
+      - name: Abdeckung der JVM-Tests (Bericht)
+        run: |
+          set +e
+          gradle :app:coverageReport --console=plain > gradle-coverage.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then tail -15 gradle-coverage.log; fi
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          paths = glob.glob('app/build/reports/jacoco/coverageReport/coverageReport.xml')
+          if not paths:
+              print('::warning::Kein Abdeckungsbericht geschrieben (siehe gradle-coverage.log)')
+              raise SystemExit(0)
+          root = ET.parse(paths[0]).getroot()
+
+          def line_cov(node):
+              for c in node.findall('counter'):
+                  if c.get('type') == 'LINE':
+                      return int(c.get('covered')), int(c.get('missed'))
+              return 0, 0
+
+          covered, missed = line_cov(root)
+          total = covered + missed
+          pct = 100.0 * covered / total if total else 0.0
+          summary = f"Abdeckung (Zeilen, app): {pct:.1f}% ({covered}/{total})"
+          print(summary)
+          print(f"::warning::{summary}")
+
+          rows = []
+          for pkg in root.findall('package'):
+              c, m = line_cov(pkg)
+              if c + m:
+                  rows.append((pkg.get('name', '').split('/')[-1], 100.0 * c / (c + m), c, c + m))
+          rows.sort(key=lambda r: r[1])
+          schwach = ', '.join(f"{n} {p:.0f}% ({c}/{t})" for n, p, c, t in rows[:10])
+          print(f"::warning::Schwächste Pakete: {schwach}"[:900])
+          best = ', '.join(f"{n} {p:.0f}%" for n, p, _, _ in rows[-5:][::-1])
+          print(f"::warning::Stärkste Pakete: {best}"[:900])
+          PY
+          exit 0
+
       # Zwei stille Ausfälle bei JVM-Tests: „0 Tests grün“ (kaputter Filter) und ein Robolectric,
       # das nichts tut. Beides fällt hier auf — gezählt wird, und der Room-Test muss namentlich
       # vorkommen (er beweist, dass die Android-Umgebung wirklich hochkommt).
@@ -246,7 +289,7 @@ jobs:
         if: failure()
         run: |
           digest=""
-          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log gradle-lint.log gradle-detekt.log; do
+          for log in gradle-core.log gradle-test.log gradle-app.log gradle-androidtest.log gradle-release.log gradle-lint.log gradle-detekt.log gradle-coverage.log; do
             [ -f "$log" ] || continue
             hits=$(grep -nE "^(e:|error:|FAILURE:|> Task .* FAILED|\* What went wrong|Caused by|Could not|Unresolved|Execution failed|Manifest merger)" -A2 "$log" | head -4 || true)
             if [ -n "$hits" ]; then

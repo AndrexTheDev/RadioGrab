@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.detekt)
+    jacoco
 }
 
 android {
@@ -101,6 +102,48 @@ android {
  */
 tasks.withType<Test>().configureEach {
     maxHeapSize = "1536m"
+    // Abdeckung messen (JaCoCo). `isIncludeNoLocationClasses` ist für Robolectric Pflicht: Es lädt
+    // Android-Klassen aus einem In-Memory-Loader, ohne das Flag fehlen sie im Bericht.
+    extensions.configure<org.gradle.testing.jacoco.plugins.JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+/**
+ * Abdeckungsbericht der JVM-Tests (Ebene L1, `docs/12`).
+ *
+ * Warum überhaupt: Bis hierher wurden Testlücken nach Augenschein gefüllt. Eine Zahl je Paket sagt,
+ * wo wirklich niemand hinsieht — und sie ist billig zu haben, weil die Tests ohnehin laufen.
+ * Gemessen werden nur eigene Klassen (kein `R`, kein `BuildConfig`, keine generierten Room- und
+ * Compose-Reste) und nur die Quellen unter `src/main/kotlin`.
+ */
+tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("coverageReport") {
+    group = "verification"
+    description = "Zeilenabdeckung der JVM-Tests je Paket (XML + CSV)."
+    dependsOn("testDebugUnitTest")
+    reports {
+        xml.required.set(true)
+        csv.required.set(true)
+        html.required.set(false)
+    }
+    classDirectories.setFrom(
+        files(
+            fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+                exclude(
+                    "**/R.class",
+                    "**/R\$*.class",
+                    "**/BuildConfig.*",
+                    "**/*_Factory.class",
+                    "**/*_Impl.class",
+                    "**/*_MembersInjector.class",
+                    "**/*\$*\$*Inject*.class",
+                )
+            },
+        ),
+    )
+    sourceDirectories.setFrom(files("src/main/kotlin"))
+    executionData.setFrom(fileTree(layout.buildDirectory) { include("jacoco/testDebugUnitTest.exec") })
 }
 
 dependencies {
