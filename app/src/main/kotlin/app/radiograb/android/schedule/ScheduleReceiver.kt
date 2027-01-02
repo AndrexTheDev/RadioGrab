@@ -42,10 +42,15 @@ class ScheduleReceiver : BroadcastReceiver() {
             // sichtbar („aus“), damit man nachvollziehen kann, was gelaufen ist.
             ScheduleAlarms.cancel(context, schedule.id)
             store.setEnabled(schedule.id, false)
-        } else {
+        } else if (schedule.enabled) {
             // Erst den nächsten Termin stellen, dann aufnehmen — ein Fehler beim Start darf den
             // Plan nicht verlieren.
             ScheduleAlarms.arm(context, schedule)
+        } else {
+            // Abgeschalteter Plan: Der Wecker hat trotzdem gefeuert (der Nutzer hat kurz vorher
+            // abgeschaltet, oder ein alter Alarm lag noch). Ihn jetzt neu zu stellen hieße, jede
+            // Woche einen Wecker zu setzen, der nichts tut — also aufräumen.
+            ScheduleAlarms.cancel(context, schedule.id)
         }
         if (!schedule.enabled) return
 

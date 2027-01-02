@@ -1,15 +1,15 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: beide CI-Jobs grün — Kern **233 Tests** mit 842 Zusicherungen, JVM **189 Tests** in 32 Klassen,
-**18 Gerätetests** (Läufe `53216661322`, `53212984644`).
+Schluss ist. Stand: beide CI-Jobs grün — Kern **233 Tests** mit 842 Zusicherungen, JVM **198 Tests** in 33 Klassen,
+**18 Gerätetests** (Läufe `53286079472`, `53220671819`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
 | Ebene | Was | Kosten | Grenze |
 |---|---|---|---|
 | **L0 JVM** (`coreSelfTest`, `testDebugUnitTest`) | Kern, Dedup, Zeitpläne, Summary | 0, Sekunden | kein Android |
-| **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4; `ScheduleStoreTest` (9), `ScheduleAlarmsTest` (7) und `CaptureStatusTest` (7) für Ablage, Wecker und Aufnahmezustand | 0 | kein Audio, kein FGS, Compose nur teilweise |
+| **L1 Robolectric 4.18** | **vorhanden:** `RoomDatabaseTest` (6 Tests) — Upsert, Abspielzähler, Position, Quarantäne-Verschiebung, Verlauf + `prune`, DB-Version 4; `ScheduleStoreTest` (9), `ScheduleAlarmsTest` (7), `ScheduleReceiverTest` (9) und `CaptureStatusTest` (7) für Ablage, Wecker, Feuern und Aufnahmezustand | 0 | kein Audio, kein FGS, Compose nur teilweise |
 | **L2 Emulator in Actions** (`instrumented`-Job, API 34, KVM) | **18 Tests:** Compose-Smoke, Navigation inkl. Activity-Neuaufbau, Zeitplan-Hinweis ohne Favoriten, Verlauf mit echtem DB-Eintrag, Wiederaufnahme-Karte, Berechtigungen, LAN-Server inkl. Tagesauslieferung und Zugriffsschutz | 0 bei öffentlichen Repos | kein echter Tuner-Ton, keine Doze-/OEM-Eigenheiten |
 | **L3 Cloud-Geräte** | echte Geräte, echte Funk-Chips | BrowserStack Open Source: frei für öffentliche Repos; Firebase Test Lab läuft **2027-09-30** aus | Datenschutz, Aufwärmzeit |
 | **L4 eigenes Gerät** (`tools/device-acceptance.sh`) | G1–G15: Dauerlauf, exakte Alarme, Screen-off, TalkBack | — | einzige Quelle für diese Fälle |
@@ -116,6 +116,7 @@ Termin), aber nicht die drei Stellen, an denen ein Fehler eine verpasste Aufnahm
 |---|---|
 | `ScheduleStoreTest` | Ablage in `SharedPreferences`: Rundlauf, Ersetzen per ID, `setEnabled`, `delete`, Aufräumen beim Speichern (Klemmen, leerer Name → URL, sortierte Tage), einmaliger Termin und Ausnahmen. |
 | `ScheduleAlarmsTest` | Der Wecker: **ein** Alarm pro aktivem Plan, Brennzeit = Uhrzeit des Plans, `cancel` räumt genau seinen eigenen weg, `armAll` stellt aktive und räumt abgeschaltete ab, ein vergangener Einmal-Termin erzeugt **keinen** Wecker. Dazu die Freigabe-Frage (`exactAlarmsAllowed`): unter API 31 lautet sie immer „ja“, ab 31 gibt sie die Antwort des `AlarmManager` weiter. |
+| `ScheduleReceiverTest` | Der **Feuer-Pfad**: feuerte Wecker → Aufnahmedienst mit URL, Name, Stop-Zeit und Zeitplan-Kurzform; der nächste Termin wird **vor** dem Start gestellt; ein einmaliger Termin schaltet sich ab und stellt keinen neuen Wecker; ein abgeschalteter Plan startet nichts, unbekannte und fehlende IDs tun nichts; `BOOT_COMPLETED` und `MY_PACKAGE_REPLACED` stellen alle Pläne neu. |
 | `CaptureStatusTest` | Der gemeinsame Zustand von Dienst und Oberfläche: `markStarted`/`markStopped`, „Titel im Strom“ vs. „ohne Titel“, `TrackFinished` zählt Dateien **und** Bytes hoch, die kurzen Zeilen für Benachrichtigung und Log. |
 
 **Dabei gefunden und behoben:** `ScheduleStore.save` hängte einen bearbeiteten Plan ans **Ende** der
@@ -123,8 +124,15 @@ Liste (`current.filterNot{…} + schedule`). Im UI springt der Plan damit beim B
 der Test erwartete zuerst genau dieses Verhalten als „richtig“ und fiel auf, weil die Reihenfolge
 kippte. Jetzt ersetzt `save` den Eintrag an seiner Stelle.
 
+**Zweiter Befund:** Feuerte der Wecker eines **abgeschalteten** wiederholenden Plans (Nutzer schaltet
+kurz vorher ab, oder ein alter Alarm liegt noch), stellte `ScheduleReceiver` den nächsten Termin
+trotzdem wieder – der Plan hätte sich damit Woche für Woche selbst am Leben gehalten, ohne etwas zu
+tun. Jetzt wird in diesem Fall aufgeräumt (`cancel`) statt neu gestellt.
+
 Zwei Grenzen bleiben ehrlich benannt: Robolectric stellt den Wecker nur **nach**, ein echtes Wecken
-aus dem Tiefschlaf (Doze, OEM-Eigenheiten) ist Hardware (G-Risiken in `docs/11` § 4b); und die
+aus dem Tiefschlaf (Doze, OEM-Eigenheiten) ist Hardware (G-Risiken in `docs/11` § 4b); und ein von Android blockierter Dienststart
+(`ForegroundServiceStartNotAllowedException`, der Pfad mit dem Verlaufseintrag) lässt sich nicht
+auslösen — dafür braucht es ein Gerät ohne Freigabe. Die
 `SCHEDULE_EXACT_ALARM`-Freigabe lässt sich im Schatten nicht setzen — geprüft wird die
 Weitergabe der Plattform-Antwort, nicht das Verhalten eines Telefons ohne Freigabe.
 
