@@ -176,8 +176,8 @@ class ScheduleReceiverTest {
         )
 
         // Ein App-Update ist derselbe Fall: Alarme überleben es nicht zuverlässig.
-        shadowOf(alarmManager()).scheduledAlarms.toList().forEach {
-            alarmManager().cancel(it.operation)
+        shadowOf(alarmManager()).scheduledAlarms.toList().forEach { alarm ->
+            alarm.operation?.let { alarmManager().cancel(it) }
         }
         broadcast(Intent.ACTION_MY_PACKAGE_REPLACED)
         assertEquals(2, shadowOf(alarmManager()).scheduledAlarms.size)
