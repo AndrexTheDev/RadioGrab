@@ -214,7 +214,7 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Abstands-Wächter pro Host, verworfenes `abort`, `reset` im Frame-Assembler).
 * **App-Logik (JVM):** `gradle :app:testDebugUnitTest` — Bibliothek (Suche, Gruppen, Filter),
   Zeitpläne samt Ausnahmedaten, LAN-Server über echte Sockets, Wahl des Aufnahme-Hosts.
-  Dazu **Robolectric** (zusammen 198 Tests in 33 Klassen): Room-DAOs (Upsert, Abspielzähler, Position,
+  Dazu **Robolectric** (zusammen 208 Tests in 34 Klassen): Room-DAOs (Upsert, Abspielzähler, Position,
   Quarantäne-Verschiebung, Verlauf), die Einstellungen samt Klemmgrenzen, die
   Aufnahme-Benachrichtigung (Kanal, „Stop“-Broadcast, Antippen öffnet die App) und den
   Android-Auto-Baum (Media-IDs, Cover-Cache), der Musikordner-Export (API 29+ und 26–28),
@@ -223,7 +223,8 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Aufnahme-Anfrage für den langen Job, die SAF-Freigabe des Zielordners, die Zeitplan-Ablage samt
   Ersetzen/Abschalten/Löschen, den Wecker (ein Alarm pro Plan, `cancel`, `armAll`), den Feuer-Pfad
   (Dienststart mit Stop-Zeit und Zeitplan-Kurzform, Abschalten einmaliger Termine, Neu-Stellen nach
-  Boot/Update) und den Aufnahmezustand, den Dienst und Oberfläche teilen.
+  Boot/Update), das Einlesen des Aufnahmeordners samt Anzeige-Feldern und Kapiteln aus der
+  Titelliste und den Aufnahmezustand, den Dienst und Oberfläche teilen.
 * **Gerät (`src/androidTest`, Emulator in der CI):** 18 Tests — Compose-Smoke über die vier Bereiche,
   Navigation (Live-Tab, Bibliothek, Zeitplan-Hinweis, Tab über einen Activity-Neuaufbau), der Verlauf
   mit echtem Datenbank-Eintrag („Zeitplan: …“), die Wiederaufnahme-Karte nach einem Abbruch und vier LAN-Server-Läufe mit echtem `HttpURLConnection`
@@ -236,7 +237,7 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   Media3-Fehlercode, fehlender MediaBrowser-Filter, ein Dienst-Kontext im statischen Aufnahme-Runner,
   ein fehlendes App-Symbol — steht in `docs/12`.
 * **Abdeckung:** `gradle :app:coverageReport` (JaCoCo) misst die Zeilenabdeckung der JVM-Tests je
-  Paket; die CI meldet Kennzahl und die größten ungetesteten Klassen als Annotation. Stand: **31,5 %**
+  Paket; die CI meldet Kennzahl und die größten ungetesteten Klassen als Annotation. Stand: **33,6 %**
   der App-Zeilen (1402/4449) — Compose-Oberfläche eingerechnet, die auf L1 nicht erreichbar ist.
   Siehe `docs/12` für die Einordnung.
 * **Statische Prüfung, zweite Schranke:** `gradle :app:detekt :core-capture:detekt` prüft die
