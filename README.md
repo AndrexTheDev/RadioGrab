@@ -235,6 +235,10 @@ AAC/Ogg-Transcode, Sammel-Benachrichtigung für parallel laufende Aufnahmen.
   abgeschaltet, sie hängen an fremden Releases). Was Lint beim Einbau gefunden hat — falscher
   Media3-Fehlercode, fehlender MediaBrowser-Filter, ein Dienst-Kontext im statischen Aufnahme-Runner,
   ein fehlendes App-Symbol — steht in `docs/12`.
+* **Abdeckung:** `gradle :app:coverageReport` (JaCoCo) misst die Zeilenabdeckung der JVM-Tests je
+  Paket; die CI meldet Kennzahl und die größten ungetesteten Klassen als Annotation. Stand: **31,5 %**
+  der App-Zeilen (1402/4449) — Compose-Oberfläche eingerechnet, die auf L1 nicht erreichbar ist.
+  Siehe `docs/12` für die Einordnung.
 * **Statische Prüfung, zweite Schranke:** `gradle :app:detekt :core-capture:detekt` prüft die
   Kotlin-Quellen auf Korrektheit (verschluckte Ausnahmen, zu breite `catch`, falsch benutzte
   Nebenläufigkeit) und toten Code (ungenutzte Importe, private Funktionen, Parameter). Bestand:

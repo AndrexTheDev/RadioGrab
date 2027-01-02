@@ -136,6 +136,41 @@ auslösen — dafür braucht es ein Gerät ohne Freigabe. Die
 `SCHEDULE_EXACT_ALARM`-Freigabe lässt sich im Schatten nicht setzen — geprüft wird die
 Weitergabe der Plattform-Antwort, nicht das Verhalten eines Telefons ohne Freigabe.
 
+## Abdeckung: messen statt raten
+
+Bis hierhin wurden Testlücken nach Augenschein gefüllt („welche Datei hat keinen Testbezug?“). Seit
+dieser Runde wird gemessen: JaCoCo hängt an den JVM-Tests, `gradle :app:coverageReport` schreibt XML
+und CSV, und die CI meldet die Zahlen als Annotation — kein Bericht zum Herunterladen nötig.
+
+**Stand (`53306432522`): 31,5 % Zeilen (1402 von 4449)** in der App.
+
+| Paket | Zeilen | davon abgedeckt |
+|---|---|---|
+| `app.radiograb.android.data` | 228 | 57 % |
+| `app.radiograb.android.schedule` | 441 | 55 % |
+| `app.radiograb.android` | 3780 | 27 % |
+
+Was die Zahl **nicht** sagt: Ein großer Teil der 3780 Zeilen im `android`-Paket ist Compose-Oberfläche.
+Die läuft im Test nicht „von allein“, sondern nur über eine echte Activity (L2, `instrumented`-Job)
+oder ein Gerät. Eine Zeilenabdeckung von 31 % heißt hier also nicht „69 % ungetestet“, sondern
+„69 % sieht kein JVM-Test“ — und ein Teil davon ist auf L1 grundsätzlich nicht erreichbar.
+
+Die Liste der größten Klassen ohne einen einzigen abgedeckten Treffer (`53306432522`):
+
+| Klasse | Zeilen | Einordnung |
+|---|---|---|
+| `LibraryScreenKt` | 181 | Compose-Oberfläche → L2 |
+| `RecordScreenKt` | 162 | Compose-Oberfläche → L2 |
+| **`LibraryViewModel`** | 158 | **Logik** (Suche, Filter, Favoriten, Paging, Offline-Rückfall) → L1, echte Lücke |
+| `CaptureRunner` | 154 | Orchestrierung; Netz/Dateisystem über Fakes erreichbar → L1, teilweise |
+| `SettingsScreenKt` | 118 | Compose-Oberfläche → L2 |
+| `LivePlayerViewModel` | 75 | Media3-`Controller` nötig → Emulator |
+| `MediaCodecPcmDecoder` | 70 | echte Codecs → Gerät |
+| `PlaybackService` | 60 | Media3-Dienst → Emulator |
+
+Der nächste Schritt folgt damit aus der Zahl und nicht aus dem Gefühl: `LibraryViewModel` und
+`CaptureRunner` sind die beiden größten **logischen** Klassen ohne Abdeckung.
+
 ## Wer prüft was (Testmatrix)
 
 Die Zuordnung ist wichtig, damit niemand einen grünen Lauf für eine Hardware-Abnahme hält.
