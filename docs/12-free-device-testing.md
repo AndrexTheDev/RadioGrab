@@ -1,8 +1,8 @@
 # 12 — Hardwarenähe Tests ohne eigenes Gerät
 
 Was von den Geräte-Risiken (docs/11 § 4b, G1–G15) ohne physisches Telefon prüfbar ist, und wo
-Schluss ist. Stand: beide CI-Jobs grün — Kern **233 Tests** mit 842 Zusicherungen, JVM **198 Tests** in 33 Klassen,
-**18 Gerätetests** (Läufe `53286079472`, `53220671819`).
+Schluss ist. Stand: beide CI-Jobs grün — Kern **233 Tests** mit 842 Zusicherungen, JVM **208 Tests** in 34 Klassen,
+**18 Gerätetests** (Läufe `53310114313`, `53289745476`).
 Der Gerätejob läuft bei `workflow_dispatch`, auf `main` und **montags 04:00 UTC** (Cron) — ohne festen
 Lauf verrotten Gerätetests unbemerkt.
 
@@ -142,13 +142,14 @@ Bis hierhin wurden Testlücken nach Augenschein gefüllt („welche Datei hat ke
 dieser Runde wird gemessen: JaCoCo hängt an den JVM-Tests, `gradle :app:coverageReport` schreibt XML
 und CSV, und die CI meldet die Zahlen als Annotation — kein Bericht zum Herunterladen nötig.
 
-**Stand (`53306432522`): 31,5 % Zeilen (1402 von 4449)** in der App.
+**Stand (`53310114313`): 33,6 % Zeilen (1494 von 4449)** in der App — nach der ersten Runde, die aus
+der Zahl folgte (`LibraryScanTest`, siehe unten).
 
 | Paket | Zeilen | davon abgedeckt |
 |---|---|---|
 | `app.radiograb.android.data` | 228 | 57 % |
 | `app.radiograb.android.schedule` | 441 | 55 % |
-| `app.radiograb.android` | 3780 | 27 % |
+| `app.radiograb.android` | 3780 | 30 % |
 
 Was die Zahl **nicht** sagt: Ein großer Teil der 3780 Zeilen im `android`-Paket ist Compose-Oberfläche.
 Die läuft im Test nicht „von allein“, sondern nur über eine echte Activity (L2, `instrumented`-Job)
@@ -170,6 +171,15 @@ Die Liste der größten Klassen ohne einen einzigen abgedeckten Treffer (`533064
 
 Der nächste Schritt folgt damit aus der Zahl und nicht aus dem Gefühl: `LibraryViewModel` und
 `CaptureRunner` sind die beiden größten **logischen** Klassen ohne Abdeckung.
+
+**Erste Runde daraus (`LibraryScanTest`, 10 Tests):** `LibraryViewModel.scan` und die Anzeige-Felder.
+Geprüft wird gegen echte Dateien im Temporärordner (Tag schreiben, einlesen, vergleichen): Pfad
+relativ zum Aufnahmeordner, Titel/Künstler/Sender **aus dem Tag** statt aus dem Dateinamen, Rückfall
+auf den Dateinamen ohne Tag, Ignorieren von `.txt`/`.jpg`/`.part`, Sortierung „neueste zuerst“,
+`sizeLabel`/`byline`/`durationLabel`/`bitrateLabel`/`chapterLabel`/`dayLabel`, die Zustands-Etiketten
+(exportiert/prüfen/Duplikat/n× gehört/„ab 1:30“) und Kapitel samt Sendungstitel aus der
+`…​.tracklist.json` — inklusive des Falls, dass diese Datei kaputt ist: Dann fehlen nur die Kapitel,
+die Aufnahme bleibt sichtbar.
 
 ## Wer prüft was (Testmatrix)
 
